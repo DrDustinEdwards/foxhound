@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
 import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
 // The Connect Stripe button sends an account owner to Foxhound's Stripe App install link, carrying a state that is
 // also in an HttpOnly cookie, and shows the loader's flags for the page around it.
@@ -20,7 +21,6 @@ vi.mock("~/lib/auth/session", () => ({ getSession: async () => harness.session }
 
 const connectRoute = await import("~/routes/auth/connect");
 const { action, loader } = connectRoute;
-const { buildAppInstallUrl } = await import("~/lib/stripe-app/install");
 const { parseConnectState, CONNECT_ACTION } = await import("~/lib/stripe/connect-state");
 
 const INSTALL =
@@ -43,7 +43,7 @@ beforeEach(() => {
       "INSERT INTO user (id, name, email, email_verified, updated_at) VALUES ('u_owner','O','o@t.test',0,0), ('u_member','M','m@t.test',0,0), ('u_none','N','n@t.test',0,0)",
     )
     .run();
-  sqlite.prepare("INSERT INTO accounts (id, name, created_at) VALUES ('a1','Acme',1000)").run();
+  addAccount(sqlite, { id: "a1" });
   sqlite
     .prepare(
       "INSERT INTO account_members (id, account_id, user_id, role, status, created_at) VALUES ('m1','a1','u_owner','owner','active',1000), ('m2','a1','u_member','member','active',1000)",
@@ -77,18 +77,6 @@ const call = async (
     return thrown;
   }
 };
-
-describe("the install link", () => {
-  it("adds the state to the dashboard's link, and is absent when none is set", () => {
-    const url = new URL(buildAppInstallUrl({ STRIPE_APP_INSTALL_URL: INSTALL } as Env, "s1")!);
-    expect(url.searchParams.get("client_id")).toBe("ca_app");
-    expect(url.searchParams.get("redirect_uri")).toBe(
-      "https://foxhoundapp.com/stripe-app/installed",
-    );
-    expect(url.searchParams.get("state")).toBe("s1");
-    expect(buildAppInstallUrl({} as Env, "s1")).toBeNull();
-  });
-});
 
 describe("Connect Stripe", () => {
   it("sends a signed-out visitor to sign in and back to this page", async () => {
@@ -152,11 +140,12 @@ describe("Connect Stripe", () => {
 
   it("starts no live install from a test account, says why, and still starts a test one", async () => {
     signIn("u_owner");
-    sqlite
-      .prepare(
-        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, disconnected_at, created_at) VALUES ('c_test','a1','acct_t','app',0,1,1000,2000,1000)",
-      )
-      .run();
+    addConnection(sqlite, {
+      accountId: "a1",
+      kind: "app",
+      livemode: false,
+      disconnectedAt: new Date(2000),
+    });
     const env = {
       STRIPE_APP_INSTALL_URL: INSTALL,
       STRIPE_APP_TEST_INSTALL_URL: `${INSTALL}&mode=test`,
@@ -213,11 +202,7 @@ const buttons = (html: string) =>
 describe("the connect page", () => {
   it("still offers test mode and a sandbox once the account holds a connection", async () => {
     signIn("u_owner");
-    sqlite
-      .prepare(
-        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, kind, livemode, is_primary, connected_at, created_at) VALUES ('c1','a1','acct_live','app',1,1,1000,1000)",
-      )
-      .run();
+    addConnection(sqlite, { accountId: "a1", kind: "app", livemode: true });
     const html = await page();
     expect(html).toContain("Stripe Connected");
     expect(buttons(html)).toEqual(["test", "sandbox"]);

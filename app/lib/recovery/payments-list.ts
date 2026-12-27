@@ -3,9 +3,7 @@ import { currencyExponent, formatMoneyShort } from "@dustinedwards/site-runtime/
 import type { FailedPaymentSort } from "~/lib/recovery/queries.server";
 import { isPaymentTimeRange, type PaymentTimeRange } from "~/lib/recovery/time-range";
 
-// /recovery/payments: the page's pure, client-safe pieces.
-// The route component imports these, so nothing here may import a .server
-// module.
+// /recovery/payments: client-safe pieces. Nothing here may import a .server module.
 
 export const PAYMENTS_PAGE_SIZE_OPTIONS = [10, 25, 50, 100, "all"] as const;
 export type PaymentsPageSize = (typeof PAYMENTS_PAGE_SIZE_OPTIONS)[number];
@@ -20,18 +18,15 @@ export function parsePaymentsPageSize(value: string | null): PaymentsPageSize {
     : PAYMENTS_DEFAULT_PAGE_SIZE;
 }
 
-/** The sort in the URL ("sort"), newest first when it is not one of the four. */
 export function parsePaymentsSort(value: string | null): FailedPaymentSort {
   return value === "oldest" || value === "amount_desc" || value === "amount_asc" ? value : "newest";
 }
 
-/** The time range in the URL ("time"), all time when it is not a known range. */
 export function parsePaymentsTimeRange(value: string | null): PaymentTimeRange {
   return value && isPaymentTimeRange(value) ? value : "all";
 }
 
-/** An amount bound in the URL, in cents, clamped to the account's range; null
- *  when absent or not a number. */
+/** In cents, clamped to the account's range. */
 export function parsePaymentsAmount(
   value: string | null,
   floorCents: number,
@@ -47,7 +42,6 @@ export function amountSliderStep(currency: string): number {
   return 10 * 10 ** currencyExponent(currency);
 }
 
-/** Foxhound's two extra categories take the same treatment. */
 export const DECLINE_CATEGORY_WORDS: Record<string, string> = {
   soft: "Soft",
   network: "Network",
@@ -74,9 +68,7 @@ export function sliderAmount(
 export const BULK_RESULT_DISMISS_MS = 3000;
 
 /**
- * Whether the bulk result clears itself after BULK_RESULT_DISMISS_MS. Only when every payment took
- * the action: a report with a failure, or a refused submission, stays until the merchant dismisses
- * it, since a failure list that vanishes on a timer fails WCAG 2.2.1 (Timing Adjustable).
+ * Only a fully successful result clears itself: a failure list that vanishes on a timer fails WCAG 2.2.1.
  */
 export function bulkResultClearsItself(
   bulk: { results?: readonly { ok: boolean }[]; refused?: unknown } | null | undefined,

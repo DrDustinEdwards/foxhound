@@ -5,14 +5,12 @@ import {
 } from "~/lib/constants";
 import { isRetryStep } from "~/lib/recovery/schedule";
 
-// Attribution is first-class (SCHEMA.md spine #1, PRICING.md): a recovery is BILLABLE only when a
-// Foxhound action provably preceded the payment.
+// PRICING.md: a recovery is BILLABLE only when a Foxhound action provably preceded payment.
 
 export interface AttributionSignals {
   succeededRetryStepId?: string | null;
   cardUpdateRef?: string | null;
-  /** The customer clicked a Foxhound dunning email (engagement event id). Click,
-   *  not open: opens are inflated by Apple MPP and never bill (PRICING.md). */
+  /** Click, not open: opens are inflated by Apple MPP and never bill (PRICING.md). */
   clickedEngagementId?: string | null;
 }
 
@@ -22,13 +20,8 @@ export interface ResolvedAttribution {
 }
 
 /**
- * Decide how a recovery is attributed, in priority order:
- *   foxhound_retry (we made the charge succeed)
- *   > card_update (we fixed the payment method)
- *   > email_engaged (our email drove the click)
- *   > stripe_baseline (no Foxhound action - free).
- * The order is deliberate: a succeeded retry is the strongest proof of causation,
- * so it wins over a coincident click.
+ * Priority order: a succeeded retry is the strongest proof of causation, so it beats a coincident click.
+ * stripe_baseline is free.
  */
 export function resolveAttribution(signals: AttributionSignals): ResolvedAttribution {
   if (signals.succeededRetryStepId) {
@@ -47,60 +40,43 @@ export function isBillableAttribution(kind: AttributionKind): boolean {
   return (BILLABLE_ATTRIBUTION_KINDS as readonly string[]).includes(kind);
 }
 
-/** The recovery_steps row shape findAttributionSignals reads. */
 export interface AttributionStepRow {
   id: string;
   stepType: string;
   result: string | null;
   clickedAt: Date | null;
-  /** When the step happened. A card update counts only when it came before
-   *  the payment; absent is read as "not known to be later". */
+  /** A card update counts only before the payment; absent reads as "not known to be later". */
   executedAt?: Date | null;
-  /** Set when the click failed a scanner test. Such a
-   *  click is recorded and displayed, and never bills. */
+  /** A click that failed a scanner test is shown and never bills. */
   clickSuspectReason?: string | null;
 }
 
-/** Milliseconds of a step's click. Built through `new Date` rather than
- *  `.getTime()` directly so a driver handing back an ISO string instead of a
- *  Date cannot make the comparator throw on the money path. */
+/** Through `new Date`, so a driver returning an ISO string cannot make the comparator throw on the money path. */
 function clickedAtMs(step: AttributionStepRow): number {
   return new Date(step.clickedAt as Date).getTime();
 }
 
-/**
- * Find the attribution signals present in a failed payment's recovery_steps, pure so it is
- * unit-testable without a database (webhooks/process.ts fetches the rows and calls this). A
- * succeeded retry step is `isRetryStep` + result "retry_succeeded"; a completed card update is
- * stepType "card_update" + result "card_updated" (the signal recorded by the hosted /p/:token page,
- * app/lib/card-update/signal.ts); a clicked dunning email has clickedAt set.
- */
+/** Pure, so it is testable without a database. */
 export function findAttributionSignals(
   steps: AttributionStepRow[],
-  /** When the money actually arrived. Every call site is therefore listed by the compiler. */
+  /** When the money arrived. Required, so the compiler lists every call site. */
   recoveredAt: Date,
 ): AttributionSignals {
   const succeededRetry = steps.find(
     (s) => isRetryStep(s.stepType) && s.result === "retry_succeeded",
   );
   const recoveredAtMs = recoveredAt.getTime();
-  // A card update after the payment cannot have caused it: the customer had
-  // already paid (for example on Stripe's hosted invoice page) and a late
-  // webhook would otherwise bill the merchant for it.
+  // A card update after the payment cannot have caused it, and a late webhook must not bill the merchant for it.
   const cardUpdate = steps.find(
     (s) =>
       s.stepType === "card_update" &&
       s.result === "card_updated" &&
       (s.executedAt == null || new Date(s.executedAt).getTime() <= recoveredAtMs),
   );
-  // THE LATEST CLICK WINS, AND THE ORDERING IS DONE HERE. The sort lives in this pure function
-  // rather than in the caller's SQL on purpose. THE CLICK MUST PRECEDE THE RECOVERY AND BE RECENT
-  // ENOUGH TO HAVE CAUSED IT.
+  // The latest click wins. It must precede the recovery and be recent enough to have caused it.
   const clicked = steps
     .filter((s) => s.clickedAt != null)
-    // A SUSPECT CLICK NEVER BILLS. It is still stamped on the step and still shown on the ledger,
-    // because suppressing it would make a scanner fetch indistinguishable from a customer who never
-    // engaged and would destroy the evidence the merchant is owed.
+    // A SUSPECT CLICK NEVER BILLS. It stays on the ledger, as the merchant's evidence.
     .filter((s) => !s.clickSuspectReason)
     .filter((s) => {
       const ms = clickedAtMs(s);

@@ -5,8 +5,7 @@ import { DetailPanel, Disputes } from "../components/DetailPanel";
 import { Recovery } from "../components/RecoveryLine";
 import { fetchPayment } from "../lib/foxhound";
 
-/** stripe.dashboard.payment.detail: the failed payment Foxhound has for this payment and the disputes on it, with the
- *  way into each. */
+/** stripe.dashboard.payment.detail */
 const PaymentDetail = (context: ExtensionContextValue) => (
   <DetailPanel context={context} title="Foxhound" load={fetchPayment}>
     {({ recovery, disputes }) => (

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount } from "./helpers/seed";
 
 // A fee priced on a different amount than Stripe withdrew is logged as a warning; the fee does not change.
 
@@ -24,9 +25,7 @@ afterEach(() => {
 function seed() {
   const { db, sqlite } = createInMemoryDb();
   harness.db = db;
-  sqlite
-    .prepare("INSERT INTO accounts (id, name, created_at) VALUES (?, 'Acme', 1000)")
-    .run(ACCOUNT);
+  addAccount(sqlite, { id: ACCOUNT });
   const dispute = sqlite.prepare(
     "INSERT INTO disputes (id, account_id, stripe_dispute_id, stripe_charge_id, amount_cents, currency, reason, status, state, resolved_at, resolved_fee_cents, resolved_fee_currency, created_at) VALUES (?, ?, ?, 'ch_1', ?, 'usd', 'fraudulent', 'won', 'resolved_won', ?, ?, 'usd', 1000)",
   );

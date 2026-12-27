@@ -15,22 +15,17 @@ import type { AlertFiring } from "./alerts";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 
 import { errorMessage } from "@dustinedwards/site-runtime/log";
-// The alert emails: a threshold alert (fireEmail/fireSlack) and the cross-product critical customers check
-// (email then Slack). Merchant mail: the notice template with the merchant audience footer, no unsubscribe or
-// postal address, through processEmailJob so suppression, the live-send gate and the email_sends claim apply.
-// The notice has one heading: the threshold alert uses its subject, the critical alert its first line. This
-// file WRITES NOTHING: the caller (evaluateAndRecordAlerts, runCriticalCustomersCheck in alert-run.server.ts)
-// records alert_history and cooldowns after the send. Slack is posted here, not via
-// app/lib/notify/slack.server.ts, because the alert path reads only slack_webhook_url and ignores the
-// Slack notifications toggle; same host and demo refusals.
-
+// The threshold alert and critical-customers alert, by email or Slack. Email uses the merchant audience (no
+// unsubscribe or postal address) through processEmailJob, so suppression, the live-send gate and the claim apply.
+// Writes nothing: alert-run.server.ts records history and cooldowns after the send. Slack is posted here, not via
+// lib/notify/slack.server.ts, because alerts ignore the Slack notifications toggle.
 const THRESHOLD_ALERT_TEMPLATE = "alert_threshold";
 const CRITICAL_ALERT_TEMPLATE = "alert_critical_customers";
 
 /** The platform speaks, never the merchant's sender. */
 const ALERT_FROM_NAME = "Foxhound";
 
-/** Every cents metric in the account's currency, its own decimals; anything else as the bare number. */
+/** Cents metrics in the account's currency; anything else as the bare number. */
 function formatAlertValue(metric: string, value: number, currency: string): string {
   if (isCentsMetric(metric)) {
     return formatMoney(value, currency);
@@ -45,7 +40,6 @@ export interface AlertMailContent {
   footerNote: string;
 }
 
-/** The threshold alert's subject, sentence and button. Pure. */
 export function thresholdAlertContent(
   firing: AlertFiring,
   currency: string,
@@ -81,8 +75,7 @@ function customerWord(count: number): string {
   return count === 1 ? "customer" : "customers";
 }
 
-/** The critical customers alert's subject and body; the bold first line is the notice's title. "of 33 or below"
- *  matches the `health_score <= 33` check. */
+/** The notice's title is the bold first line. */
 export function criticalCustomersContent(
   count: number,
   baseUrl: string,
@@ -112,7 +105,7 @@ function criticalCustomersSlackText(count: number, baseUrl: string): string {
   );
 }
 
-/** The account's two channels: notification_email only (no fallback to a login address) and slack_webhook_url. */
+/** notification_email only, with no fallback to a login address. */
 export interface AlertTarget {
   notificationEmail: string | null;
   slackWebhookUrl: string | null;
@@ -138,8 +131,8 @@ type SlackPostOutcome =
   | { status: "refused"; reason: "demo" | "host_not_allowed" }
   | { status: "failed"; reason: string };
 
-/** Post one `{ text }` line to the account's webhook; `res.ok` is the answer, a throw is false. A demo account
- *  never fetches and a stored URL off hooks.slack.com is never fetched. Never throws, never logs the URL (a credential). */
+/** A demo account never fetches, nor does a stored URL off hooks.slack.com. Never throws, never logs the URL (a
+ *  credential). */
 async function postAlertToSlack(
   accountId: string,
   webhookUrl: string,
@@ -162,7 +155,7 @@ async function postAlertToSlack(
   }
 }
 
-/** What one alert notification came to; `sent` is what alert_history records as notification_sent. */
+/** `sent` is what alert_history records as notification_sent. */
 export type AlertNotifyOutcome =
   | { channel: "email"; sent: boolean; result: EmailJobResult }
   | { channel: "slack"; sent: boolean; slack: SlackPostOutcome }
@@ -192,9 +185,7 @@ async function sendAlertMail(
   });
 }
 
-/** Notify one threshold alert firing on its channel: email when the channel is email and the account has a
- *  notification address, Slack when slack and it has a webhook, else nothing. Alerts default to email
- *  (ALERT_DEFAULT_CHANNEL), so email is the path that runs. Never throws. */
+/** Never throws. */
 export async function notifyThresholdAlert(
   env: Env,
   target: AlertTarget,
@@ -241,9 +232,8 @@ export interface CriticalNotifyOutcome {
   detail: EmailJobResult | SlackPostOutcome | null;
 }
 
-/** Notify of `count` critical customers: email when the account has a notification address and the mail binding
- *  exists, else Slack when it has a webhook, else neither. Writes nothing. A provider or Slack-host refusal comes
- *  back in the outcome; only a database failure throws, and the caller writes no row. */
+/** Email when there is an address and the mail binding, else Slack, else neither. Refusals come back in the outcome;
+ *  only a database failure throws, and the caller writes no row. */
 export async function notifyCriticalCustomers(
   env: Env,
   db: Db,

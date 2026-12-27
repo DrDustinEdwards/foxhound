@@ -13,24 +13,19 @@ import {
 } from "~/lib/billing/platform-customer";
 import { asId } from "~/lib/stripe/ids";
 
-// Card-update payment-method collection: billing setup's Stripe-hosted Checkout Session in `setup` mode
-// (app/lib/billing/platform-customer.ts), but on the CONNECTED account, for the merchant's customer.
+// Stripe-hosted `setup` and resubscribe Checkout Sessions on the CONNECTED account, for the merchant's customer.
 
 interface CardUpdateSession {
   url: string;
 }
 
-/**
- * The customer's billing currency, for a setup session with no failed payment
- * to take one from. A customer never billed has none: usd then, which still
- * saves a card that later charges in any currency.
- */
+/** A customer never billed has no currency: usd still saves a card that later charges in any currency. */
 async function customerCurrency(stripe: Stripe, customerId: string): Promise<string> {
   const customer = await stripe.customers.retrieve(customerId);
   return ("deleted" in customer && customer.deleted ? null : customer.currency) ?? "usd";
 }
 
-/** A Stripe-hosted Checkout Session in `setup` mode on the connected account, so Foxhound never touches card data. */
+/** So Foxhound never touches card data. */
 export async function createCardUpdateSession(input: {
   /** The connected account's client (reachConnection). */
   stripe: Stripe;
@@ -57,12 +52,8 @@ type FinalizeCardUpdateResult =
   | { ok: false; error?: string };
 
 /**
- * Called on the success_url return: retrieves the completed setup session and
- * sets the collected payment method as the customer's default, and the
- * subscription's default if one is known, so later charges use the new card.
- *
- * session_id comes from the URL, so the session must be the one THIS link made:
- * setup mode, this link's reference, this link's customer.
+ * The success_url return: makes the new card the customer's and subscription's default. session_id comes from the URL,
+ * so the session must be the one THIS link made: setup mode, this link's reference, this link's customer.
  */
 export async function finalizeCardUpdateSession(input: {
   /** The connected account's client (reachConnection). */
@@ -94,8 +85,7 @@ export async function finalizeCardUpdateSession(input: {
   await stripe.customers.update(owned.customerId, {
     invoice_settings: { default_payment_method: paymentMethodId },
   });
-  // A subscription's own default card outranks the customer's, so a retry would
-  // still charge the declined card unless the subscription moves too.
+  // A subscription's default card outranks the customer's, so move it too or a retry charges the declined card.
   let subscriptionId = input.subscriptionId ?? null;
   if (!subscriptionId && input.invoiceId) {
     const invoice = await stripe.invoices.retrieve(input.invoiceId);
@@ -110,11 +100,8 @@ export async function finalizeCardUpdateSession(input: {
 }
 
 /**
- * Create the Checkout Session on the CONNECTED account. Foxhound creates no
- * subscription of its own; Stripe does, on the merchant's account, when the
- * customer completes the session. What the ended subscription allows is read
- * again first (winback-offer.ts), so an old email never sells what the merchant
- * no longer does.
+ * Stripe creates the subscription on the merchant's account when the session completes. What the ended one allows is
+ * re-read first (winback-offer.ts), so an old email never sells what the merchant no longer does.
  */
 export async function createResubscribeSession(input: {
   /** The connected account's client (reachConnection). */
@@ -130,7 +117,7 @@ export async function createResubscribeSession(input: {
   const read = await readWinbackOffer(stripe, input.subscriptionId);
   if (!read.ok) return read;
   const { offer } = read;
-  // The session and the subscription it creates both carry the sequence, so the webhook can tie either back.
+  // Both carry the sequence, so the webhook can tie either back.
   const metadata = {
     [WINBACK_SEQUENCE_METADATA_KEY]: input.winBackSequenceId,
     [WINBACK_STEP_METADATA_KEY]: String(input.winBackStepNumber),
@@ -141,7 +128,7 @@ export async function createResubscribeSession(input: {
     line_items: offer.lineItems,
     success_url: input.successUrl,
     cancel_url: input.cancelUrl,
-    // The page is read once, so it stays open for a short time only.
+    // The offer is read once, so the session stays open briefly.
     expires_at: Math.floor((Date.now() + HOUR_MS) / 1000),
     metadata,
     subscription_data: {

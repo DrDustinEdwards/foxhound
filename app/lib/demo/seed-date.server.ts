@@ -4,8 +4,7 @@ import { accounts, getDb, type Db } from "~/db";
 
 import { DEMO_ACCOUNT_AGE_MS, DEMO_ACCOUNT_ID } from "./constants";
 
-/** The `now` the demo account in the database was seeded with, read back from its row. Every seed module is a pure function of
- *  `now`, so building a seed with this date gives the rows the demo itself shows. */
+/** The `now` the demo was seeded with. Seed modules are pure in `now`, so this date rebuilds the demo's own rows. */
 export async function demoSeedDate(db: Db): Promise<Date | null> {
   const [row] = await db
     .select({ createdAt: accounts.createdAt })
@@ -17,9 +16,8 @@ export async function demoSeedDate(db: Db): Promise<Date | null> {
 
 const PREVIEW_SLOT_MS = 5 * 60_000;
 
-/** A product page's preview of the demo: the seed is built with the date the demo account was seeded with, so the page shows the
- *  demo's own figures. One build serves every request in the same five minutes (the pages are stored that long). This path only
- *  reads: with no demo account yet, the seed is built with the current time. */
+/** A product page's preview built with the demo's seed date, so it shows the demo's figures; cached five minutes (as
+ *  long as the pages are). Read-only: with no demo account yet it uses the current time. */
 export function demoPreview<T>(build: (seededAt: Date, now: Date) => T) {
   let cached: { key: string; preview: T } | null = null;
   return async (env: Env, nowMs: number): Promise<T> => {

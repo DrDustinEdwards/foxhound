@@ -1,16 +1,14 @@
 import { percent } from "capsomer/behavior/meter";
-// Pure MRR movement math. With no subscription-history table, movements come from diffing each customer's MRR
-// this run against the value customer_context held BEFORE this run overwrote it. On an account's first sync
-// there is no prior state (the caller passes `null` for priorByCustomer), so movements are all zero: a fresh
-// baseline, not fabricated churn or expansion.
+// MRR movements come from diffing each customer's MRR against the value customer_context held before this run.
+// A first sync has no prior state, so movements are zero rather than fabricated churn or expansion.
 
-/** One signup cohort: values[i] is a 0-100 share per column (months since the cohort started). Stored as JSON on mrr_snapshots. */
+/** values[i] is a 0-100 share per column (months since the cohort started). Stored as JSON on mrr_snapshots. */
 export interface CohortRow {
   label: string;
   values: number[];
 }
 
-/** True when `value` structurally matches CohortRow[] (nothing in the schema fixes a JSON column's shape). */
+/** A JSON column's shape is not fixed by the schema. */
 export function isCohortRows(value: unknown): value is CohortRow[] {
   return (
     Array.isArray(value) &&
@@ -27,7 +25,7 @@ export function isCohortRows(value: unknown): value is CohortRow[] {
 
 export type ChurnReason = "voluntary" | "involuntary" | null;
 
-/** The one churn definition, shared by the daily sync and the audit: a cancellation Stripe attributes to a failed or disputed payment is involuntary, any other stated reason voluntary, none unknown. */
+/** Shared by the daily sync and the audit. */
 export function churnReasonOf(cancellationReason: string | null | undefined): ChurnReason {
   if (!cancellationReason) return null;
   return cancellationReason === "payment_failed" || cancellationReason === "payment_disputed"
@@ -64,10 +62,8 @@ function bps(part: number, whole: number): number {
 }
 
 /**
- * `priorByCustomer` is `null` on a first-ever sync (every customer counts only toward totals). Otherwise it maps
- * stripeCustomerId -> prior mrrCents from customer_context as it stood before this run: absent means a true "new",
- * present with 0 means a row but no active subscription. Each current customer falls into exactly one bucket (new /
- * reactivation / churn / expansion / contraction / unchanged); a prior customer absent from `current` counts as churn.
+ * `priorByCustomer` is null on a first sync. Otherwise it is customer_context's MRR before this run: absent means
+ * "new", present with 0 means a row with no active subscription. A prior customer absent from `current` churned.
  */
 export function computeMrrMovements(
   priorByCustomer: Map<string, number> | null,
@@ -133,7 +129,7 @@ export function computeMrrMovements(
     }
   }
 
-  // A prior customer the enumeration never returned (deleted or vanished) still churned; reason unknown.
+  // Never returned by the enumeration (deleted or vanished): churned, reason unknown.
   for (const [stripeCustomerId, prior] of priorByCustomer) {
     if (visited.has(stripeCustomerId) || prior <= 0) continue;
     churnMrrCents += prior;
@@ -178,9 +174,7 @@ export function buildPlanBreakdown(current: CustomerMrrPoint[]): Record<string, 
   return out;
 }
 
-/** One CohortRow per signup cohort with a single "retention now" column: the share of that cohort's customers
- *  who still contribute MRR. A full decay curve needs months of snapshot history; later runs can extend this
- *  (CohortRow.values is already an array). */
+/** A single "retention now" column per signup cohort; a decay curve needs months of history. */
 function buildCohortBreakdown(current: CustomerMrrPoint[]): CohortRow[] {
   const totalByCohort = new Map<string, number>();
   const activeByCohort = new Map<string, number>();
@@ -199,11 +193,11 @@ function buildCohortBreakdown(current: CustomerMrrPoint[]): CohortRow[] {
 export interface MrrSnapshotFields extends MrrMovements {
   perPlanBreakdown: Record<string, number>;
   perCohortBreakdown: CohortRow[];
-  /** Always {}: nothing tracks acquisition channel yet; an honest empty object, not fabricated data. */
+  /** Always {}: nothing tracks acquisition channel yet. */
   perChannelBreakdown: Record<string, number>;
 }
 
-/** The mrr_snapshots payload for one sync run, minus id/accountId/snapshotDate/currency/createdAt (the caller's). */
+/** Without id, accountId, snapshotDate, currency and createdAt. */
 export function buildMrrSnapshotFields(
   priorByCustomer: Map<string, number> | null,
   current: CustomerMrrPoint[],
@@ -232,10 +226,8 @@ export interface DailyMrrRow {
   grossRevenueRetentionBps: number | null;
 }
 
-/** Daily snapshots rolled up into one row per UTC month, oldest first. Each month is its LAST day's row, with
- *  movements and customer counts summed and rates measured against the month's starting MRR (the previous day's
- *  total; a day's churned cents are its rate times the previous row's total). A month with unknown starting MRR
- *  keeps null rates. */
+/** One row per UTC month: its last day's row, movements and counts summed, rates against the month's starting MRR
+ *  (a day's churned cents are its rate times the previous total). Unknown starting MRR keeps null rates. */
 export function rollUpByMonth<T extends DailyMrrRow>(rowsAsc: readonly T[]): T[] {
   const monthOf = (d: Date) => `${d.getUTCFullYear()}-${d.getUTCMonth()}`;
   const months: T[] = [];

@@ -7,12 +7,8 @@ import "capsomer/field.css";
 import "capsomer/panel.css";
 import "capsomer/status.css";
 
-// Importing a dispute by its Stripe ID: a quiet text link that opens a card with one input, the
-// submit and Cancel, and the result as a Capsomer status in a live region. Cancel clears the result;
-// a successful import clears the input. It is a real form posting to the disputes route's own
-// action, so it works without JavaScript and the demo firewall (appShellMiddleware's
-// demoBlocksMethod) refuses it with no new rule. The disputes route never renders it for a demo
-// visitor, so it needs no ReadOnlyForm.
+// A real form posting to the disputes route's own action, so it works without JavaScript and the demo
+// 405 (appShellMiddleware) refuses it. The route never renders it for a demo visitor.
 
 export interface SyncDisputeResult {
   ok: boolean;
@@ -45,7 +41,6 @@ export function SyncDisputeLink({
   // Reopened when the last submit came back with something to say, so an error
   // is never reported behind a collapsed link.
   const [open, setOpen] = useState(Boolean(result));
-  // The result being shown; Cancel clears it, and the next submit's result replaces it.
   const [shown, setShown] = useState<SyncDisputeResult | undefined>(result);
   const [disputeId, setDisputeId] = useState("");
   const navigation = useNavigation();

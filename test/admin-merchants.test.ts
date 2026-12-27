@@ -8,7 +8,6 @@ import {
   adminAuditLog,
   billingInvoices,
   billingLineItems,
-  failedPayments,
   mrrSnapshots,
   recoveredPayments,
   stripeConnections,
@@ -25,6 +24,7 @@ import {
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
 import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
+import { addAccount, addFailedPayment } from "./helpers/seed";
 
 const harness = vi.hoisted(() => ({
   db: null as unknown,
@@ -158,35 +158,21 @@ async function seed(): Promise<Seeded> {
     },
   ]);
 
-  const failed = (id: string, accountId: string, status: string, over = {}) => ({
-    id,
-    accountId,
-    stripeEventId: `evt_${id}`,
-    stripeInvoiceId: `in_${id}`,
-    stripeCustomerId: `cus_${id}`,
-    customerEmail: "customer@example.com",
-    amountCents: 5000,
-    currency: "usd",
-    declineCategory: "soft",
-    status,
-    detectedAt: at(20 * DAY),
-    ...over,
-  });
-  await db.insert(failedPayments).values([
-    failed("fp_1", "acct_north", "recovered"),
-    failed("fp_2", "acct_north", "recovered"),
-    failed("fp_3", "acct_north", "active"),
-    failed("fp_4", "acct_north", "active"),
-    failed("fp_5", "acct_north", "failed"),
-    // Deleted: not counted in the rate.
-    failed("fp_6", "acct_north", "failed", { deletedAt: at(1 * DAY) }),
-    // Deleted while in a sequence: not in the queue.
-    failed("fp_11", "acct_north", "active", { deletedAt: at(1 * DAY) }),
-    failed("fp_7", "acct_lumen", "recovered"),
-    failed("fp_8", "acct_lumen", "active"),
-    failed("fp_9", "demo_acct", "active"),
-    failed("fp_10", "demo_acct", "recovered"),
-  ]);
+  const failed = (id: string, accountId: string, status: string, over = {}) =>
+    addFailedPayment(made.sqlite, { id, accountId, status, detectedAt: at(20 * DAY), ...over });
+  failed("fp_1", "acct_north", "recovered");
+  failed("fp_2", "acct_north", "recovered");
+  failed("fp_3", "acct_north", "active");
+  failed("fp_4", "acct_north", "active");
+  failed("fp_5", "acct_north", "failed");
+  // Deleted: not counted in the rate.
+  failed("fp_6", "acct_north", "failed", { deletedAt: at(1 * DAY) });
+  // Deleted while in a sequence: not in the queue.
+  failed("fp_11", "acct_north", "active", { deletedAt: at(1 * DAY) });
+  failed("fp_7", "acct_lumen", "recovered");
+  failed("fp_8", "acct_lumen", "active");
+  failed("fp_9", "demo_acct", "active");
+  failed("fp_10", "demo_acct", "recovered");
   const recovered = (
     id: string,
     fp: string,
@@ -293,55 +279,7 @@ async function seed(): Promise<Seeded> {
   return made;
 }
 
-async function seedLists(): Promise<Seeded> {
-  const made = createInMemoryDb();
-  await made.db.insert(accounts).values([
-    { id: "acct_north", name: "Northwind Coffee", createdAt: at(40 * DAY) },
-    { id: "acct_lumen", name: "Lumen Studio", createdAt: at(30 * DAY), billingExempt: true },
-    {
-      id: "acct_pets",
-      name: "Paused Pets",
-      createdAt: at(20 * DAY),
-      processingPaused: true,
-      pauseReason: PAUSE_REASON_MANUAL,
-    },
-    {
-      id: "acct_brake",
-      name: "Brake Bikes",
-      createdAt: at(10 * DAY),
-      processingPaused: true,
-      pauseReason: PAUSE_REASON_BRAKE,
-    },
-    {
-      id: "acct_both",
-      name: "Both Books",
-      createdAt: at(5 * DAY),
-      processingPaused: true,
-      pauseReason: PAUSE_REASON_MANUAL,
-      billingExempt: true,
-    },
-  ]);
-  return made;
-}
-
-interface Row {
-  id: string;
-  name: string | null;
-  ownerEmail: string | null;
-  createdAt: Date | null;
-  billingExempt: boolean;
-  processingPaused: boolean;
-  pauseReason: string | null;
-  cancelledAt: Date | null;
-  connectionStatus: "connected" | "disconnected" | "never_connected";
-  stripeUserId: string | null;
-  lastWebhookAt: Date | null;
-  activeRecoveriesCount: number;
-  recoveryRatePct: number | null;
-  recovered: Array<{ currency: string; cents: number }>;
-}
-
-const listRows = (db: unknown) => listAdminMerchants(db as never) as unknown as Promise<Row[]>;
+const listRows = (db: unknown) => listAdminMerchants(db as never);
 
 describe("listAdminMerchants: one row per account", () => {
   it("reads the owner, the live connection, the recovery rate, per-currency recovered and Foxhound's own columns", async () => {
@@ -353,12 +291,10 @@ describe("listAdminMerchants: one row per account", () => {
     const by = new Map((await listRows(db)).map((r) => [r.id, r]));
     const north = by.get("acct_north");
 
-    // The active owner's email, never another member's.
     expect(north?.ownerEmail).toBe("rosa@example.com");
     expect(by.get("acct_lumen")?.ownerEmail).toBe("sam@example.com");
     expect(by.get("acct_new")?.ownerEmail).toBeNull();
 
-    // The live connection, never a disconnected primary.
     expect(north).toMatchObject({
       stripeUserId: "acct_1North",
       lastWebhookAt: at(2 * HOUR),
@@ -384,7 +320,6 @@ describe("listAdminMerchants: one row per account", () => {
     expect(by.get("acct_lumen")?.recoveryRatePct).toBe(50);
     expect(by.get("acct_new")?.recoveryRatePct).toBeNull();
 
-    // Per currency, never added together.
     expect(north?.recovered).toEqual(
       expect.arrayContaining([
         { currency: "usd", cents: 4000 },
@@ -604,14 +539,12 @@ describe("the action: Foxhound's writers, each with its audit row", () => {
 });
 
 describe("the action from a list", () => {
-  let seeded: Seeded;
-  beforeEach(async () => {
-    seeded = await seedLists();
-    harness.db = seeded.db;
-    harness.sqlite = seeded.sqlite;
-  });
-
   it("ends an exemption, so the billing run bills the merchant again", async () => {
+    const { db, sqlite } = createInMemoryDb();
+    harness.db = db;
+    harness.sqlite = sqlite;
+    addAccount(sqlite, { id: "acct_lumen", billingExempt: true });
+    addAccount(sqlite, { id: "acct_both", billingExempt: true });
     const answer = await post(
       { intent: "billing-exempt", accountId: "acct_lumen", value: "false" },
       indexRoute,
@@ -623,8 +556,8 @@ describe("the action from a list", () => {
       value: false,
       changed: true,
     });
-    expect((await account(seeded.db, "acct_lumen")).billingExempt).toBe(false);
-    expect(await auditActions(seeded.db)).toEqual(["merchant.billing_exempt.disable"]);
+    expect((await account(db, "acct_lumen")).billingExempt).toBe(false);
+    expect(await auditActions(db)).toEqual(["merchant.billing_exempt.disable"]);
     expect(ids(await load(indexRoute, "/admin/merchants/billing-exempt"))).toEqual(["acct_both"]);
   });
 });

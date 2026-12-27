@@ -1,11 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { accounts, failedPayments, recoverySteps } from "~/db/schema";
+import { failedPayments, recoverySteps } from "~/db/schema";
 
 import { merchantContext } from "./helpers/merchant-context";
+import { addAccount, addFailedPayment } from "./helpers/seed";
 import { createInMemoryDb, runStatement } from "./helpers/inmemory-db";
-
-// /recovery/payments on Foxhound's engine: the loader and the CSV export.
 
 const harness = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("~/db", async (importOriginal) => ({
@@ -21,13 +20,12 @@ const DAY = 86_400_000;
 type LoaderData = Awaited<ReturnType<typeof route.loader>>;
 
 const A = "acct_alpha";
-const B = "acct_beta";
 
-const contextFor = (accountId: string) => merchantContext({ accountId, accountName: "Alpha" });
+const contextFor = (accountId: string) => merchantContext({ accountId });
 
-async function load(path: string, accountId = A): Promise<LoaderData> {
+async function load(path: string): Promise<LoaderData> {
   return (await route.loader({
-    context: contextFor(accountId),
+    context: contextFor(A),
     request: new Request(`https://foxhoundapp.test${path}`),
     params: {},
   } as never)) as LoaderData;
@@ -36,29 +34,18 @@ async function load(path: string, accountId = A): Promise<LoaderData> {
 let seq = 0;
 function seed(
   sqlite: ReturnType<typeof createInMemoryDb>["sqlite"],
-  db: ReturnType<typeof createInMemoryDb>["db"],
   over: Partial<typeof failedPayments.$inferInsert>,
 ): string {
   const id = `fp_${++seq}`;
-  runStatement(
-    sqlite,
-    db.insert(failedPayments).values({
-      id,
-      accountId: A,
-      stripeEventId: `evt_${id}`,
-      stripeInvoiceId: `in_${id}`,
-      stripeCustomerId: "cus_1",
-      customerEmail: "jordan@example.com",
-      customerName: "Jordan Lee",
-      amountCents: 1000,
-      currency: "usd",
-      declineCategory: "soft",
-      declineCode: "insufficient_funds",
-      status: "active",
-      detectedAt: new Date(NOW - DAY),
-      ...over,
-    }),
-  );
+  addFailedPayment(sqlite, {
+    id,
+    accountId: A,
+    customerName: "Jordan Lee",
+    amountCents: 1000,
+    declineCode: "insufficient_funds",
+    detectedAt: new Date(NOW - DAY),
+    ...over,
+  });
   return id;
 }
 
@@ -69,12 +56,11 @@ describe("recovery payments", () => {
   beforeEach(() => {
     ({ sqlite, db } = createInMemoryDb());
     harness.db = db;
-    runStatement(sqlite, db.insert(accounts).values({ id: A, name: "Alpha" }));
-    runStatement(sqlite, db.insert(accounts).values({ id: B, name: "Beta" }));
+    addAccount(sqlite, { id: A });
   });
 
   it("names the next step by Foxhound's schedule and counts done of total", async () => {
-    const id = seed(sqlite, db, { declineCategory: "soft" });
+    const id = seed(sqlite, { declineCategory: "soft" });
     const steps = [
       {
         stepType: "retry_early",
@@ -105,9 +91,9 @@ describe("recovery payments", () => {
   });
 
   it("counts a customer's other failures and flags a note, sending no raw note text", async () => {
-    seed(sqlite, db, { stripeCustomerId: "cus_r", notes: "Called them" });
-    seed(sqlite, db, { stripeCustomerId: "cus_r" });
-    seed(sqlite, db, { stripeCustomerId: "cus_r" });
+    seed(sqlite, { stripeCustomerId: "cus_r", notes: "Called them" });
+    seed(sqlite, { stripeCustomerId: "cus_r" });
+    seed(sqlite, { stripeCustomerId: "cus_r" });
     const out = await load("/recovery/payments");
     const first = out.result.payments[0]!;
     expect(out.result.payments.map((p) => p.priorFailures)).toEqual([2, 2, 2]);
@@ -116,9 +102,9 @@ describe("recovery payments", () => {
     expect(first).not.toHaveProperty("stripeCustomerId");
   });
 
-  async function exportRows(path: string, accountId = A): Promise<string[]> {
+  async function exportRows(path: string): Promise<string[]> {
     const res = (await exportRoute.loader({
-      context: contextFor(accountId),
+      context: contextFor(A),
       request: new Request(`https://foxhoundapp.test${path}`),
       params: {},
     } as never)) as Response;
@@ -127,7 +113,7 @@ describe("recovery payments", () => {
   }
 
   it("exports the rows on screen, never every filtered row", async () => {
-    for (let i = 0; i < 30; i++) seed(sqlite, db, { detectedAt: new Date(NOW - (i + 1) * 60_000) });
+    for (let i = 0; i < 30; i++) seed(sqlite, { detectedAt: new Date(NOW - (i + 1) * 60_000) });
     expect(await exportRows("/recovery/payments/export.csv")).toHaveLength(25);
     expect(await exportRows("/recovery/payments/export.csv?perPage=10&page=3")).toHaveLength(10);
     expect(await exportRows("/recovery/payments/export.csv?page=2")).toHaveLength(5);

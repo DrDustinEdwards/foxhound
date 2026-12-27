@@ -28,6 +28,32 @@ import {
   tokenCall,
 } from "./helpers/oauth-provider";
 
+const authorizeUrl = (clientId: string, challenge: string) =>
+  `${ORIGIN}/oauth/authorize?${authorizeParams(clientId, challenge)}`;
+
+/** The consent page's loader, on the given URL. */
+const load = (url: string) =>
+  authorizeRoute.loader({ request: new Request(url), context: context(), params: {} } as never);
+
+/** The consent form's post. */
+const post = (form: URLSearchParams, origin = ORIGIN) =>
+  authorizeRoute.action({
+    request: new Request(`${ORIGIN}/oauth/authorize`, {
+      method: "POST",
+      headers: { Origin: origin },
+      body: form,
+    }),
+    context: context(),
+    params: {},
+  } as never);
+
+/** Where a loader that throws a redirect sends the visitor. */
+const redirectOf = async (url: string) =>
+  (await (load(url) as Promise<unknown>).then(
+    () => undefined,
+    (thrown: unknown) => thrown,
+  )) as Response;
+
 describe("registration (RFC 7591)", () => {
   it("answers the registered client with defaults", async () => {
     const res = await provider.registerClient(
@@ -151,17 +177,7 @@ describe("the authorize request", () => {
       prompt: "consent",
     });
     const url = `${ORIGIN}/oauth/authorize?${params}`;
-    let thrown: unknown;
-    try {
-      await authorizeRoute.loader({
-        request: new Request(url),
-        context: context(),
-        params: {},
-      } as never);
-    } catch (e) {
-      thrown = e;
-    }
-    const res = thrown as Response;
+    const res = await redirectOf(url);
     expect(res.status).toBe(302);
     const location = new URL(res.headers.get("Location")!, ORIGIN);
     expect(location.pathname).toBe("/login");
@@ -173,11 +189,12 @@ describe("the authorize request", () => {
   it("a signed-in visitor sees the ACTIVE account, never the earliest", async () => {
     const clientId = await registered();
     const { challenge } = await pkcePair();
-    const data = (await authorizeRoute.loader({
-      request: new Request(`${ORIGIN}/oauth/authorize?${authorizeParams(clientId, challenge)}`),
-      context: context(),
-      params: {},
-    } as never)) as { ok: true; accountName: string; email: string; clientName: string };
+    const data = (await load(authorizeUrl(clientId, challenge))) as {
+      ok: true;
+      accountName: string;
+      email: string;
+      clientName: string;
+    };
     expect(data).toMatchObject({
       ok: true,
       accountName: "Beta Ltd",
@@ -190,17 +207,8 @@ describe("the authorize request", () => {
     sqlite.prepare("DELETE FROM account_members").run();
     const clientId = await registered();
     const { challenge } = await pkcePair();
-    let thrown: unknown;
-    try {
-      await authorizeRoute.loader({
-        request: new Request(`${ORIGIN}/oauth/authorize?${authorizeParams(clientId, challenge)}`),
-        context: context(),
-        params: {},
-      } as never);
-    } catch (e) {
-      thrown = e;
-    }
-    expect((thrown as Response).headers.get("Location")).toBe("/connect");
+    const res = await redirectOf(authorizeUrl(clientId, challenge));
+    expect(res.headers.get("Location")).toBe("/connect");
   });
 });
 
@@ -233,26 +241,14 @@ describe("consent", () => {
   it("the card's account is posted back and checked, never used: a mismatch is refused and binds nothing", async () => {
     const clientId = await registered();
     const { challenge } = await pkcePair();
-    const loaded = (await authorizeRoute.loader({
-      request: new Request(`${ORIGIN}/oauth/authorize?${authorizeParams(clientId, challenge)}`),
-      context: context(),
-      params: {},
-    } as never)) as { accountId: string };
+    const loaded = (await load(authorizeUrl(clientId, challenge))) as { accountId: string };
     expect(loaded.accountId).toBe(ACCOUNT_B);
     // The merchant switched to another account in a second tab after the card
     // rendered (or the field was tampered with, or is missing): refused.
     for (const shown of [ACCOUNT_A, null]) {
       const form = authorizeParams(clientId, challenge, { intent: "allow" });
       if (shown) form.set("account_id", shown);
-      const res = (await authorizeRoute.action({
-        request: new Request(`${ORIGIN}/oauth/authorize`, {
-          method: "POST",
-          headers: { Origin: ORIGIN },
-          body: form,
-        }),
-        context: context(),
-        params: {},
-      } as never)) as { data?: { error?: string }; init?: { status?: number } } | Response;
+      const res = (await post(form)) as { init?: { status?: number } } | Response;
       expect(res instanceof Response, `shown=${shown}`).toBe(false);
       expect((res as { init: { status: number } }).init.status, `shown=${shown}`).toBe(409);
     }
@@ -270,33 +266,20 @@ describe("consent", () => {
       .run(ACCOUNT_B);
     const clientId = await registered();
     const { challenge } = await pkcePair();
-    const loaded = (await authorizeRoute.loader({
-      request: new Request(`${ORIGIN}/oauth/authorize?${authorizeParams(clientId, challenge)}`),
-      context: context(),
-      params: {},
-    } as never)) as unknown as { data: { ok: boolean }; init: { status: number } };
+    const loaded = (await load(authorizeUrl(clientId, challenge))) as unknown as {
+      data: { ok: boolean };
+      init: { status: number };
+    };
     expect(loaded.data.ok).toBe(false);
     expect(loaded.init.status).toBe(403);
     // An unknown client is refused on the card too, with a 400.
-    const unknown = (await authorizeRoute.loader({
-      request: new Request(
-        `${ORIGIN}/oauth/authorize?${authorizeParams("00000000-0000-0000-0000-000000000000", challenge)}`,
-      ),
-      context: context(),
-      params: {},
-    } as never)) as unknown as { data: { title: string }; init: { status: number } };
+    const unknown = (await load(
+      authorizeUrl("00000000-0000-0000-0000-000000000000", challenge),
+    )) as unknown as { data: { title: string }; init: { status: number } };
     expect(unknown.init.status).toBe(400);
     expect(unknown.data.title).toBe("Unknown client");
     const form = authorizeParams(clientId, challenge, { intent: "allow", account_id: ACCOUNT_B });
-    const res = (await authorizeRoute.action({
-      request: new Request(`${ORIGIN}/oauth/authorize`, {
-        method: "POST",
-        headers: { Origin: ORIGIN },
-        body: form,
-      }),
-      context: context(),
-      params: {},
-    } as never)) as { init?: { status?: number } } | Response;
+    const res = (await post(form)) as { init?: { status?: number } } | Response;
     expect(res instanceof Response ? res.status : res.init?.status).toBe(403);
     expect(await db.select().from(oauthAuthorizationCodes)).toHaveLength(0);
   });
@@ -305,15 +288,9 @@ describe("consent", () => {
     const clientId = await registered();
     const { challenge } = await pkcePair();
     const form = authorizeParams(clientId, challenge, { intent: "allow" });
-    const res = (await authorizeRoute.action({
-      request: new Request(`${ORIGIN}/oauth/authorize`, {
-        method: "POST",
-        headers: { Origin: "https://evil.example" },
-        body: form,
-      }),
-      context: context(),
-      params: {},
-    } as never)) as { init?: { status?: number } } | Response;
+    const res = (await post(form, "https://evil.example")) as
+      | { init?: { status?: number } }
+      | Response;
     const status = res instanceof Response ? res.status : res.init?.status;
     expect(status).toBe(403);
     expect(await db.select().from(oauthAuthorizationCodes)).toHaveLength(0);
@@ -326,15 +303,9 @@ describe("consent", () => {
       intent: "allow",
       redirect_uri: "https://evil.example/cb",
     });
-    const res = (await authorizeRoute.action({
-      request: new Request(`${ORIGIN}/oauth/authorize`, {
-        method: "POST",
-        headers: { Origin: ORIGIN },
-        body: form,
-      }),
-      context: context(),
-      params: {},
-    } as never)) as { data?: { error?: string }; init?: { status?: number } } | Response;
+    const res = (await post(form)) as
+      | { data?: { error?: string }; init?: { status?: number } }
+      | Response;
     expect(res instanceof Response).toBe(false);
     expect((res as { data: { error: string } }).data.error).toBeTruthy();
     expect(await db.select().from(oauthAuthorizationCodes)).toHaveLength(0);

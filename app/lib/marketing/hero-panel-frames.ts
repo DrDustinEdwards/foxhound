@@ -1,6 +1,5 @@
-// The home hero's panel (components/hero-panel.tsx) as data: the app's Stripe home figures while three sample payments are
-// recovered, one frame per payment. Shared with the hero-panel island (islands/hero-panel.ts), which plays the same frames on a
-// page that does not hydrate, so this file imports nothing. The labels are the app's own (stripe-app/src/components/Summary.tsx).
+// The home hero panel as data: three sample payments recovered, one frame each, shared with the island that plays
+// them on a page that does not hydrate, so this imports nothing. Labels are the app's own (stripe-app Summary.tsx).
 
 interface Frame {
   recovered: string;

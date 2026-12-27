@@ -2,24 +2,19 @@ import { verifyCardUpdateToken } from "~/lib/card-update/token";
 import { CARD_UPDATE_PATH, ENGAGEMENT_CLICK_PATH } from "~/lib/email/constants";
 import { verifyEngagementToken } from "~/lib/engagement/token";
 
-// THE UPDATE-LINK CHECK. No recovery or win-back email leaves without its link, because a body
-// without it loses the recovery and the billable click, and nothing downstream notices: the send
-// succeeds and the step is claimed. A card-update token carries its issue time, so the link a
-// backoff retry mints differs from the one an earlier attempt wrote into the cached body.
+// No recovery or win-back email leaves without its link: the send succeeds and the step is claimed, so nothing
+// downstream notices a lost recovery and billable click. A card-update token carries its issue time, so a retry
+// mints a link that differs from the one in the cached body.
 
-// A comment runs to `-->`, or to the end of the body when it is never closed,
-// which is how a browser reads an unclosed one.
+// An unclosed comment runs to the end of the body, as a browser reads it.
 const COMMENT = /<!--[\s\S]*?(?:-->|$)/g;
-// An `<a>` start tag (not `<abbr>`, `<area>` or any other name starting with
-// a), with its attribute text. Quoted values are consumed whole, so a `>`
-// inside one does not end the tag.
+// An `<a>` start tag only (not `<abbr>` or `<area>`). Quoted values are consumed whole, so a `>` inside one does
+// not end the tag.
 const ANCHOR_TAG = /<a(?=[\s>/])((?:[^>"']|"[^"]*"|'[^']*')*)>/gi;
-// One attribute: its name, then an optional double-quoted, single-quoted or
-// unquoted value. Walking attributes one by one is what keeps `data-href` and
-// `href=` text inside another attribute's value from reading as the href.
+// Walking attributes one by one keeps `data-href`, and `href=` inside another value, from reading as the href.
 const ATTRIBUTE = /([^\s"'>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
 
-/** Every anchor href value in a body, in order, ignoring comments. Pure. */
+/** Ignores comments. */
 export function hrefsIn(bodyHtml: string): string[] {
   const out: string[] = [];
   const html = bodyHtml.replace(COMMENT, "");
@@ -27,7 +22,7 @@ export function hrefsIn(bodyHtml: string): string[] {
     for (const attr of (tag[1] ?? "").matchAll(ATTRIBUTE)) {
       if (attr[1].toLowerCase() !== "href") continue;
       out.push(attr[2] ?? attr[3] ?? attr[4] ?? "");
-      // A browser uses the first href and ignores any repeat.
+      // A browser uses the first href.
       break;
     }
   }
@@ -39,14 +34,13 @@ export function linksTo(bodyHtml: string, mintedUrl: string): boolean {
   return hrefsIn(bodyHtml).includes(mintedUrl);
 }
 
-/** What a dunning send's link must open: this step's click record, wrapping the merchant's own card page or this payment's /p/ page, on this account. */
+/** Must open this step's click record, wrapping the merchant's card page or this payment's /p/ page. */
 export interface RecoveryLinkTarget {
   baseUrl: string;
   mintedUrl: string;
   stepId: string;
   accountId: string;
   failedPaymentId: string;
-  /** The merchant's own card page, when they set one. */
   updatePageUrl?: string | null;
 }
 
@@ -57,11 +51,7 @@ function tokenAfter(url: string, baseUrl: string, path: string): string | null {
   return token.length > 0 && !token.includes("/") ? token : null;
 }
 
-/**
- * True when stored dunning copy carries a working update link for this send: the exact minted URL,
- * or a click link an earlier attempt minted for the same step that opens the merchant's own card page
- * as it is set now, or whose card-update link still opens the same payment's page.
- */
+/** The exact minted URL, or a click link an earlier attempt minted for this step that still opens the right page. */
 export async function storedCopyCarriesRecoveryLink(
   env: Env,
   bodyHtml: string,
@@ -96,7 +86,6 @@ export async function storedCopyCarriesRecoveryLink(
   return false;
 }
 
-/** What a win-back send's link must open: this sequence's resubscribe page for this step, on this account. */
 export interface ResubscribeLinkTarget {
   baseUrl: string;
   mintedUrl: string;
@@ -105,10 +94,7 @@ export interface ResubscribeLinkTarget {
   accountId: string;
 }
 
-/**
- * True when stored win-back copy carries a working resubscribe link for this send: the exact minted
- * URL, or a /p/ link an earlier tick minted for the same sequence and step that is still live.
- */
+/** The exact minted URL, or a still-live /p/ link an earlier tick minted for the same sequence and step. */
 export async function storedCopyCarriesResubscribeLink(
   env: Env,
   bodyHtml: string,

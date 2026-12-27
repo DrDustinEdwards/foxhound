@@ -7,6 +7,7 @@ import { adminContext } from "~/lib/admin/context";
 import { cancelMerchant } from "~/lib/admin/merchant-cancel.server";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
 const harness = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("~/db", async (importOriginal) => ({
@@ -14,22 +15,19 @@ vi.mock("~/db", async (importOriginal) => ({
   getDb: () => harness.db,
 }));
 
-describe("cancelMerchant orchestration (injected deps, no live DB/Stripe)", () => {
+describe("cancelMerchant orchestration", () => {
   it("a deauthorize failure never rolls back or throws: the merchant stays canceled locally, the failure is surfaced", async () => {
-    // The connection rows the retry stamp lands on.
+    // The connections are the rows the retry stamp lands on.
     const { sqlite, db } = createInMemoryDb();
     harness.db = db;
-    sqlite.prepare("INSERT INTO accounts (id, name, created_at) VALUES ('acc_1', 'A', 1000)").run();
-    for (const [id, user] of [
-      ["conn_1", "acct_1"],
-      ["conn_2", "acct_2"],
-    ]) {
-      sqlite
-        .prepare(
-          "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, connected_at, disconnected_at, created_at) VALUES (?, 'acc_1', ?, 1, 1000, 2000, 1000)",
-        )
-        .run(id, user);
-    }
+    addAccount(sqlite, { id: "acc_1" });
+    for (const n of [1, 2])
+      addConnection(sqlite, {
+        id: `conn_${n}`,
+        accountId: "acc_1",
+        stripeUserId: `acct_${n}`,
+        disconnectedAt: new Date(2000),
+      });
     const result = await cancelMerchant({} as Env, "acc_1", {
       cancelLocal: async () => [
         { id: "conn_1", stripeUserId: "acct_1" },
@@ -50,14 +48,8 @@ describe("cancelMerchant against the real schema", () => {
   it("an unknown account id fails and disconnects nothing (zero-row UPDATE is not a cancel)", async () => {
     const { sqlite, db } = createInMemoryDb();
     harness.db = db;
-    sqlite
-      .prepare("INSERT INTO accounts (id, name, created_at) VALUES ('acc_real', 'Real', 1000)")
-      .run();
-    sqlite
-      .prepare(
-        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, connected_at, created_at) VALUES ('conn_1', 'acc_real', 'acct_1', 1, 1000, 1000)",
-      )
-      .run();
+    addAccount(sqlite, { id: "acc_real" });
+    addConnection(sqlite, { accountId: "acc_real" });
     // A stale id whose read still finds the live connection (as a race would).
     sqlite.prepare("PRAGMA foreign_keys = OFF").run();
     sqlite.prepare("UPDATE stripe_connections SET account_id = 'acc_gone'").run();
@@ -79,11 +71,12 @@ describe("the merchant page's pause and exempt toggles", () => {
   async function post(fields: Record<string, string>) {
     const { sqlite, db } = createInMemoryDb();
     harness.db = db;
-    sqlite
-      .prepare(
-        "INSERT INTO accounts (id, name, billing_exempt, processing_paused, pause_reason, created_at) VALUES ('acc_1', 'A', 1, 1, 'manual', 1000)",
-      )
-      .run();
+    addAccount(sqlite, {
+      id: "acc_1",
+      billingExempt: true,
+      processingPaused: true,
+      pauseReason: "manual",
+    });
     const c = new RouterContextProvider();
     c.set(cloudflareContext, { env: {} as Env, ctx: {} as ExecutionContext });
     c.set(adminContext, { email: "admin@example.com" });

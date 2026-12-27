@@ -1,5 +1,4 @@
-// The alerts part of /settings/notifications: its read and its writes. The UI is
-// app/components/alerts-section.tsx.
+// The alerts part of /settings/notifications; the UI is app/components/alerts-section.tsx.
 import { data, redirect } from "react-router";
 
 import type { Db } from "~/db";
@@ -8,10 +7,8 @@ import { accountMoneyCurrency } from "~/lib/intelligence/directory.server";
 import { getAlertsView } from "~/lib/intelligence/views.server";
 import { applyAlertConfig, applyAlertCreate } from "~/lib/settings/apply-alerts.server";
 
-/** Where the alerts live. A created alert redirects here. */
 const ALERTS_PAGE = "/settings/notifications";
 
-/** The form intents the alerts part answers. */
 export const ALERT_INTENTS = ["create", "toggle", "delete"] as const;
 
 const RECENT_TRIGGERS = 20;
@@ -27,7 +24,7 @@ export async function loadAlertsSection(env: Env, db: Db, accountId: string) {
     history: view.history.slice(0, RECENT_TRIGGERS),
     notificationEmail: target.notificationEmail,
     hasSlack: !!target.slackWebhookUrl,
-    /** What every money threshold and value is in. */
+    /** The currency of every money value. */
     currency,
   };
 }
@@ -63,8 +60,7 @@ export async function answerAlertsAction(
         { status: 400 },
       );
     }
-    // Redirecting drops ?new=1, so the form cannot be sent twice with the same values. A refusal
-    // above keeps the form open with its message.
+    // Redirecting drops ?new=1, so the form cannot be resubmitted.
     return redirect(ALERTS_PAGE);
   }
 

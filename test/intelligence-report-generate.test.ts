@@ -1,10 +1,11 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { accounts, aiCalls, customerContext, intelligenceReports, mrrSnapshots } from "~/db";
+import { aiCalls, customerContext, intelligenceReports, mrrSnapshots } from "~/db";
 import { INTELLIGENCE_REPORT_HOURLY_LIMIT } from "~/lib/constants";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addCustomer } from "./helpers/seed";
 import { makeRateLimiterNamespace } from "./helpers/rate-limiter";
 
 // Intelligence is free, so the report is a template and the button never calls a
@@ -33,9 +34,9 @@ let limiter = fakeRateLimiter();
 let ENV = { RATE_LIMITER: limiter } as unknown as Env;
 
 async function seed() {
-  const { db } = createInMemoryDb();
+  const { sqlite, db } = createInMemoryDb();
   const now = new Date(NOW);
-  await db.insert(accounts).values({ id: "acc_1", name: "Acme", currency: "usd", createdAt: now });
+  addAccount(sqlite, { id: "acc_1", currency: "usd" });
   await db.insert(mrrSnapshots).values({
     id: "mrr_1",
     accountId: "acc_1",
@@ -55,7 +56,7 @@ async function seed() {
     currency: "usd",
     createdAt: now,
   });
-  await db.insert(customerContext).values({
+  addCustomer(sqlite, {
     id: "cc_1",
     accountId: "acc_1",
     stripeCustomerId: "cus_low",
@@ -63,10 +64,8 @@ async function seed() {
     mrrContributionCents: 9_900,
     healthScore: 20,
     healthFactors: [{ key: "refunds", points: -10, detail: "2 refunds on record" }],
-    createdAt: now,
-    updatedAt: now,
   } as never);
-  return db;
+  return { sqlite, db };
 }
 
 beforeEach(() => {
@@ -78,7 +77,7 @@ beforeEach(() => {
 
 describe("generateMonthlyReport", () => {
   it("refuses a month that is not YYYY-MM, and any month but the current one", async () => {
-    const db = await seed();
+    const { db } = await seed();
     for (const [month, error] of [
       ["2026-13", "invalid_month"],
       ["oct", "invalid_month"],
@@ -92,7 +91,7 @@ describe("generateMonthlyReport", () => {
   });
 
   it("writes this month's report from the engine's facts, with no model call", async () => {
-    const db = await seed();
+    const { db } = await seed();
     const result = await generateMonthlyReport(ENV, db, "acc_1", "2026-10", NOW);
     const narrative =
       "Total MRR is $5,000.00. Since the day before: $200.00 new, $50.00 expansion, $10.00 contraction, " +
@@ -114,7 +113,7 @@ describe("generateMonthlyReport", () => {
   });
 
   it("allows the hourly limit of generations per account and refuses the next", async () => {
-    const db = await seed();
+    const { db } = await seed();
     for (let i = 0; i < INTELLIGENCE_REPORT_HOURLY_LIMIT; i++) {
       expect(await generateMonthlyReport(ENV, db, "acc_1", "2026-10", NOW)).toMatchObject({
         ok: true,
@@ -128,7 +127,7 @@ describe("generateMonthlyReport", () => {
   });
 
   it("starts a fresh hour once the hour has passed", async () => {
-    const db = await seed();
+    const { db } = await seed();
     for (let i = 0; i <= INTELLIGENCE_REPORT_HOURLY_LIMIT; i++)
       await generateMonthlyReport(ENV, db, "acc_1", "2026-10", NOW);
     clock = NOW + 60 * 60 * 1000;
@@ -138,10 +137,8 @@ describe("generateMonthlyReport", () => {
   });
 
   it("keeps each account's hour to itself", async () => {
-    const db = await seed();
-    await db
-      .insert(accounts)
-      .values({ id: "acc_2", name: "Beta", currency: "usd", createdAt: new Date(NOW) });
+    const { sqlite, db } = await seed();
+    addAccount(sqlite, { id: "acc_2", currency: "usd" });
     for (let i = 0; i <= INTELLIGENCE_REPORT_HOURLY_LIMIT; i++)
       await generateMonthlyReport(ENV, db, "acc_1", "2026-10", NOW);
     expect(await generateMonthlyReport(ENV, db, "acc_2", "2026-10", NOW)).toMatchObject({

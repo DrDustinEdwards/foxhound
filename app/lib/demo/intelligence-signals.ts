@@ -2,8 +2,7 @@ import type { FailedPaymentInsert, RecoveredPaymentInsert } from "./recovery-see
 import { seededInt, type DemoEngagementOverride, type TrajectoryPoint } from "./customer-base";
 import { DAY_MS } from "~/lib/constants";
 
-// Recovery + engagement signals (from the recovery seed's own output, so this
-// never re-derives a competing view of the same rows)
+// Derived from the recovery seed's own output, never a second view of the same rows.
 
 interface RecoveryAggregate {
   failedPaymentCount: number;
@@ -74,8 +73,7 @@ export function engagementSignalsFor(
   };
 }
 
-// Health score + trajectory (scripted trajectory wins; anonymous customers get
-// a heuristic trajectory driven by their own recovery outcome)
+// A scripted trajectory wins; anonymous customers get one driven by their own recovery outcome.
 
 export function heuristicTrajectory(recovery: RecoveryAggregate, seed: string): TrajectoryPoint[] {
   const baseline = 70 + seededInt(`${seed}:base`, 15);

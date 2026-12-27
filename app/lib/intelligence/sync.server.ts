@@ -40,11 +40,8 @@ import { cached, resolveDiscounts, type StripeObjectCaches } from "./sync-stripe
 import { narrowSubscriptionForSync } from "./sync-narrow.server";
 import { buildCustomerContextUpsert, fetchFoxhoundHistoryByCustomer } from "./sync-writes.server";
 
-// The live Stripe + D1 seam for the deterministic Intelligence engine: one enumeration per account per run
-// feeds both customer_context (per-customer signals) and mrr_snapshots (the free MRR tier), so Stripe is read
-// once. Needs a live Stripe test-mode account to exercise; the pure math (signals.ts, mrr.ts) carries the unit
-// tests. These writes are operational, not money (only recovered_payments + outcomes ride the money DO), so
-// plain db.batch()/insert() via getDb.
+// The live Stripe and D1 seam: one enumeration per account per run feeds customer_context and mrr_snapshots, so
+// Stripe is read once. These writes are operational, not money, so no money Durable Object.
 
 const ACTIVE_SUBSCRIPTION_STATUSES = new Set(["active", "trialing", "past_due"]);
 
@@ -59,8 +56,7 @@ interface CustomerStripeSnapshot {
   scheduledChange: ScheduledChange | null;
 }
 
-/** Reads one customer's subscriptions, invoices and charges from the connected account into the shapes
- *  signals.ts derives from. Bounded per customer (INTELLIGENCE_MAX_INVOICES/CHARGES_PER_CUSTOMER). */
+/** Bounded per customer (INTELLIGENCE_MAX_INVOICES/CHARGES_PER_CUSTOMER). */
 async function fetchCustomerStripeSnapshot(
   stripe: Stripe,
   stripeCustomerId: string,
@@ -68,14 +64,12 @@ async function fetchCustomerStripeSnapshot(
   nowMs: number,
 ): Promise<CustomerStripeSnapshot> {
   const activeSubscriptions: ActiveSubscriptionSnapshot[] = [];
-  // Raw, uncollapsed lines: simultaneous lines are pushed on purpose; buildCustomerContextFields collapses
-  // same-instant lines before diffing.
+  // Simultaneous lines are pushed on purpose; buildCustomerContextFields collapses them.
   const billingHistory: RawBillingLineObservation[] = [];
   let churnReason: ChurnReason = null;
   const scheduled: (ScheduledChange | null)[] = [];
 
-  // Discounts and the schedule are expanded so MRR is what the customer pays after coupons; each path stays
-  // within Stripe's four-level expansion limit.
+  // Discounts and the schedule are expanded so MRR is after coupons, within Stripe's four-level limit.
   const subscriptions = await collectPaginated(
     stripe.subscriptions.list({
       customer: stripeCustomerId,
@@ -115,7 +109,7 @@ async function fetchCustomerStripeSnapshot(
       }),
     );
     sub.items.forEach((item, i) => {
-      // One unit's cost per billing period after discounts; monthlyEquivalentCents spreads it over interval_count.
+      // One unit's cost per period after discounts.
       const unitAmountCents = item.quantity > 0 ? periodCents[i] / item.quantity : 0;
       if (active) {
         activeSubscriptions.push({
@@ -132,7 +126,7 @@ async function fetchCustomerStripeSnapshot(
         priceId: item.priceId,
         quantity: item.quantity,
         interval: item.interval,
-        // Ranking signal only (collapseBillingObservations): the largest monthly-equivalent item represents this instant.
+        // Ranking only (collapseBillingObservations).
         valueCents: monthlyEquivalentCents(
           unitAmountCents,
           item.quantity,
@@ -172,7 +166,7 @@ async function fetchCustomerStripeSnapshot(
         priceId,
         quantity: line.quantity ?? 1,
         interval: billingInterval(price?.recurring?.interval),
-        // The line's own signed amount (negative for a proration credit), so an upgrade's new-plan charge outranks its credit.
+        // Signed (negative for a proration credit), so an upgrade's charge outranks its credit.
         valueCents: line.amount,
       });
     }
@@ -208,11 +202,10 @@ export interface AccountSyncResult {
   accountId: string;
   customersProcessed: number;
   snapshotWritten: boolean;
-  /** True when this run hit INTELLIGENCE_MAX_CUSTOMERS_SCANNED before exhausting the customer list. There is no
-   *  resumption cursor and Stripe lists newest-first, so a truncated account rescans the same customers every
-   *  run; this flag makes that visible in cron_run_log instead of silently under-covering the account. */
+  /** Hit INTELLIGENCE_MAX_CUSTOMERS_SCANNED. There is no resumption cursor and Stripe lists newest-first, so a
+   *  truncated account rescans the same customers every run; this makes that visible in cron_run_log. */
   truncated: boolean;
-  /** The failure that stopped this account's sync, else null. The cron handler fails the run on any. */
+  /** The cron handler fails the run on any. */
   error: string | null;
 }
 
@@ -231,8 +224,7 @@ function noSyncResult(
   };
 }
 
-/** Runs the deterministic sync for one account: upserts every Stripe customer's customer_context row and
- *  writes one mrr_snapshots row. A no-op when the account has no active Stripe connection, never an error. */
+/** A no-op, not an error, when the account has no active Stripe connection. */
 async function runIntelligenceSyncForAccount(
   env: Env,
   accountId: string,
@@ -270,7 +262,7 @@ async function runIntelligenceSyncForAccount(
 
   const now = new Date(nowMs);
   const currentPoints: CustomerMrrPoint[] = [];
-  // Sliced into batches of UPSERTS_PER_BATCH below, so thousands of customers are not one D1 call.
+  // Written in batches, so thousands of customers are not one D1 call.
   const upserts: BatchItem<"sqlite">[] = [];
   const caches: StripeObjectCaches = {
     coupons: new Map(),
@@ -333,8 +325,7 @@ async function runIntelligenceSyncForAccount(
   if (currentPoints.length === 0 && !hasPriorSnapshot) {
     return noSyncResult(accountId, { truncated });
   }
-  // A scan cut off at the cap saw only part of the customers, so its MRR row would chart a drop that never
-  // happened. The run reports truncated and the charts keep the last complete day.
+  // A truncated scan's MRR row would chart a drop that never happened; the charts keep the last complete day.
   if (truncated) {
     return {
       accountId,
@@ -346,7 +337,7 @@ async function runIntelligenceSyncForAccount(
   }
 
   const snapshotFields = buildMrrSnapshotFields(priorByCustomer, currentPoints);
-  // One row per account per UTC day (mrr_snapshots_account_day_uq): a same-day re-sync replaces the row in one batch.
+  // One row per account per UTC day (mrr_snapshots_account_day_uq): a same-day re-sync replaces it.
   const replaceDay = db
     .delete(mrrSnapshots)
     .where(
@@ -379,7 +370,6 @@ async function runIntelligenceSyncForAccount(
   });
   await db.batch([replaceDay, insertDay]);
 
-  // accounts.mrr_estimate: the active subscriptions normalized to a month (a truncated scan returned above).
   await db
     .update(accounts)
     .set({ mrrEstimateCents: snapshotFields.totalMrrCents })
@@ -409,8 +399,8 @@ export async function runIntelligenceSyncForAllAccounts(
     try {
       results.push(await runIntelligenceSyncForAccount(env, id, nowMs));
     } catch (err) {
-      // Stripe answers account_invalid when the connected account is deleted or its grant revoked
-      // (docs.stripe.com/error-codes). Nothing is left to revoke, so disconnect it and skip it.
+      // Stripe answers account_invalid when the account is deleted or its grant revoked
+      // (docs.stripe.com/error-codes): disconnect and skip it.
       const revoked = (err as { code?: string }).code === "account_invalid";
       const connection = revoked ? await findActiveConnection(db, id) : null;
       if (connection && (await disconnectConnectionLocal(db, id, connection.id, new Date(nowMs)))) {

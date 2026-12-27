@@ -2,10 +2,8 @@ import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { merchantContext } from "./helpers/merchant-context";
+import { addAccount, addConnection } from "./helpers/seed";
 import { createInMemoryDb } from "./helpers/inmemory-db";
-
-// A disconnect decides whether a merchant's Stripe account keeps feeding the
-// recovery engine, so every refusing branch is asserted to have written nothing.
 
 const harness = vi.hoisted(() => ({
   db: null as unknown,
@@ -51,13 +49,8 @@ async function post(fields: Record<string, string>, role = "owner"): Promise<unk
 
 type Answer = { data: { ok: boolean; warning?: string }; init?: { status?: number } };
 
-function seedConnection(id: string, accountId: string): void {
-  sqlite
-    .prepare(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, connected_at, disconnected_at, created_at) VALUES (?, ?, ?, 1, 1000, NULL, 1000)",
-    )
-    .run(id, accountId, "stripe_" + id);
-}
+const seedConnection = (id: string, accountId: string) =>
+  addConnection(sqlite, { id, accountId, stripeAccessToken: null });
 
 function disconnectedAt(id: string): number | null {
   return (
@@ -72,14 +65,8 @@ beforeEach(() => {
   sqlite = made.sqlite;
   harness.db = made.db;
   harness.deauthorizeThrows = false;
-  for (const [id, name] of [
-    [ACTIVE, "Active Co"],
-    [OTHER, "Other"],
-  ]) {
-    sqlite
-      .prepare("INSERT INTO accounts (id, name, created_at, billing_exempt) VALUES (?, ?, 1000, 0)")
-      .run(id, name);
-  }
+  addAccount(sqlite, { id: ACTIVE, name: "Active Co" });
+  addAccount(sqlite, { id: OTHER, name: "Other" });
 });
 
 afterEach(() => {

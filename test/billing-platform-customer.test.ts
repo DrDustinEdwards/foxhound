@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import * as platformCustomer from "~/lib/billing/platform-customer";
 
@@ -33,19 +33,15 @@ describe("getDefaultCard (the card on file, read only)", () => {
         retrieveCustomer: async () => ({ deleted: true }),
       }),
     ).toBeNull();
-    const errors = console.error;
-    console.error = () => {};
-    try {
-      expect(
-        await getDefaultCard({} as Env, "cus_1", {
-          retrieveCustomer: async () => {
-            throw new Error("stripe down");
-          },
-        }),
-      ).toBeNull();
-    } finally {
-      console.error = errors;
-    }
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(
+      await getDefaultCard({} as Env, "cus_1", {
+        retrieveCustomer: async () => {
+          throw new Error("stripe down");
+        },
+      }),
+    ).toBeNull();
+    errors.mockRestore();
   });
 });
 

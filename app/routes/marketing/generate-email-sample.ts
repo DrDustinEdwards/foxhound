@@ -15,14 +15,14 @@ import { readForm } from "@dustinedwards/site-runtime/body";
 import { turnstileSiteKey, verifyTurnstile } from "@dustinedwards/site-runtime/turnstile";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 
-// Live generation for the home page's email generator: unauthenticated, so abuse protection is mandatory. The rate limit is a dedicated bucket checked here in the action (not the shared top-level limitPublicActions path). Over the limit (429) or when generation fails (503), the action answers { error: true } and the generator shows "Generation failed. Try again.", rather than passing a stored sample off as one generated in real time.
+// The home page's live email generator: unauthenticated, so abuse protection is mandatory. A refusal or failure answers { error: true }, never a stored sample passed off as generated live.
 const UNAVAILABLE = { error: true } as const;
 
 function isValidCategory(value: string): value is MarketingEmailCategory {
   return (MARKETING_EMAIL_CATEGORIES as string[]).includes(value);
 }
 
-// POST only. A stray GET (crawler, prefetch) has nothing to render here, so it bounces to the home page instead of erroring.
+// A stray GET bounces to the home page.
 export function loader() {
   return redirect("/");
 }
@@ -63,8 +63,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     }));
   if (!allowed) return data(UNAVAILABLE, { status: 429 });
 
-  // The bot check, when the site has its keys: a script with no browser has no token. After the limits, so a flood of
-  // tokenless posts costs no call to Cloudflare either.
+  // After the limits, so a flood of tokenless posts costs no call to Cloudflare either.
   if (turnstileSiteKey(env)) {
     const check = await verifyTurnstile(
       String(form.get(BOT_CHECK_FIELD) ?? ""),

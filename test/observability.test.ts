@@ -21,8 +21,6 @@ function setup(send: () => Promise<{ id: string }> = async () => ({ id: "msg_1" 
 
 describe("the never-executed detector", () => {
   it("every schedule the registry uses has a period", () => {
-    // A schedule missing from the period table reported `unknown_schedule` daily for weekly-digest
-    // and nobody read it. Derived from the registry so a new schedule is covered the day it lands.
     const scheduled = [...new Set(CRON_JOBS.map((j) => j.schedule))];
     expect(CRON_JOBS.map((j) => j.name)).toContain("weekly-digest");
     for (const schedule of scheduled) {
@@ -45,7 +43,6 @@ describe("the never-executed detector", () => {
   });
 });
 
-// Driven through the real runner: this proves the runner actually calls the alert module.
 const harness = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("~/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/db")>()),
@@ -77,8 +74,8 @@ describe("the runner actually alerts", () => {
     expect(loggedRuns(sqlite, "billing-monthly").map((r) => r.outcome)).toEqual([
       "failed",
       "failed",
-    ]); // both runs recorded
-    expect(sqlite.prepare("SELECT * FROM alerts_sent").all()).toHaveLength(1); // one alert
+    ]);
+    expect(sqlite.prepare("SELECT * FROM alerts_sent").all()).toHaveLength(1);
   });
 });
 

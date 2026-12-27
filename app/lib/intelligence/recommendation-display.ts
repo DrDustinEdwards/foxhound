@@ -1,6 +1,4 @@
-// How a customer's recommendation is shown outside /intelligence/recommendations: the chip after the name on the
-// customers list and the banner on the payment, dispute and customer pages. Only the four actions recommend.ts
-// produces are here. Client-safe by construction: nothing is imported from a `.server` file.
+// How a recommendation is shown outside /intelligence/recommendations. Client-safe: nothing from a `.server` file.
 
 import { plural } from "@drdustinedwards/site-helpers/text";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
@@ -25,7 +23,7 @@ export function chipLabelFor(action: string | null | undefined): string {
 
 export type BannerSurface = "recovery" | "dispute" | "customer";
 
-/** Nothing to say when the case is automated and both read-only bands are green, or both are unknown and the customer is not high value. */
+/** Nothing to say when automated with both read-only bands green, or both unknown and not high value. */
 export function shouldRenderBanner(p: CustomerRecommendation | null): p is CustomerRecommendation {
   if (!p) return false;
   const automated = p.recommendation.action === "continue_automated";
@@ -41,12 +39,10 @@ export function shouldRenderBanner(p: CustomerRecommendation | null): p is Custo
   return true;
 }
 
-/** Red is crit, amber is warn. */
 export function bannerToneFor(action: RecommendedAction): "crit" | "warn" {
   return action === "personal_outreach" ? "crit" : "warn";
 }
 
-/** "Intelligence" names the product. */
 export function bannerHeadline(action: RecommendedAction, surface: BannerSurface): string {
   switch (action) {
     case "personal_outreach":
@@ -84,7 +80,6 @@ export function historyEvidence(h: CustomerRecommendation["history"]): string {
   return `Recovery history: ${h.band} (${h.evidence.priorRecoveriesCount} of ${h.evidence.priorFailuresCount} prior failures recovered)`;
 }
 
-/** Value evidence, in the customer's own currency. */
 export function valueEvidence(v: CustomerRecommendation["value"], currency: string): string {
   const amount = `${formatMoney(v.evidence.mrrContributionCents, currency)}/mo`;
   if (v.band === "high") return `Value: high (top 25%, ${amount})`;
@@ -92,7 +87,7 @@ export function valueEvidence(v: CustomerRecommendation["value"], currency: stri
   return `Value: low (bottom 25%, ${amount})`;
 }
 
-/** The MRR-at-risk line; twelve months of MRR is named as a year, not a monthly figure. */
+/** Twelve months of MRR is named as a year. */
 export function atRiskText(
   r: CustomerRecommendation["recommendation"],
   currency: string,

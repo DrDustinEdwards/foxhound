@@ -18,12 +18,11 @@ import { errorMessage, logEvent, scrubText } from "@dustinedwards/site-runtime/l
 import type { getPrimarySenderConnection } from "./queries.server";
 import { readStartCheck, type StartCheck } from "./start-check.server";
 
-// WHAT /setup READS FROM STRIPE, one part per request so each fits in one: the account's last 30 days of events until
-// there are no more, then the audit, then the count of what will start. The page asks again until it has the count.
+// One part per request so each fits in one: event history, then the audit, then the start check. The page asks
+// again until it has the count.
 
 type Connection = NonNullable<Awaited<ReturnType<typeof getPrimarySenderConnection>>>;
 
-/** The newest audit run since this connection was made, or null. */
 export async function auditSinceConnecting(db: Db, accountId: string, connection: Connection) {
   const [run] = await listAuditRuns(db, accountId, 1);
   return run && (connection.connectedAt === null || run.runAt >= connection.connectedAt)
@@ -31,7 +30,6 @@ export async function auditSinceConnecting(db: Db, accountId: string, connection
     : null;
 }
 
-/** The soonest evidence deadline still ahead among the account's open disputes. */
 export async function nextEvidenceDeadline(db: Db, accountId: string, now: Date) {
   const [next] = await db
     .select({ at: disputes.evidenceDeadline })
@@ -48,7 +46,7 @@ export async function nextEvidenceDeadline(db: Db, accountId: string, now: Date)
   return next?.at ?? null;
 }
 
-/** What is in recovery, and when its next email and next card retry run; a time already past runs within minutes. */
+/** A time already past runs within minutes. */
 export async function nextRuns(db: Db, accountId: string) {
   const [active, pending] = await Promise.all([
     listActiveFailedPayments(db, accountId),
@@ -81,7 +79,6 @@ export type SetupRead = { done: true; check: StartCheck } | { done: false; faile
 
 const READ_FAILED = "Foxhound could not read your Stripe account.";
 
-/** The next part not yet read. */
 export async function readNextPart(
   env: Env,
   db: Db,

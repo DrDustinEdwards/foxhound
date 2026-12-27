@@ -10,10 +10,10 @@ import type { DisputeContextColumns } from "~/lib/disputes/triage";
 
 import { buildWebhookClaim, type WebhookClaimInput } from "./batches";
 
-/** The conditional disputed_at stamp the billable predicate reads: a replay or second dispute event is a no-op. */
+/** A replay or second dispute event is a no-op. */
 function buildDisputedAtStamp(db: Db, accountId: string, failedPaymentId: string, at: Date) {
   return [
-    // Order-independent half (as refund_signal_at): a dispute landing BEFORE the recovery row is read by buildRecoveryBatch.
+    // A dispute landing BEFORE the recovery row is read by buildRecoveryBatch.
     db
       .update(failedPayments)
       .set({ disputeSignalAt: at })
@@ -54,9 +54,9 @@ export interface DisputeIntakeInput {
   status: string;
   evidenceDeadline: Date | null;
   createdAt: Date;
-  /** The failed_payments row this charge recovered from, if one resolved: its recovered_payments row is stamped disputed_at in the same batch, so billing excludes it at once. */
+  /** Its recovered_payments row is stamped disputed_at in the same batch, so billing excludes it at once. */
   linkedFailedPaymentId: string | null;
-  /** AI-drafted evidence, grounded only in real records (app/lib/disputes/evidence.ts). */
+  /** AI-drafted, grounded only in real records. */
   evidence: EvidenceField[];
   /** What the dispute already held at Stripe. */
   stagedEvidence: EvidenceField[];
@@ -64,7 +64,6 @@ export interface DisputeIntakeInput {
   contextColumns?: DisputeContextColumns;
 }
 
-/** charge.dispute.created: claim + the disputes row (pending_review) + the drafted evidence rows + the disputed_at stamp when the charge resolves to a known recovery. */
 export function buildDisputeIntakeBatch(db: Db, input: DisputeIntakeInput): MoneyWriteBatch {
   const claim = buildWebhookClaim(db, input.claim);
   const disputeInsert = db.insert(disputes).values({
@@ -83,7 +82,7 @@ export function buildDisputeIntakeBatch(db: Db, input: DisputeIntakeInput): Mone
     evidenceDeadline: input.evidenceDeadline,
     createdAt: input.createdAt,
     stripeConnectionId: input.stripeConnectionId,
-    // A dispute Stripe already closed is born resolved, never left awaiting review or picked up by auto-submit.
+    // A dispute Stripe already closed is born resolved, never awaiting review or auto-submitted.
     ...(input.status === "won" || input.status === "lost"
       ? {
           state: input.status === "won" ? ("resolved_won" as const) : ("resolved_lost" as const),
@@ -114,23 +113,23 @@ const WON_OR_LOST: DisputeState[] = ["resolved_won", "resolved_lost"];
 
 export interface DisputeResolutionInput {
   claim: WebhookClaimInput;
-  /** Pinned in the UPDATE's WHERE so tenant isolation is the database's: a foreign accountId matches zero rows. */
+  /** In the UPDATE's WHERE, so a foreign accountId matches zero rows. */
   accountId: string;
   stripeDisputeId: string;
   won: boolean;
-  /** The disputed amount, read from the existing dispute row (the fee base). */
+  /** The fee base. */
   amountCents: number;
   currency: string;
-  /** The USD 500 cap in THIS dispute's currency, converted at resolution. Null when the quote failed: no fee is snapshotted. */
+  /** The USD 500 cap in this dispute's currency. Null when the quote failed: no fee is snapshotted. */
   cap: ResolvedDisputeCap | null;
-  /** Why the cap could not be resolved, so the unbilled state has a stated reason. */
+  /** So the unbilled state has a stated reason. */
   capError: string | null;
-  /** Whether Foxhound drafted AND submitted the evidence (disputes.submitted_at set). A win it did not submit is never billable (PRICING.md rev 3), so no fee is snapshotted. */
+  /** Whether Foxhound drafted AND submitted the evidence. A win it did not submit is never billable. */
   foxhoundSubmitted: boolean;
   resolvedAt: Date;
 }
 
-/** charge.dispute.closed: claim + resolve, conditional on the dispute not already being resolved (a replay touches zero rows, not a second fee snapshot). */
+/** Conditional on not already resolved, so a replay cannot snapshot a second fee. */
 export function buildDisputeResolutionBatch(
   db: Db,
   input: DisputeResolutionInput,
@@ -138,7 +137,7 @@ export function buildDisputeResolutionBatch(
   return [buildWebhookClaim(db, input.claim), buildDisputeResolutionUpdate(db, input)];
 }
 
-/** The one writer of a dispute's resolved state and fee snapshot; the merchant's Accept (app/lib/disputes/accept.server.ts) uses it as a loss Foxhound did not submit, with no fee. */
+/** The one writer of a dispute's resolved state and fee snapshot; the merchant's Accept uses it too, as an unbilled loss. */
 export function buildDisputeResolutionUpdate(db: Db, input: Omit<DisputeResolutionInput, "claim">) {
   const billableWin = input.won && input.foxhoundSubmitted;
   return db
@@ -146,7 +145,7 @@ export function buildDisputeResolutionUpdate(db: Db, input: Omit<DisputeResoluti
     .set({
       state: input.won ? "resolved_won" : "resolved_lost",
       resolvedAt: input.resolvedAt,
-      // A failed quote arrives as a null cap: no fee, never the flat 50,000.
+      // A failed quote is a null cap: no fee, never the flat 50,000.
       resolvedFeeCents:
         billableWin && input.cap
           ? feeForCurrency(

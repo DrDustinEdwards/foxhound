@@ -33,10 +33,8 @@ import type { Route } from "./+types/brand-voice";
 import { noindexMeta } from "~/lib/seo/noindex";
 import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
-// /settings/brand-voice: the phone-only back link, the title and its line, one card that opens with its own line and holds the four categories (dot, label and help, then the preset picker, then the custom box when Custom is chosen), then the right-aligned "Save changes" with "Saved" or "Failed to save. Please try again." beside it.
-// FOUR FIELDS AND NO GENERAL ONE: the action never names `general`, and applyBrandVoice leaves an absent key as it is, so `brand_voice` is left alone on this save. DECLINE_CATEGORIES also has `revoked` and `unknown`, which have no column (the resolver's default arm sends them to the general voice), so no field is rendered for them.
-// NO BOUND ON ANY FIELD: no maxLength, no pattern, no required. An empty selection stores NULL and reads back as "Same as main voice".
-// SAMPLE EMAILS: a second card where the merchant pastes up to five emails they wrote themselves, which recovery and win-back drafts are written from (app/lib/recovery/voice-samples.ts). It posts with the same Save changes. Each box is cut at VOICE_SAMPLE_MAX_CHARS, so it carries a maxLength, unlike the voice fields above.
+// /settings/brand-voice. FOUR FIELDS AND NO GENERAL ONE: applyBrandVoice leaves an absent key as it is. `revoked` and `unknown` have no column, so no field. An empty selection stores NULL and reads as "Same as main voice".
+// SAMPLE EMAILS: up to five the merchant wrote, which recovery and win-back drafts are written from (app/lib/recovery/voice-samples.ts).
 
 export const meta = noindexMeta("Brand Voice - Foxhound");
 
@@ -57,17 +55,16 @@ export async function loader({ context }: Route.LoaderArgs) {
 
 interface ActionResult {
   ok: boolean;
-  /** The apply layer's own refusal, when it refused rather than threw. */
+  /** Set when the apply layer refused rather than threw. */
   error?: string;
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
   const { db, accountId, form } = await accountPost(context, request);
 
-  // FOUR NAMED FIELDS, read here and validated nowhere here. A form posting `voice_revoked`, `brandVoice` or any other column name contributes nothing: the input is built by naming each key, and `applyBrandVoice` names each column. `general` is never named, so the main voice is left as it is.
+  // Each key is named, so a form posting any other column contributes nothing.
   const read = (key: CategoryVoiceKey): string => String(form.get(voiceFieldName(key)) ?? "");
 
-  // A refusal (no connection, or one on another account) says its own sentence rather than "Saved". A write that throws says the SaveBar failure line on this page instead of an error page.
   let result: Awaited<ReturnType<typeof applyBrandVoice>>;
   try {
     result = await applyBrandVoice(db, accountId, {
@@ -96,7 +93,6 @@ const PRESET_OPTIONS = [
   { value: CUSTOM_PRESET, label: "Custom..." },
 ];
 
-/** One of the four rows: the dot with the label and its help, the preset picker, and the custom box when Custom is chosen. The picker is Capsomer's Select, named with an aria-label and described by the help line; the box is a cap-input textarea with an aria-label. */
 function CategoryVoice({
   row,
   stored,
@@ -123,7 +119,7 @@ function CategoryVoice({
         </div>
       </div>
 
-      {/* One hidden field per category carries what saves: the textarea when Custom is chosen, the preset otherwise. */}
+      {/* The one hidden field carries what saves: the custom text or the preset. */}
       <input type="hidden" name={voiceFieldName(row.key)} value={submittedVoice(preset, custom)} />
 
       <Select

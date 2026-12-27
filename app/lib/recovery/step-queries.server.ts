@@ -13,10 +13,8 @@ import type { DeclineCategory } from "~/lib/constants";
 import { tookEffectResult } from "./dashboard-queries.server";
 import type { ExpiringCardAlertRow, RecoveryStepRow, WinBackSequenceRow } from "./queries.server";
 
-// Recovery-surface read models for the recovery_steps timeline, win-back sequences and
-// expiring-card alerts. Account-scoped and read-only.
+// Recovery read models, account-scoped and read-only.
 
-/** Every recovery_steps row across a set of failed payments, in one query. */
 export async function listStepsForFailedPayments(
   db: Db,
   accountId: string,
@@ -35,10 +33,6 @@ export async function listStepsForFailedPayments(
     );
 }
 
-/**
- * Executed and total recovery_steps per failed payment, for the CSV export's Steps Executed and
- * Total Steps.
- */
 export async function countStepsForFailedPayments(
   db: Db,
   accountId: string,
@@ -71,7 +65,7 @@ export interface ExecutedRecoveryStepRow {
   executedAt: Date;
   result: string | null;
   openedAt: Date | null;
-  /** The first click, null when it was marked suspect: like attribution, the rates count human clicks only. */
+  /** Null when suspect: like attribution, the rates count human clicks only. */
   clickedAt: Date | null;
   aiSubject: string | null;
   aiBodyHtml: string | null;
@@ -79,9 +73,7 @@ export interface ExecutedRecoveryStepRow {
   creditedRecovery: boolean;
 }
 
-/** Every recovery_steps row that ran and took effect for the account, across
- *  every failed payment, joined to its decline category - the account-wide
- *  step-performance read model for /recovery/sequence. */
+/** Every step that ran and took effect, for /recovery/sequence. */
 export async function listExecutedRecoverySteps(
   db: Db,
   accountId: string,
@@ -125,7 +117,6 @@ export async function listExecutedRecoverySteps(
   }));
 }
 
-/** Win-back sequences for the account, newest first. */
 export async function listWinbackSequences(
   db: Db,
   accountId: string,
@@ -137,10 +128,8 @@ export async function listWinbackSequences(
     .orderBy(desc(winBackSequences.createdAt));
 }
 
-/** Expiring-card alerts for the account, soonest expiry first. Cards only
- *  unless `includeNoPaymentMethod`: every caller but the expiring-cards page
- *  reads the month and year as a card expiry, which a 'no_payment_method' row
- *  (a trial end) is not. */
+/** Cards only unless `includeNoPaymentMethod`: a 'no_payment_method' row's month and year are a trial end, not a
+ *  card expiry. */
 export async function listExpiringCardAlerts(
   db: Db,
   accountId: string,

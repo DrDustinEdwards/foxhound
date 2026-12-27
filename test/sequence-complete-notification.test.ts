@@ -2,6 +2,7 @@ import type Database from "better-sqlite3";
 import { escapeHtml } from "@dustinedwards/site-runtime/html";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { addAccount, addFailedPayment } from "./helpers/seed";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 // The sequence-complete notification: toggle, recipient, tenant scoping, escaping and failure isolation.
@@ -53,44 +54,18 @@ beforeEach(() => {
   harness.sent = [];
 });
 
-function seedAccount(opts: {
-  notificationEmail?: string | null;
-  enabled?: number | null;
-  liveSends?: number;
-}): void {
-  sqlite
-    .prepare(
-      "INSERT INTO accounts (id, name, created_at, notification_email, sequence_complete_notifications_enabled, live_sends_enabled) VALUES (?, 'Acme', 1000, ?, ?, ?)",
-    )
-    .run(
-      ACCOUNT,
+function seedAccount(opts: { notificationEmail?: string | null; enabled?: boolean | null }): void {
+  addAccount(sqlite, {
+    id: ACCOUNT,
+    notificationEmail:
       opts.notificationEmail === undefined ? "ops@acme.test" : opts.notificationEmail,
-      opts.enabled === undefined ? null : opts.enabled,
-      opts.liveSends === undefined ? 1 : opts.liveSends,
-    );
+    sequenceCompleteNotificationsEnabled: opts.enabled ?? null,
+    liveSendsEnabled: true,
+  });
 }
 
-function seedPayment(opts: {
-  id?: string;
-  status?: string;
-  customerName?: string | null;
-  amountCents?: number;
-  currency?: string;
-}): void {
-  sqlite
-    .prepare(
-      "INSERT INTO failed_payments (id, account_id, stripe_event_id, stripe_invoice_id, stripe_customer_id, customer_email, customer_name, amount_cents, currency, decline_category, status, detected_at) VALUES (?, ?, ?, ?, 'cus_1', 'buyer@acme.test', ?, ?, ?, 'soft', ?, 1000)",
-    )
-    .run(
-      opts.id ?? FP,
-      ACCOUNT,
-      "evt_" + (opts.id ?? FP),
-      "in_" + (opts.id ?? FP),
-      opts.customerName === undefined ? "Jane Buyer" : opts.customerName,
-      opts.amountCents ?? 9900,
-      opts.currency ?? "usd",
-      opts.status ?? "active",
-    );
+function seedPayment(customerName = "Jane Buyer"): void {
+  addFailedPayment(sqlite, { id: FP, accountId: ACCOUNT, customerName, amountCents: 9900 });
 }
 
 function sendRows() {
@@ -101,11 +76,11 @@ function sendRows() {
 
 describe("the toggle and the recipient", () => {
   it.each([
-    ["a disabled toggle", { enabled: 0 }, "disabled"],
+    ["a disabled toggle", { enabled: false }, "disabled"],
     ["no notification email", { notificationEmail: null, enabled: null }, "no_recipient"],
   ] as const)("%s sends nothing", async (_label, account, reason) => {
     seedAccount(account);
-    seedPayment({});
+    seedPayment();
     const result = await sendSequenceCompleteNotification(env, {
       accountId: ACCOUNT,
       failedPaymentId: FP,
@@ -117,12 +92,8 @@ describe("the toggle and the recipient", () => {
 
   it("a payment on another account is not found", async () => {
     seedAccount({ enabled: null });
-    seedPayment({});
-    sqlite
-      .prepare(
-        "INSERT INTO accounts (id, name, created_at, notification_email) VALUES ('acct_other', 'O', 1000, 'them@o.test')",
-      )
-      .run();
+    seedPayment();
+    addAccount(sqlite, { id: "acct_other", notificationEmail: "them@o.test" });
     const result = await sendSequenceCompleteNotification(env, {
       accountId: "acct_other",
       failedPaymentId: FP,
@@ -134,7 +105,7 @@ describe("the toggle and the recipient", () => {
 describe("escaping and send failure", () => {
   it("a customer name is shown as written, never read as markup", async () => {
     seedAccount({});
-    seedPayment({ customerName: "Tom & Jerry <Co>" });
+    seedPayment("Tom & Jerry <Co>");
     const out = await sendSequenceCompleteNotification(env, {
       accountId: ACCOUNT,
       failedPaymentId: FP,

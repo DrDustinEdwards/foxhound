@@ -16,13 +16,10 @@ const WAITING_REASON = "Waiting: Foxhound is emailing this customer about anothe
 const RECOVERY_OFF_REASON = "Waiting: recovery is off";
 
 /**
- * Why a failed payment is not being chased, in the merchant's words, or null when its sequence ran (or is running).
- * An invoice is held only when it was too old as recovery was first turned on. For a one-time payment, either it is
- * WAITING its turn behind another payment of the same customer, or it is recorded as not recovered (failed_unrecovered), the status a sequence that ran out also has,
- * which reads "Failed" unless the screen says this instead: a deliberate hold, not an error. Then either every planned
- * email carries the guard that stopped it before it started (webhooks/one-time-caps.ts, one-time-handlers.ts), or
- * none was planned: no address, the merchant's one-time emails off, or a failure already a week old when Foxhound
- * first saw it (one-time-handlers.ts ONE_TIME_FRESH_MS) or as recovery was first turned on.
+ * Why a failed payment is not being chased, or null. An invoice is held only when too old as recovery was first
+ * turned on. A one-time payment is WAITING behind another of the customer's, or held as failed_unrecovered, which
+ * reads "Failed" unless this says it was deliberate: a guard stopped every planned email before it started, or
+ * none was planned (no address, one-time emails off, or already a week old).
  */
 export function heldReason(
   payment: { status: string; kind: string; customerEmail: string },

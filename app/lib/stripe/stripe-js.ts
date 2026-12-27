@@ -9,17 +9,13 @@ import type { PayElementsOptions } from "~/lib/card-update/one-time.server";
 
 import { STRIPE_API_VERSION } from "./constants";
 
-// Stripe.js and the Payment Element, for the one page that uses them (/p/:token for a failed one-time payment).
-// docs.stripe.com/js/including: Stripe.js is always loaded from js.stripe.com, never bundled or self-hosted, and
-// docs.stripe.com/payments/accept-a-payment (Elements) loads the release named for the API version. No npm package.
+// Stripe.js for /p/:token on a failed one-time payment. It is always loaded from js.stripe.com, never bundled, and at
+// the release named for the API version (docs.stripe.com/js/including,
+// docs.stripe.com/payments/accept-a-payment).
 
-/** Stripe.js is served from here only. */
 export const STRIPE_JS_ORIGIN = "https://js.stripe.com";
-/**
- * What the Payment Element frames. Stripe's CSP guide also lists https://*.js.stripe.com, "to improve performance by
- * starting frames on different origins, where possible"; this site's policy builder refuses a wildcard host, and
- * Stripe.js works from js.stripe.com alone. A payment method that redirects (3D Secure) is framed from hooks.
- */
+/** Stripe's CSP guide also lists https://*.js.stripe.com for performance; this site's policy builder refuses a
+ *  wildcard host, and js.stripe.com alone works. Redirecting methods (3D Secure) are framed from hooks. */
 export const STRIPE_JS_FRAME_ORIGINS = [STRIPE_JS_ORIGIN, "https://hooks.stripe.com"] as const;
 export const STRIPE_API_ORIGIN = "https://api.stripe.com";
 
@@ -27,10 +23,9 @@ export const STRIPE_API_ORIGIN = "https://api.stripe.com";
 const RELEASE = STRIPE_API_VERSION.split(".")[1];
 export const STRIPE_JS_URL = `${STRIPE_JS_ORIGIN}/${RELEASE}/stripe.js`;
 
-/** Stripe's own allowance for Trusted Types (docs.stripe.com/security/guide): a script from js.stripe.com or one of its subdomains. */
+/** Stripe's Trusted Types allowance (docs.stripe.com/security/guide). */
 const STRIPE_JS_SCRIPT_ORIGIN = /^https:\/\/([a-z0-9-]+\.)?js\.stripe\.com$/;
 
-/** True for a script address on Stripe.js's own origins. */
 export function isStripeJsScriptUrl(url: string): boolean {
   try {
     return STRIPE_JS_SCRIPT_ORIGIN.test(new URL(url).origin);
@@ -39,10 +34,8 @@ export function isStripeJsScriptUrl(url: string): boolean {
   }
 }
 
-/**
- * site-runtime's Trusted Types default policy, with Stripe.js's origins also allowed for script addresses, since
- * Stripe.js adds scripts of its own. Call it before startPage(), which keeps a default policy already there.
- */
+/** The default policy, also allowing Stripe.js's script addresses since it adds scripts of its own. Call before
+ *  startPage(), which keeps an existing default policy. */
 export function installStripeTrustedTypes(): void {
   const factory = (globalThis as { trustedTypes?: TrustedTypesFactory }).trustedTypes;
   if (!factory || factory.defaultPolicy) return;
@@ -62,7 +55,6 @@ export function installStripeTrustedTypes(): void {
   });
 }
 
-/** The part of the browser's Trusted Types this file uses. */
 interface TrustedTypesFactory {
   defaultPolicy: unknown;
   createPolicy(name: string, rules: Record<string, unknown>): unknown;
@@ -91,10 +83,7 @@ type StripeFactory = (publishableKey: string) => StripeJs;
 
 let loading: Promise<StripeFactory> | undefined;
 
-/**
- * Stripe.js, added once as a script tag. A script that fails is forgotten, so the next mount tries again rather
- * than waiting on one that never came.
- */
+/** A failed script is forgotten, so the next mount tries again. */
 export function loadStripeJs(): Promise<StripeFactory> {
   const ready = (globalThis as { Stripe?: StripeFactory }).Stripe;
   if (ready) return Promise.resolve(ready);

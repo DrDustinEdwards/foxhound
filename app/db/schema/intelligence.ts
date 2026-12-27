@@ -30,7 +30,7 @@ export const customerContext = sqliteTable(
     aiAssessment: text("ai_assessment"),
     aiAssessmentGeneratedAt: ts("ai_assessment_generated_at"),
     aiRecommendedActions: json("ai_recommended_actions"),
-    // The recommendation rules' action for this customer (app/lib/intelligence/recommend.ts), written by the nightly scoring batch. Its own column, because health_factors is a HealthFactor[] array and cannot carry a { recommended_action } key. Read by /intelligence/recommendations, the customers page and the digest: nothing on a money path reads it.
+    // The recommendation rules' action (lib/intelligence/recommend.ts), from the nightly scoring batch. Its own column because health_factors is an array. Nothing on a money path reads it.
     recommendedAction: text("recommended_action"),
     createdAt: ts("created_at").notNull(),
     updatedAt: ts("updated_at").notNull(),
@@ -51,7 +51,7 @@ export const customerContext = sqliteTable(
   (t) => [uniqueIndex("customer_context_account_customer_uq").on(t.accountId, t.stripeCustomerId)],
 );
 
-// One row per change Intelligence tracks on a connected account's subscription, recorded from customer.subscription.updated as Stripe sends it (app/lib/intelligence/subscription-change.ts): a cancellation scheduled or taken back, collection paused or resumed, a downgrade. A log beside customer_context, never a write to the columns the daily sync owns; the health score reads both. Rides the webhook claim's batch, and the (event, kind) index makes a redelivery a no-op.
+// One row per subscription change Stripe sends (lib/intelligence/subscription-change.ts). A log beside customer_context, never a write to the columns the daily sync owns. Rides the webhook claim's batch, and the (event, kind) index makes a redelivery a no-op.
 export const subscriptionChanges = sqliteTable(
   "subscription_changes",
   {

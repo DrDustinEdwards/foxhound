@@ -11,10 +11,9 @@ import {
   RECOVERED_LABEL,
 } from "~/lib/marketing/hero-panel-frames";
 
-// The home hero: the app's panel on the Stripe home page, its figures moving as three sample payments are recovered.
-// Under prefers-reduced-motion it settles on the final frame and schedules nothing: an auto-playing loop with no pause
-// control fails WCAG 2.2.2. Scrolled off screen, it waits. On a page that does not hydrate, islands/hero-panel.ts plays the same frames on this markup
-// through its data-hero attributes.
+// Under prefers-reduced-motion the panel shows the final frame: an auto-playing loop with no pause control
+// fails WCAG 2.2.2. On a page that does not hydrate, islands/hero-panel.ts plays the same frames through
+// the data-hero attributes.
 export function HeroPanel() {
   const reducedMotion = usePrefersReducedMotion();
   const [tickIndex, setTickIndex] = useState(0);

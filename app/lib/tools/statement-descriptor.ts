@@ -1,8 +1,5 @@
-// Stripe statement descriptor rules, checked in the browser. The source is Stripe's statement
-// descriptor guide (https://docs.stripe.com/get-started/account/statement-descriptors): length,
-// Latin characters, a letter, the disallowed set, the shortened prefix, and room for a suffix.
-// Nothing here calls Stripe. A pass means the text meets those published rules, not that an
-// issuer will print it unchanged.
+// Stripe statement descriptor rules (docs.stripe.com/get-started/account/statement-descriptors), checked in the
+// browser. A pass does not mean an issuer prints it unchanged.
 
 const DESCRIPTOR_MIN = 5;
 const DESCRIPTOR_MAX = 22;
@@ -41,12 +38,12 @@ export interface DescriptorCheck {
   label: string;
   pass: boolean;
   detail: string;
-  /** A warning is shown, and it does not fail the length and character result. */
+  /** A warning does not fail the result. */
   kind: "rule" | "warning";
 }
 
 export interface DescriptorResult {
-  /** The line a card statement would show, cut at 22 characters when Stripe would truncate. */
+  /** Cut at 22 characters when Stripe would truncate. */
   preview: string;
   previewNote: string;
   checks: DescriptorCheck[];
@@ -64,7 +61,7 @@ function disallowedIn(value: string): string[] {
   return [...found];
 }
 
-/** Latin script, or a non-letter in the Latin-1 block (digits, space, ? and _). The six banned characters are a separate check. */
+/** Latin script, or a non-letter in the Latin-1 block. The banned characters are a separate check. */
 function isLatinCharacter(ch: string): boolean {
   if (/\p{Script=Latin}/u.test(ch)) return true;
   const cp = ch.codePointAt(0) ?? 0;
@@ -184,7 +181,6 @@ function singleCommonTerm(line: string): string | null {
   return null;
 }
 
-/** The sample line, never longer than 22 characters. */
 function cutPreview(line: string): string {
   return line.length <= DESCRIPTOR_MAX ? line : line.slice(0, DESCRIPTOR_MAX);
 }
@@ -209,7 +205,7 @@ export function checkMark(check: DescriptorCheck): "Pass" | "Fail" | "Warning" {
   return check.pass ? "Pass" : "Fail";
 }
 
-/** The mark's text classes, shared by the React checker and its island. */
+/** Shared by the React checker and its island. */
 export function checkMarkClass(check: DescriptorCheck): string {
   const mark = checkMark(check);
   return `${mark === "Pass" ? "fh-success" : mark === "Warning" ? "fh-brand" : "fh-error"} fh-small fh-medium`;

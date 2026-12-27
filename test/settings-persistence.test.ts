@@ -7,6 +7,7 @@ import {
   buildVoiceSamplesUpdate,
 } from "~/lib/settings/persist.server";
 
+import { addAccount, addConnection } from "./helpers/seed";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 // connectionId arrives from a client-POSTed field, so each builder pins account_id in the WHERE:
@@ -33,14 +34,13 @@ const builders = {
 function seed() {
   const { sqlite, db } = createInMemoryDb();
   for (const n of [1, 2]) {
-    sqlite
-      .prepare("INSERT INTO accounts (id, name, created_at) VALUES (?, ?, 1000)")
-      .run(`acc_${n}`, `Acct ${n}`);
-    sqlite
-      .prepare(
-        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, connected_at, created_at, sender_name, brand_voice) VALUES (?, ?, ?, 1, 1000, 1000, 'Original', 'Original voice')",
-      )
-      .run(`conn_${n}`, `acc_${n}`, `acct_s_${n}`);
+    addAccount(sqlite, { id: `acc_${n}` });
+    addConnection(sqlite, {
+      id: `conn_${n}`,
+      accountId: `acc_${n}`,
+      senderName: "Original",
+      brandVoice: "Original voice",
+    });
   }
   return { sqlite, db };
 }

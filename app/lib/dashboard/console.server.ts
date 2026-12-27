@@ -30,8 +30,7 @@ import {
 import { customerCurrency } from "~/lib/intelligence/recommendations.server";
 import { getConnectionSummary } from "~/lib/recovery/dashboard-queries.server";
 
-// Money is a CurrencyAmount[] everywhere on this view, one entry per currency,
-// built by groupSumByCurrency.
+// Money is one CurrencyAmount per currency on this view.
 
 export interface ConsoleHero {
   protectedThisMonth: CurrencyAmount[];
@@ -48,16 +47,11 @@ export interface ConsoleTiles {
   recoveryRatePct: number | null;
   openDisputeCount: number;
   disputesDueSoonCount: number;
-  /**
-   * Every high-risk customer's MRR, per currency. Empty without Intelligence.
-   */
+  /** Empty without Intelligence. */
   highRiskMrr: CurrencyAmount[];
   highRiskCustomerCount: number;
   lastAuditAt: Date | null;
-  /**
-   * The last audit run's failed invoices, failed one-time payments and open disputes, per currency in
-   * currency-code order, as the run's own page shows them.
-   */
+  /** The last run's failed invoices, failed one-time payments and open disputes, as the run's page shows them. */
   auditLeaking: CurrencyAmount[];
 }
 
@@ -69,10 +63,6 @@ export interface AttentionRow {
   subject: string;
   detail: string;
   emphasis: string | null;
-  /**
-   * Monetary emphasis in cents, formatted by the component so money formatting
-   * stays in one place. Optional.
-   */
   mrrCents: number | null;
   mrrCurrency: string | null;
   href: string | null;
@@ -81,19 +71,15 @@ export interface AttentionRow {
 }
 
 export interface ConsoleView {
-  /** The account's currency: a money figure with nothing in it reads as zero in it. */
+  /** A money figure with nothing in it reads as zero in this. */
   currency: string;
   hero: ConsoleHero;
   tiles: ConsoleTiles;
-  /**
-   * Whether the daily sync will write this account an MRR snapshot, so the
-   * empty MRR state promises one only when it will come.
-   */
+  /** So the empty MRR state promises a snapshot only when one will come. */
   mrrSync: MrrSyncState;
   attention: AttentionRow[];
 }
 
-/** A feed row, with no emphasis and no MRR unless it names them. */
 function attentionRow(
   row: Omit<AttentionRow, "emphasis" | "mrrCents" | "mrrCurrency"> &
     Partial<Pick<AttentionRow, "emphasis" | "mrrCents" | "mrrCurrency">>,
@@ -106,12 +92,8 @@ function subjectLabel(name: string | null, email: string | null): string {
 }
 
 /**
- * The audit tile's leak: the run's failed invoices, its failed one-time payments
- * (on a run that measured them) and its open disputes,
- * added within each currency only and shown one per currency. A run stored
- * before money_by_currency has one figure per scope in its one currency, and
- * shows that as it always did; one that recorded no currency reads as USD, the
- * engine's own fallback.
+ * Added within each currency only. A run stored before money_by_currency has one figure per scope in one currency;
+ * one with no recorded currency reads as USD, the engine's fallback.
  */
 function auditLeaking(audit: {
   failedInvoicesCents: number | null;
@@ -136,7 +118,6 @@ function auditLeaking(audit: {
   return totals.length > 0 ? totals : [{ currency, cents: 0 }];
 }
 
-/** The account's disputes that are not resolved. */
 export function openDisputesWhere(accountId: string): SQL {
   return and(
     eq(disputes.accountId, accountId),
@@ -144,7 +125,6 @@ export function openDisputesWhere(accountId: string): SQL {
   ) as SQL;
 }
 
-/** The open disputes whose evidence is due within DISPUTE_URGENT_HOURS. */
 export function disputesDueSoonWhere(accountId: string, nowMs: number): SQL {
   return and(
     openDisputesWhere(accountId),
@@ -159,8 +139,7 @@ export async function getConsoleView(
   nowMs: number,
   recoveryRate: number | null | Promise<number | null>,
 ): Promise<ConsoleView> {
-  // UTC month boundary, so "this month" is stable regardless of server zone and
-  // matches what the billing run considers a month.
+  // UTC month boundary, as the billing run counts a month.
   const startOfMonth = new Date(startOfUtcMonthMs(nowMs));
   const dueSoon = disputesDueSoonWhere(accountId, nowMs);
 
@@ -262,7 +241,6 @@ export async function getConsoleView(
       .limit(1),
   ]);
 
-  // Grouped per currency: amounts in different currencies never add.
   const protectedThisMonth = groupSumByCurrency(monthRecovered);
   const atRisk = groupSumByCurrency(
     activeFailed.map((r) => ({ currency: r.currency, cents: r.amountCents })),
@@ -273,8 +251,7 @@ export async function getConsoleView(
     ),
   );
 
-  // Exhausted sequences need each active payment's steps. One batched read for
-  // every active payment rather than a query per row.
+  // One batched read, not one per payment.
   const activeStepRows = await listStepsForFailedPayments(
     db,
     accountId,
@@ -376,8 +353,7 @@ export async function getConsoleView(
 
   const audit = lastAudit[0] ?? null;
 
-  // The same three conditions the daily sync applies before it writes a
-  // snapshot (accountProcessingEligibleCondition, then a connection).
+  // The conditions the daily sync applies before writing a snapshot.
   const account = accountRow[0] ?? null;
   const mrrSync: MrrSyncState = account?.cancelledAt
     ? "cancelled"
@@ -404,7 +380,7 @@ export async function getConsoleView(
       recoveredThisMonth: protectedThisMonth,
       recoveryRatePct,
       openDisputeCount,
-      // Counted on its own: the rows below stop at DISPUTE_ATTENTION_LIMIT.
+      // Counted on its own: the rows stop at DISPUTE_ATTENTION_LIMIT.
       disputesDueSoonCount: dueSoonCount,
       highRiskMrr,
       highRiskCustomerCount: highRiskCustomers.length,

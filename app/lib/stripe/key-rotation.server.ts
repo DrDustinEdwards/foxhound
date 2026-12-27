@@ -14,17 +14,14 @@ export interface RotationReport {
   rewritten: number;
   /** Already on the active key, so nothing to do. */
   alreadyActive: number;
-  /** Connection ids that could not be re-encrypted, with the reason. No token
-   *  material appears here. */
+  /** Connection ids that could not be re-encrypted, with the reason. No token material. */
   failures: { connectionId: string; reason: string }[];
-  /** The active key id at the time of the run, for the runbook's record. */
   activeKeyId: string;
 }
 
-/** Move every stored connection token onto the ACTIVE key, so ENCRYPTION_KEYS_OLD can be dropped. */
+/** So ENCRYPTION_KEYS_OLD can be dropped. */
 export async function reencryptConnectionTokens(env: Env, db: Db): Promise<RotationReport> {
-  // Loaded once and up front so a broken keyring fails before any row is
-  // touched, rather than half way through a rewrite.
+  // Loaded up front so a broken keyring fails before any row is rewritten.
   const keyring = loadKeyring(env);
   const rows = await db
     .select({ id: stripeConnections.id, token: stripeConnections.stripeAccessToken })
@@ -38,7 +35,7 @@ export async function reencryptConnectionTokens(env: Env, db: Db): Promise<Rotat
   });
 }
 
-/** The same step for the sending domains' DKIM keys still kept (app/lib/settings/sender-domain.server.ts). */
+/** The same for the sending domains' DKIM keys. */
 export async function reencryptDkimKeys(env: Env, db: Db): Promise<RotationReport> {
   const keyring = loadKeyring(env);
   const rows = await db
@@ -53,10 +50,8 @@ export async function reencryptDkimKeys(env: Env, db: Db): Promise<RotationRepor
   });
 }
 
-/** The same step for the sealed Slack webhook URLs on accounts
- *  (app/lib/notify/slack-webhook-secret.server.ts), which share the keyring, so a
- *  rotation is finished only when all three report zero failures. `connectionId` in
- *  the report carries the account id here. */
+/** The same for the sealed Slack webhook URLs, which share the keyring: a rotation is done only when all three report
+ *  zero failures. `connectionId` in the report carries the account id here. */
 export async function reencryptSlackWebhooks(env: Env, db: Db): Promise<RotationReport> {
   const keyring = loadKeyring(env);
   const rows = await db

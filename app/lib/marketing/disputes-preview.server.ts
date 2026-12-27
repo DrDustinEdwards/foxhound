@@ -17,18 +17,12 @@ import { demoPreview } from "~/lib/demo/seed-date.server";
 
 import type { DisputesPreview, PreviewDisputeRow } from "./disputes-preview";
 
-// The data behind the /product/disputes previews: the demo account's seed, never a merchant's rows. Foxhound builds the Teamflow
-// disputes its demo runs on (buildDisputesSeed, pure) and reads them the way the merchant dashboard
-// (app/routes/app/disputes/index.tsx) does: newest first; the five cards from computeDisputeStats, totaled
-// per currency with groupSumByCurrency and written with formatAmounts (Win rate's words from winRateCard); status words from
-// disputeListStatus, with "has evidence" decided from the evidence rows by getDisputesWithEvidence's own test; deadline days and
-// bands from daysUntilDeadline and deadlineUrgency. Strings are formatted here, on the server, so server and browser render the same text.
+// /product/disputes preview data: the demo account's seed, never a merchant's rows, computed the way the merchant
+// dashboard does it. Formatted on the server so server and browser render the same text.
 
 const PREVIEW_TABLE_ROWS = 6;
 
-/** "Fees owed" for the demo account, which the dashboard reads from billing records a preview does not have. Nothing is owed: the
- *  pending half never includes a demo account (the demo_ id prefix is excluded) and the one seeded invoice is paid, so the card
- *  reads $0.00, as the demo dashboard does. */
+/** The dashboard reads this from billing records a preview does not have; the demo account owes nothing. */
 const DEMO_FEES_OWED: CurrencyAmount[] = [];
 
 function buildDisputesPreview(seededAt: Date, now: Date): DisputesPreview {

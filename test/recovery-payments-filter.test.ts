@@ -11,8 +11,6 @@ import {
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
-// /recovery/payments filter, sort and summary counts run in SQL, against the seeded demo account.
-
 const now = new Date("2026-07-21T00:00:00.000Z");
 
 async function seededDb() {

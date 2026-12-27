@@ -1,4 +1,4 @@
-/* The home page's route drawings (components/route-lines.tsx): each decline type's schedule as a line in its color with a stop per step, and one sample payment followed along its line. Both lie on the page itself, with no box or background. In the site layer (app.css). */
+/* The home page's route drawings (components/route-lines.tsx). In the site layer (app.css). */
 @layer site {
   /* The colors by decline type are in marketing-looks.css. */
   :where(.fh-route) {
@@ -69,7 +69,7 @@
     }
   }
 
-  /* A row of stops on a line: a filled dot for a card retry, an open ring for an email. */
+  /* A filled dot for a card retry, an open ring for an email. */
   .fh-route-track {
     display: grid;
     grid-auto-flow: column;
@@ -108,7 +108,7 @@
       background: var(--decline);
     }
   }
-  /* Each stop says what it is under the pointer, or when its cell is tapped (data-open, lib/marketing/route-stop.ts). */
+  /* Each stop's tip shows on hover or tap (data-open, lib/marketing/route-stop.ts). */
   .fh-route-track i::after {
     content: attr(data-tip);
     position: absolute;
@@ -151,7 +151,7 @@
       }
     }
   }
-  /* The lines draw from the left as the chart comes into view, where the browser can tie an animation to the scroll. The clip reaches well past the track on the other three sides, so a stop's hover tip is never cut. */
+  /* Lines draw as they scroll into view. The clip reaches past the track on three sides so a hover tip is never cut. */
   @media (prefers-reduced-motion: no-preference) {
     @supports (animation-timeline: view()) {
       .fh-route-row .fh-route-track:not(.fh-mono) {
@@ -161,7 +161,7 @@
       }
     }
   }
-  /* A vertical route arrives a stop at a time as it scrolls into view: each stop rises in, the line below it draws down, and the last stop (paid or won) rings once. The ranges are lengths, so every stop is finished a short way above the screen's foot whatever its height. */
+  /* A vertical route arrives a stop at a time. The ranges are lengths, so every stop finishes near the screen's foot whatever its height. */
   @media (prefers-reduced-motion: no-preference) {
     @supports (animation-timeline: view()) {
       .fh-route-steps > li {
@@ -182,7 +182,7 @@
       }
     }
   }
-  /* No fade: a stop that rests at the foot of the screen would sit half-faded, under the contrast it needs. */
+  /* No fade: a stop resting at the screen's foot would sit under the contrast it needs. */
   @keyframes fh-route-stop {
     from {
       translate: 0 8px;
@@ -219,7 +219,7 @@
     }
   }
 
-  /* A payment that was paid ends its line there: that stop is green and the stops after it never ran. */
+  /* A paid payment's line ends at that stop: later stops never ran. */
   .fh-route-track > [data-won]::before {
     background: linear-gradient(to right, var(--decline) 50%, var(--line) 50%);
   }
@@ -237,7 +237,7 @@
     background: var(--green);
   }
 
-  /* The sample payment reads down its line: a stop per step, the line ending at the step that got it paid. */
+  /* The line ends at the step that got it paid. */
   .fh-route-steps > li {
     position: relative;
     display: grid;

@@ -1,7 +1,5 @@
-// Fill-in dunning emails for the decline categories the recovery engine already schedules.
-// The days come from RECOVERY_SCHEDULES. The sentences are templates for a merchant to copy.
-// They are not the paid generator (app/lib/recovery/email-generation.ts) and not its fallback
-// copy (app/lib/recovery/email-template.ts).
+// Fill-in dunning emails on the recovery engine's schedule. Not the paid generator (recovery/email-generation.ts) or
+// its fallback copy (recovery/email-template.ts).
 
 import type { DeclineCategory } from "~/lib/constants";
 import { CATEGORY_LABEL, CATEGORY_ORDER } from "~/lib/decline-codes/codes";
@@ -107,7 +105,7 @@ function ask(category: DeclineCategory, tone: DunningTone, stage: Stage): string
   return "You can update the card here: [update link].";
 }
 
-/** The line under the greeting in each follow-up, in order. The last email always takes the last line. */
+/** The last email always takes the last line. */
 const FOLLOW_UPS: Record<DunningTone, string[]> = {
   warm: [
     "A note to follow the earlier one.",
@@ -201,17 +199,16 @@ export function dunningInputFromForm(data: FormData): {
   };
 }
 
-/** Subject line plus body, which is what Copy email puts on the clipboard. */
+/** What Copy email puts on the clipboard. */
 export function dunningEmailText(email: { subject: string; body: string }): string {
   return `Subject: ${email.subject}\n\n${email.body}`;
 }
 
-/** The cadence note and the line about tokens that sits under it, in the React form and its island. */
+/** Shared by the React form and its island. */
 export function dunningNoteLine(note: string): string {
   return `${note} Tokens in brackets stay for you to replace. [update link] is the page where the customer enters a card.`;
 }
 
-/** Email steps only, on the days the recovery schedule already uses for this category. */
 export function dunningSequence(input: {
   company: string;
   tone: string;

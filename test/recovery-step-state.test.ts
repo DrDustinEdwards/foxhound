@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { SEND_MAX_ATTEMPTS } from "~/lib/constants";
 import { afterTransientFailure, classifyRetryError } from "~/lib/recovery/step-state";
 
-// Walks the real transition function, so a change to the backoff table, count or clamp fails.
 describe("send-retry cadence", () => {
   it("reschedules four times at 15, 60, 240 and 720 minutes, then goes terminal on the fifth", () => {
     const t0 = new Date("2026-01-01T00:00:00.000Z");

@@ -3,6 +3,7 @@ import { encryptToken } from "~/lib/stripe/encryption";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addCustomer, addFailedPayment } from "./helpers/seed";
 
 // Threshold and critical-customers alerts: mails read at env.EMAIL.send, firings read from alert_history.
 
@@ -84,8 +85,7 @@ function db() {
   return harness.db as Parameters<typeof evaluateAndRecordAlerts>[1];
 }
 
-// The column holds the URL sealed (slack-webhook-secret.server.ts), so the
-// seeds are sealed once, up front, under the test key.
+// The column holds the webhook URL sealed.
 const SEALED = new Map(
   await Promise.all(
     [WEBHOOK, "https://internal.example.com/hook"].map(
@@ -95,19 +95,14 @@ const SEALED = new Map(
 );
 
 function seedAccount(
-  opts: { email?: string | null; slack?: string | null; live?: number; currency?: string } = {},
+  opts: { email?: string | null; slack?: string | null; currency?: string } = {},
 ): void {
-  sqlite
-    .prepare(
-      "INSERT INTO accounts (id, name, created_at, notification_email, slack_webhook_url, live_sends_enabled, currency) VALUES (?, 'Acme', 1000, ?, ?, ?, ?)",
-    )
-    .run(
-      ACCOUNT,
-      opts.email === undefined ? "ops@acme.example.com" : opts.email,
-      opts.slack ? (SEALED.get(opts.slack) ?? opts.slack) : null,
-      opts.live ?? 1,
-      opts.currency ?? null,
-    );
+  addAccount(sqlite, {
+    notificationEmail: opts.email === undefined ? "ops@acme.example.com" : opts.email,
+    slackWebhookUrl: opts.slack ? (SEALED.get(opts.slack) ?? opts.slack) : null,
+    liveSendsEnabled: true,
+    currency: opts.currency,
+  });
 }
 
 function seedAlert(
@@ -257,14 +252,13 @@ describe("a threshold alert fires on a breach outside its cooldown and records n
   it("the run compares a money threshold with the account currency's total only", async () => {
     seedAccount({ currency: "jpy" });
     seedAlert({ threshold: 10_000 });
-    const insert = sqlite.prepare(
-      "INSERT INTO failed_payments (id, account_id, stripe_event_id, stripe_invoice_id, stripe_customer_id, customer_email, amount_cents, currency, decline_category, status, detected_at) VALUES (?, ?, ?, ?, 'cus_1', 'buyer@example.com', ?, ?, 'soft', 'active', 1000)",
-    );
-    insert.run("fp_jpy", ACCOUNT, "evt_jpy", "in_jpy", 9_000, "jpy");
+    const pay = (id: string, amountCents: number, currency: string) =>
+      addFailedPayment(sqlite, { id, amountCents, currency });
+    pay("fp_jpy", 9_000, "jpy");
     // 500 dollars in cents is past 10,000 as a bare number, but it is not yen.
-    insert.run("fp_usd", ACCOUNT, "evt_usd", "in_usd", 50_000, "usd");
+    pay("fp_usd", 50_000, "usd");
     expect((await runAlertsForAllAccounts(env, NOW.getTime())).fired).toBe(0);
-    insert.run("fp_jpy2", ACCOUNT, "evt_jpy2", "in_jpy2", 2_000, "jpy");
+    pay("fp_jpy2", 2_000, "jpy");
     expect((await runAlertsForAllAccounts(env, NOW.getTime())).fired).toBe(1);
     expect(historyRows().map((r) => r.actual_value)).toEqual([11_000]);
   });
@@ -306,23 +300,20 @@ function seedCritical(
   const account = opts.account ?? ACCOUNT;
   const tag = account === ACCOUNT ? "" : `_${account}`;
   customers.forEach((cus, i) => {
-    sqlite
-      .prepare(
-        "INSERT INTO failed_payments (id, account_id, stripe_event_id, stripe_invoice_id, stripe_customer_id, customer_email, amount_cents, currency, decline_category, status, detected_at) VALUES (?, ?, ?, ?, ?, 'buyer@example.com', 9900, 'usd', 'soft', ?, 1000)",
-      )
-      .run(
-        `fp_${i}${tag}`,
-        account,
-        `evt_${i}${tag}`,
-        `in_${i}${tag}`,
-        cus,
-        opts.paymentStatus ?? "active",
-      );
-    sqlite
-      .prepare(
-        "INSERT INTO customer_context (id, account_id, stripe_customer_id, health_score, currency, created_at, updated_at) VALUES (?, ?, ?, ?, 'usd', 1000, 1000)",
-      )
-      .run(`cc_${i}${tag}`, account, cus, opts.health ?? 33);
+    addFailedPayment(sqlite, {
+      id: `fp_${i}${tag}`,
+      accountId: account,
+      stripeCustomerId: cus,
+      amountCents: 9900,
+      status: opts.paymentStatus ?? "active",
+    });
+    addCustomer(sqlite, {
+      id: `cc_${i}${tag}`,
+      accountId: account,
+      stripeCustomerId: cus,
+      healthScore: opts.health ?? 33,
+      currency: "usd",
+    });
     sqlite
       .prepare(
         "INSERT INTO disputes (id, account_id, stripe_dispute_id, stripe_charge_id, stripe_customer_id, amount_cents, currency, reason, status, state, created_at) VALUES (?, ?, ?, ?, ?, 4900, 'usd', 'fraudulent', 'needs_response', ?, 1000)",

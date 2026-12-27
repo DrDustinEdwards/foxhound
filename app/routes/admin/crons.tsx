@@ -44,9 +44,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const db = getDb(env);
   const crons = await listCronRows(db);
-  // ?enable=<name> opens the confirm page for a cron that is switched off. A
-  // name that is unknown or already on opens nothing, so a stale link lands on
-  // the table rather than on a confirmation of nothing.
+  // ?enable=<name> opens the confirm page only for a known cron that is off, so a stale link lands on the table.
   const asked = new URL(request.url).searchParams.get("enable");
   const confirmEnable = crons.find((c) => c.name === asked && !c.enabled)?.name ?? null;
   return { crons, confirmEnable };
@@ -59,12 +57,12 @@ export async function action({ context, request }: Route.ActionArgs) {
   if (!cronName) {
     return data({ error: "Missing cron name." }, { status: 400 });
   }
-  // setCronEnabled throws on an unknown name too; this makes it a clear 400.
+  // For a clear 400: setCronEnabled would throw.
   if (!isKnownCronName(cronName)) {
     return data({ error: `Unknown cron: ${cronName}` }, { status: 400 });
   }
 
-  // Enable is typed, disable stays one click: stopping a job is safe and an operator in an incident should not have to type, while starting one can restart the card-charging recovery tick. Checked before the write and its audit row, so a mistyped phrase records nothing.
+  // Enable is typed, disable is one click: stopping is safe in an incident, while starting can restart the card-charging tick. Checked before the write, so a mistyped phrase records nothing.
   if (nextEnabled && !isCronEnableConfirmValid(cronName, String(form.get("confirm") ?? ""))) {
     return data(
       {
@@ -74,7 +72,7 @@ export async function action({ context, request }: Route.ActionArgs) {
     );
   }
 
-  // The change and its audit row commit in one batch: a failed audit write leaves the cron as it was.
+  // One batch: a failed audit write leaves the cron as it was.
   await setCronEnabled(db, cronName, nextEnabled, {
     actorEmail: auth.email,
     action: nextEnabled ? "cron.enable" : "cron.disable",
@@ -84,7 +82,6 @@ export async function action({ context, request }: Route.ActionArgs) {
   return data({ ok: true as const, cronName, enabled: nextEnabled });
 }
 
-// A run's outcome in words, with Capsomer's status glyph.
 const RUN_STATUS: Record<string, { tone: StatusTone; word: string }> = {
   ok: { tone: "ok", word: "Succeeded" },
   failed: { tone: "crit", word: "Failed" },
@@ -93,7 +90,7 @@ const RUN_STATUS: Record<string, { tone: StatusTone; word: string }> = {
 
 const HEADING_ID = "admin-crons-heading";
 
-// Disable is one click; Enable opens Capsomer's confirm page and needs the cron's own typed phrase, so a Disable has no Undo. Everything is a form or a link, so the page works without script.
+// Enable needs the cron's typed phrase, so a Disable has no Undo. Forms and links only, so the page works without script.
 export default function AdminCrons({ loaderData, actionData }: Route.ComponentProps) {
   const { crons, confirmEnable } = loaderData;
   const navigation = useNavigation();

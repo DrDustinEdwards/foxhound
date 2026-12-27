@@ -12,6 +12,7 @@ import { executeMoneyWrite } from "~/lib/money/execute";
 import { SerialMoneyCommitter } from "~/lib/money/serializer";
 
 import { createInMemoryDb, runStatement } from "./helpers/inmemory-db";
+import { addAccount } from "./helpers/seed";
 
 vi.mock("~/lib/money/execute", () => ({ executeMoneyWrite: vi.fn() }));
 
@@ -28,50 +29,38 @@ const HASH = Object.fromEntries(
   await Promise.all(["tok_A", "tok_B", "tok_A2"].map(async (t) => [t, await sha256Hex(t)])),
 ) as Record<"tok_A" | "tok_B" | "tok_A2", string>;
 
-/** One user, two accounts, two pending invites (tok_A -> acc_A, tok_B -> acc_B). */
-function seedTwoInvites() {
-  const { sqlite, db } = createInMemoryDb();
-  runStatement(sqlite, db.insert(accounts).values({ id: "acc_A", name: "Acme A" }));
-  runStatement(sqlite, db.insert(accounts).values({ id: "acc_B", name: "Acme B" }));
-  for (const [id, accountId, token] of [
-    ["mem_A", "acc_A", "tok_A"],
-    ["mem_B", "acc_B", "tok_B"],
-  ] as const) {
-    runStatement(
-      sqlite,
-      db.insert(accountMembers).values({
-        id,
-        accountId,
-        userId: null,
-        role: MEMBER_ROLE.MEMBER,
-        invitedEmail: EMAIL,
-        status: MEMBER_STATUS.PENDING,
-        inviteToken: HASH[token],
-        // Unexpired relative to the real wall clock getInviteByToken reads.
-        inviteExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
-        createdAt: now,
-      }),
-    );
-  }
-  return { sqlite, db };
-}
-
-/** A second pending invite (tok_A2) into acc_A for the same email. */
-function seedSecondInviteToA(sqlite: Parameters<typeof runStatement>[0], db: Db): void {
+function addInvite(
+  sqlite: Parameters<typeof runStatement>[0],
+  db: Db,
+  id: string,
+  accountId: string,
+  token: keyof typeof HASH,
+): void {
   runStatement(
     sqlite,
     db.insert(accountMembers).values({
-      id: "mem_A2",
-      accountId: "acc_A",
+      id,
+      accountId,
       userId: null,
       role: MEMBER_ROLE.MEMBER,
       invitedEmail: EMAIL,
       status: MEMBER_STATUS.PENDING,
-      inviteToken: HASH.tok_A2,
+      inviteToken: HASH[token],
+      // Unexpired relative to the real wall clock getInviteByToken reads.
       inviteExpiresAt: new Date(Date.now() + 60 * 60 * 1000),
       createdAt: now,
     }),
   );
+}
+
+/** One user, two accounts, two pending invites (tok_A -> acc_A, tok_B -> acc_B). */
+function seedTwoInvites() {
+  const { sqlite, db } = createInMemoryDb();
+  addAccount(sqlite, { id: "acc_A" });
+  addAccount(sqlite, { id: "acc_B" });
+  addInvite(sqlite, db, "mem_A", "acc_A", "tok_A");
+  addInvite(sqlite, db, "mem_B", "acc_B", "tok_B");
+  return { sqlite, db };
 }
 
 /** A db whose first update() is preceded by a competitor's write: acceptInvite's read-then-write window. */
@@ -139,7 +128,7 @@ describe("concurrent invite acceptance cannot land two active memberships", () =
 
   it("two concurrent accepts for the SAME account are still rejected by the DB", async () => {
     const { sqlite, db } = seedTwoInvites();
-    seedSecondInviteToA(sqlite, db);
+    addInvite(sqlite, db, "mem_A2", "acc_A", "tok_A2");
 
     const a = await acceptInvite(db, "tok_A", USER, EMAIL);
     expect(a.ok).toBe(true);
@@ -162,7 +151,7 @@ describe("concurrent invite acceptance cannot land two active memberships", () =
 
   it("a SECOND accept of the same account reports success and writes nothing", async () => {
     const { sqlite, db } = seedTwoInvites();
-    seedSecondInviteToA(sqlite, db);
+    addInvite(sqlite, db, "mem_A2", "acc_A", "tok_A2");
 
     await acceptInvite(db, "tok_A", USER, EMAIL);
     const second = await acceptInvite(db, "tok_A2", USER, EMAIL);
@@ -269,7 +258,7 @@ describe("concurrent account creation cannot land two active memberships", () =>
 
     // The winning submit already committed under the key a first connect uses.
     seen.add(`connect:first:${USER}`);
-    runStatement(sqlite, db.insert(accounts).values({ id: "acc_W", name: "Winner Co" }));
+    addAccount(sqlite, { id: "acc_W", name: "Winner Co" });
     runStatement(
       sqlite,
       db.insert(accountMembers).values({
@@ -325,7 +314,7 @@ describe("concurrent account creation cannot land two active memberships", () =>
 describe("an invite stores only its token's hash", () => {
   it("the row holds no raw token, and the link's token still accepts", async () => {
     const { sqlite, db } = createInMemoryDb();
-    runStatement(sqlite, db.insert(accounts).values({ id: "acc_A", name: "Acme A" }));
+    addAccount(sqlite, { id: "acc_A" });
 
     const { token } = await createInvite(db, "acc_A", EMAIL);
 

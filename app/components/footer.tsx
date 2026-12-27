@@ -72,10 +72,8 @@ function LinkColumn({
   );
 }
 
-// One footer, three variants that differ only in what sits above the bottom row: marketing adds
-// the link columns, auth adds Privacy and Terms into the bottom row (so visitors can review the
-// legal pages before creating an account), app is the bottom row alone. Capsomer's site footer
-// draws the band, its hairline and the small print; the columns are the only layout here.
+// Marketing adds the link columns; auth adds Privacy and Terms to the bottom row so visitors can read
+// them before creating an account; app is the bottom row alone.
 export type FooterVariant = "marketing" | "app" | "auth";
 
 const AUTH_LEGAL_LINKS = [

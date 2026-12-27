@@ -3,9 +3,7 @@ import type Stripe from "stripe";
 import { asId } from "./ids";
 import { collectPaginated } from "./reads";
 
-// The charges attempted on an invoice. Read-only.
-
-/** The invoice's payment intents, newest first. */
+/** Newest first. */
 async function invoicePaymentIntentIds(stripe: Stripe, invoiceId: string): Promise<string[]> {
   const payments = await collectPaginated(
     stripe.invoicePayments.list({ invoice: invoiceId }),
@@ -19,10 +17,7 @@ async function invoicePaymentIntentIds(stripe: Stripe, invoiceId: string): Promi
     .flatMap((p) => (p.paymentIntentId ? [p.paymentIntentId] : []));
 }
 
-/**
- * The invoice a PaymentIntent paid, or null when it paid none. NOT invoices.search, which is eventually consistent: an
- * empty result could not tell "none" from "not indexed yet".
- */
+/** NOT invoices.search: it is eventually consistent, so an empty result could mean "not indexed yet". */
 export async function invoiceIdOfPaymentIntent(
   stripe: Stripe,
   paymentIntentId: string,
@@ -34,7 +29,7 @@ export async function invoiceIdOfPaymentIntent(
   return asId(results.data[0]?.invoice);
 }
 
-/** The invoice's subscription as it is now, or null when it has none. Throws when it cannot be read. */
+/** Null when it has none. Throws when it cannot be read. */
 export async function invoiceSubscription(
   stripe: Stripe,
   invoice: Stripe.Invoice,
@@ -43,7 +38,7 @@ export async function invoiceSubscription(
   return id ? stripe.subscriptions.retrieve(id) : null;
 }
 
-/** Every charge attempted on the invoice, declined ones included. */
+/** Declined charges included. */
 export async function invoiceCharges(stripe: Stripe, invoiceId: string): Promise<Stripe.Charge[]> {
   const charges: Stripe.Charge[] = [];
   for (const paymentIntent of await invoicePaymentIntentIds(stripe, invoiceId)) {
@@ -57,10 +52,7 @@ export async function invoiceCharges(stripe: Stripe, invoiceId: string): Promise
   return charges;
 }
 
-/**
- * The newest payment intent on the invoice and its latest charge, or null when the invoice has no
- * payment intent or the charge is missing.
- */
+/** Null when the invoice has no payment intent or the charge is missing. */
 export async function latestInvoiceCharge(
   stripe: Stripe,
   invoiceId: string,

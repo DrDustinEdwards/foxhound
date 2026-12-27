@@ -16,16 +16,15 @@ export interface FetchedProps<T> {
   children: (data: T) => ReactNode;
 }
 
-/** One backend read for a linked account, made once per caller and object: a spinner, then what it shows, or the
- *  refusal in a caution banner so the link state above it stays. */
+/** One read per caller and object; a refusal is a caution banner so the link state above stays. */
 export function Fetched<T>({ context, load, children }: FetchedProps<T>) {
   const key = `${callerKey(context)}:${objectId(context)}`;
-  // What was read, kept with whom and what it was read for: a new caller or object shows the spinner again.
+  // A new caller or object shows the spinner again.
   const [held, setHeld] = useState<{ key: string; loaded: Loaded<T> } | null>(null);
   const loaded: Loaded<T> = held?.key === key ? held.loaded : { kind: "loading" };
 
   useEffect(() => {
-    // A late answer about the last caller or object is dropped.
+    // A late answer for the last caller or object is dropped.
     let current = true;
     load(context).then(
       (data) => current && setHeld({ key, loaded: { kind: "ready", data } }),

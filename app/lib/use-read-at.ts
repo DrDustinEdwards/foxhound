@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigation } from "react-router";
 
-// When the page's data was last read: the server's time on the first load, then each time a
-// navigation, a form or a revalidation finishes (every one re-runs the page's loader).
+// The server's read time on first load, then the time each navigation, form or revalidation finishes.
 export function useReadAt(serverReadAt: number): number {
   const [readAt, setReadAt] = useState(serverReadAt);
   const navigation = useNavigation();

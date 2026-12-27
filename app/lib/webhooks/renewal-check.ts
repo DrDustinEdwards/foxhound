@@ -1,6 +1,5 @@
-// The renewal card check: invoice.upcoming (a subscription is about to renew) and
-// customer.subscription.trial_will_end (a trial converts in three days). It records expiring-card
-// candidates like the other writers, judged against the charge date, and never sends.
+// invoice.upcoming and customer.subscription.trial_will_end record expiring-card candidates, judged against the charge
+// date. Never sends.
 
 import {
   buildCandidateUpsert,
@@ -23,7 +22,7 @@ import { errorMessage } from "@dustinedwards/site-runtime/log";
 
 type RenewalIntent = IntentOf<"renewal_card_check">;
 
-/** What the Stripe reads found, before any date is compared. */
+/** Before any date is compared. */
 type RenewalCharge =
   | {
       kind: "card";
@@ -37,10 +36,7 @@ type RenewalCharge =
   | { kind: "no_payment_method"; email: string; name: string | null }
   | { kind: "skip"; reason: string };
 
-/**
- * Read the customer and the payment method the charge will use, in card-change.ts's resolution
- * order.
- */
+/** In card-change.ts's resolution order. */
 async function resolveRenewalCharge(
   env: Env,
   connectionId: string,
@@ -52,7 +48,7 @@ async function resolveRenewalCharge(
   const customer = await stripe.customers.retrieve(intent.customerId);
   if (customer.deleted) return { kind: "skip", reason: "customer_deleted" };
   const email = intent.customerEmail || customer.email;
-  // No address, no email to send, as the nightly scan refuses it.
+  // As the nightly scan does.
   if (!email) return { kind: "skip", reason: "no_customer_email" };
   const name = intent.customerName ?? customer.name ?? null;
 
@@ -80,9 +76,7 @@ async function resolveRenewalCharge(
   };
 }
 
-/** The candidate this event should record, or why it records none. Only the
- *  trial check records a missing payment method: that is the case where the
- *  first charge has never had a card behind it. */
+/** Only the trial check records a missing payment method: that first charge never had a card behind it. */
 function candidateFor(
   intent: RenewalIntent,
   charge: RenewalCharge,
@@ -131,9 +125,7 @@ export async function handleRenewalCardCheck(
   try {
     charge = await resolveRenewalCharge(env, connectionId, intent);
   } catch (err) {
-    // As customer.updated's lookup: a Stripe failure loses one check and never
-    // fails the webhook. A card case is found again by the nightly scan once
-    // it is inside the lead window.
+    // A Stripe failure loses one check and never fails the webhook; the nightly scan finds the card again.
     console.error("renewal card check lookup failed:", errorMessage(err));
     charge = { kind: "skip", reason: "stripe_read_failed" };
   }
@@ -143,8 +135,7 @@ export async function handleRenewalCardCheck(
     return claimOnly(ctx, decision.reason);
   }
 
-  // The claim and the upsert ride one batch, as customer.updated's do, so a
-  // replayed event cannot double-write.
+  // One batch, so a replayed event cannot double-write.
   return writeOutcome(
     await commitBatch(ctx, (db) => [
       buildWebhookClaim(db, claim),

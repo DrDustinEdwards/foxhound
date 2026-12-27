@@ -1,23 +1,16 @@
-// Pure cron gating (cron_config + min-interval). Kept separate from the runner
-// so the decisions are unit-testable without a DB or a Durable Object.
+// Pure cron gating, testable without a DB or Durable Object.
 
 export interface CronConfigRow {
   enabled: boolean;
   minIntervalMinutes: number | null;
 }
 
-/**
- * A job runs unless cron_config explicitly disables it. A missing row = enabled
- * (a job is on by default; admin opts OUT).
- */
+/** A job is on unless cron_config disables it. */
 export function isCronEnabled(config: CronConfigRow | null): boolean {
   return config?.enabled ?? true;
 }
 
-/**
- * True when enough time has passed since the last successful/failed run. No
- * configured interval, or no prior run, means always due.
- */
+/** No interval, or no prior run, means due. */
 export function isDueByInterval(
   lastFinishedAt: Date | null,
   minIntervalMinutes: number | null,

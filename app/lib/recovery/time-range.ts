@@ -1,12 +1,9 @@
-// The /recovery/payments "time" filter dropdown.
-
 import { DAY_MS } from "~/lib/constants";
 
 const PAYMENT_TIME_RANGES = ["all", "today", "7d", "30d", "90d"] as const;
 export type PaymentTimeRange = (typeof PAYMENT_TIME_RANGES)[number];
 
-/** Resolve a time-range selector into a detected_at >= cutoff, or null for
- *  "all" (no cutoff). "today" is the start of the current UTC day. */
+/** Null for "all". "today" starts at the current UTC day. */
 export function resolvePaymentTimeRangeCutoff(
   range: PaymentTimeRange,
   nowMs: number,

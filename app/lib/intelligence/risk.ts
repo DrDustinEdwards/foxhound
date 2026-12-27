@@ -1,10 +1,6 @@
-// Deterministic per-customer health scoring: every customer scores, never "unknown". Pure math, no AI call; the
-// narrative (narrative.ts) states this score and never invents it. Reads the signals customer_context already
-// carries (signals.ts). Score is 0-100, HIGHER is HEALTHIER; an all-baseline customer scores the baseline with
-// an empty factors list. The change COUNT (planChangeCount / intervalSwitchCount) is scored as volatility because
-// the data carries no direction; the one direction read is what Stripe states outright (a scheduled
-// cancellation, a paused collection or a lower monthly amount, from the customer.subscription.updated
-// webhook, subscription-change.ts).
+// Deterministic health scoring, no AI: every customer scores, HIGHER is HEALTHIER. The plan and interval change
+// COUNT is scored as volatility because it carries no direction; the only direction read is what Stripe states
+// outright (scheduled cancellation, pause, lower amount; subscription-change.ts).
 
 import { formatDate } from "capsomer/behavior/time";
 import { DAY_MS } from "~/lib/constants";
@@ -37,11 +33,10 @@ export interface HealthScoreInput {
   latestFailedCardFunding?: string | null;
 }
 
-/** The score for a customer with no signal away from baseline. Exported so copy that names it reads it. */
+/** Exported so copy that names it reads it. */
 export const HEALTH_SCORE_BASELINE = 70;
 
-/** The signals the score weighs, keyed by the factor's `signal`, with the words a person reads. Marketing copy
- *  lists the signals from here, and test/product-intelligence.test.ts checks the two sets match. */
+/** Keyed by the factor's `signal`. Marketing and docs copy list the signals from here. */
 export const HEALTH_SIGNAL_LABELS = {
   payment_latency: "payment timing",
   billing_volatility: "billing changes",
@@ -69,11 +64,9 @@ function scoreLatencyDrift(driftDays: number | null): HealthFactor | null {
   };
 }
 
-// Weights of a change Stripe has stated, against the baseline of 70: a scheduled cancellation -40 (churn the
-// customer already chose; takes a baseline customer to 30, inside the high-risk band the alerts count, so the
-// merchant hears the same day); paused collection -20 (still subscribed, often a resume date: "watch");
-// a downgrade in the last quarter -10 (contraction the change count cannot see). A cancellation outweighs a
-// pause on the same customer; they do not add.
+// A scheduled cancellation -40 takes a baseline customer into the high-risk band the alerts count, so the merchant
+// hears the same day; a pause -20 is "watch"; a recent downgrade -10 is contraction the change count cannot see.
+// A cancellation outweighs a pause; they do not add.
 const CANCELLATION_PENDING_POINTS = -40;
 const PAUSE_PENDING_POINTS = -20;
 const RECENT_DOWNGRADE_POINTS = -10;
@@ -170,9 +163,8 @@ function scoreEngagement(
   return null;
 }
 
-// A prepaid card, -5: balances run out, so a recurring charge fails more often. Read off the latest failed
-// payment's card (failed_payments.card_funding), so it applies only after a failure and stays small. Debit and
-// credit carry no weight: nothing says which fails more for this merchant.
+// Read off the latest failed payment's card, so it applies only after a failure and stays small. Debit and credit
+// carry no weight: nothing says which fails more.
 const PREPAID_CARD_POINTS = -5;
 
 function scorePaymentMethod(
@@ -197,7 +189,7 @@ function scoreTenure(subscriptionAgeDays: number | null): HealthFactor | null {
   };
 }
 
-/** Score one customer. Always returns a number and a factors list of only the signals that moved the score from baseline. */
+/** Factors list only the signals that moved the score from baseline. */
 export function computeHealthScore(input: HealthScoreInput): HealthScoreResult {
   const factors = [
     scoreLatencyDrift(input.paymentLatencyDriftDays),

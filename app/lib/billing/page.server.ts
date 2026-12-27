@@ -10,18 +10,11 @@ import { type PendingDisputeFee } from "~/lib/billing/preview.server";
 import { groupSumByCurrency } from "~/lib/money/totals";
 import type { BillingInvoiceRow, EnrichedLineItem } from "~/lib/billing/queries.server";
 
-// The rows of /billing's Recovery and Dispute Fees sections, built from what
-// the billing engine already stored. Read-only and computes no fee: every
-// amount is a stored line item, a stored recovery or dispute, or a fee the
-// preview took from fees.ts.
+// The fee sections of /billing. Computes no fee: every amount is stored, or came from the preview via fees.ts.
 
 export const BILLING_HISTORY_LIMIT = 12;
 
-/**
- * The credit notes issued against each fee line, summed as a positive amount,
- * keyed by the fee line they reverse (billing_line_items.credits_line_item_id,
- * written by credit-note.ts). Stored lines only; nothing is recomputed.
- */
+/** Credit notes summed as positive amounts, keyed by the fee line they reverse. */
 function creditsByFeeLine(lineItems: EnrichedLineItem[]): Map<string, number> {
   const out = new Map<string, number>();
   for (const { lineItem } of lineItems) {
@@ -34,10 +27,7 @@ function creditsByFeeLine(lineItems: EnrichedLineItem[]): Map<string, number> {
   return out;
 }
 
-/**
- * No cap: what the percentage alone would charge, to tell whether the cap
- * bound.
- */
+/** No cap: tells whether the real cap bound. */
 const UNCAPPED = Number.MAX_SAFE_INTEGER;
 
 function invoiceStatus(invoice: BillingInvoiceRow): {
@@ -75,9 +65,7 @@ export function buildRecoveryHistory(
       periodStartMs: invoice.periodStart.getTime(),
       row: {
         invoiceId: invoice.id,
-        // Named by the run that issued it, not by its period: under maturity
-        // most of an invoice's recoveries are from the month before its period,
-        // so a month label would misdate them.
+        // Named by the run date: under maturity most recoveries predate the invoice's period.
         periodLabel: `Invoiced ${formatDate(invoice.createdAt, { style: "long" })}`,
         currency: invoice.currency,
         recoveredCents: recovered.find((r) => r.currency === invoice.currency)?.cents ?? 0,

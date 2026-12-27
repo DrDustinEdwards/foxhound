@@ -3,11 +3,12 @@ import { readFileSync } from "node:fs";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 
-import { accounts, emailOptOuts } from "~/db/schema";
+import { emailOptOuts } from "~/db/schema";
 import * as schema from "~/db/schema";
 import { buildSuppressionInsert } from "~/lib/email/events";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 import { makeRateLimiterNamespace } from "./helpers/rate-limiter";
 
 // The /u/:token unsubscribe page: signed token, idempotent opt-out per merchant, per-IP limit.
@@ -27,9 +28,7 @@ const isSuppressed = async (env: Env, to: string, accountId: string | null) =>
 const ACCOUNT = "acct_sample";
 const EMAIL = "sam@example.com";
 
-const fakeRateLimiter = () => makeRateLimiterNamespace();
-
-function makeEnv(rateLimiter = fakeRateLimiter()) {
+function makeEnv(rateLimiter = makeRateLimiterNamespace()) {
   return { ENCRYPTION_KEY: "a".repeat(64), RATE_LIMITER: rateLimiter } as unknown as Env;
 }
 
@@ -37,11 +36,16 @@ const context = (env: Env): unknown => ({
   get: () => ({ env, ctx: {} as ExecutionContext }),
 });
 
+let sqlite: ReturnType<typeof createInMemoryDb>["sqlite"];
+
+/** The sending account, and another that must not be affected. */
 async function seed() {
-  const { db } = createInMemoryDb();
-  harness.db = db;
-  await db.insert(accounts).values({ id: ACCOUNT, name: "Sample" });
-  return db;
+  const made = createInMemoryDb();
+  ({ sqlite } = made);
+  harness.db = made.db;
+  addAccount(sqlite, { id: ACCOUNT, name: "Sample" });
+  addAccount(sqlite, { id: "acct_other" });
+  return made.db;
 }
 
 type LoaderData = Awaited<ReturnType<typeof route.loader>>;
@@ -71,7 +75,6 @@ describe("the /u/:token page", () => {
   it("opts the address out of the merchant who wrote, once, and out of no other merchant's email", async () => {
     const db = await seed();
     const env = makeEnv();
-    await db.insert(accounts).values({ id: "acct_other", name: "Other" });
     const token = await signUnsubscribeToken(env, { email: "Sam@Example.com", accountId: ACCOUNT });
 
     expect(await confirm(env, token)).toEqual({ state: "done", sender: "Sample" });
@@ -83,25 +86,13 @@ describe("the /u/:token page", () => {
   });
 
   it("still binds the merchant who links the same Stripe account under a new Foxhound account", async () => {
-    const db = await seed();
+    await seed();
     const env = makeEnv();
-    await db.insert(accounts).values([
-      { id: "acct_again", name: "Sample again" },
-      { id: "acct_other", name: "Other" },
-    ]);
-    const connection = (
-      id: string,
-      accountId: string,
-      stripeUserId: string,
-      disconnectedAt?: Date,
-    ) => ({ id, accountId, stripeUserId, disconnectedAt, createdAt: now }) as const;
-    await db
-      .insert(schema.stripeConnections)
-      .values([
-        connection("c1", ACCOUNT, "acct_stripe", now),
-        connection("c2", "acct_again", "acct_stripe"),
-        connection("c3", "acct_other", "acct_stripe_other"),
-      ]);
+    addAccount(sqlite, { id: "acct_again" });
+    const linked = { stripeUserId: "acct_stripe" };
+    addConnection(sqlite, { ...linked, accountId: ACCOUNT, disconnectedAt: now });
+    addConnection(sqlite, { ...linked, accountId: "acct_again" });
+    addConnection(sqlite, { accountId: "acct_other" });
     await confirm(env, await signUnsubscribeToken(env, { email: EMAIL, accountId: ACCOUNT }));
     expect(await isSuppressed(env, EMAIL, "acct_again")).toBe(true);
     expect(await isSuppressed(env, EMAIL, "acct_other")).toBe(false);
@@ -166,7 +157,7 @@ describe("the page is rate limited per IP", () => {
   });
 
   it("does not spend the budget on the RFC 8058 one-click POST", async () => {
-    const limiter = fakeRateLimiter();
+    const limiter = makeRateLimiterNamespace();
     const env = makeEnv(limiter);
     for (let i = 0; i < 12; i++) {
       const { result, next } = hit(env, "POST");
@@ -196,7 +187,6 @@ describe("email_suppressions rows", () => {
   it("a bounce stops every account; an old opt-out stops only the account it names", async () => {
     const db = await seed();
     const env = makeEnv();
-    await db.insert(accounts).values({ id: "acct_other", name: "Other" });
     await db
       .insert(schema.emailSuppressions)
       .values([
@@ -222,7 +212,6 @@ describe("email_suppressions rows", () => {
   ])("a later bounce takes over %s and stops every account", async (_label, reason, at) => {
     const db = await seed();
     const env = makeEnv();
-    await db.insert(accounts).values({ id: "acct_other", name: "Other" });
     await db.insert(schema.emailSuppressions).values(row(EMAIL, reason, ACCOUNT, at));
     await buildSuppressionInsert(db, {
       email: "Sam@Example.com",

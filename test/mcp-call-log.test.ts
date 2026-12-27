@@ -1,10 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { decryptToken } from "~/lib/stripe/encryption";
 
-import { accounts, stripeConnections } from "~/db/schema";
-
 import { createInMemoryDb } from "./helpers/inmemory-db";
 import { mintMerchantKey, mcpEnv, mcpRequest, readMcp, confirmedCall } from "./helpers/mcp-client";
+import { addAccount, addConnection } from "./helpers/seed";
 
 // An append-only log of every tool call, written at the door from the request and the response, so
 // refused, schema-rejected and unknown-tool calls leave a row too. Append-only is a database fact
@@ -44,17 +43,9 @@ function env(): Env {
 async function seed() {
   const { db, sqlite } = createInMemoryDb();
   harness.db = db;
-  await db.insert(accounts).values({ id: MINE, name: MINE, createdAt: NOW, currency: "usd" });
+  addAccount(sqlite, { id: MINE, name: MINE, createdAt: NOW, currency: "usd" });
   const token = await mintMerchantKey(db, MINE, NOW);
-  await db.insert(stripeConnections).values({
-    id: `sc_${MINE}`,
-    accountId: MINE,
-    stripeUserId: `acct_stripe_${MINE}`,
-    stripeAccessToken: "enc",
-    isPrimary: true,
-    connectedAt: NOW,
-    createdAt: NOW,
-  });
+  addConnection(sqlite, { id: `sc_${MINE}`, accountId: MINE });
   return { sqlite, token };
 }
 

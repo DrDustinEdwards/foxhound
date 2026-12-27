@@ -1,7 +1,11 @@
 import type Database from "better-sqlite3";
+import { drizzle } from "drizzle-orm/better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { expiringCardAlerts } from "~/db/schema";
+
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
 // The expiring-card alert cron: scan, then send. Sends are read from email_sends or the sent message,
 // claims from alert_sent_at, and the outcome from the outcomes table.
@@ -81,23 +85,37 @@ beforeEach(() => {
   harness.subscriptions = [];
 });
 
-function seedAccount(
-  opts: { enabled?: number | null; liveSends?: number; senderName?: string | null } = {},
-): void {
-  sqlite
-    .prepare(
-      "INSERT INTO accounts (id, name, created_at, expiring_card_notifications_enabled, live_sends_enabled) VALUES (?, 'Acme', 1000, ?, ?)",
-    )
-    .run(
-      ACCOUNT,
-      opts.enabled === undefined ? null : opts.enabled,
-      opts.liveSends === undefined ? 1 : opts.liveSends,
-    );
-  sqlite
-    .prepare(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, stripe_access_token, sender_name, connected_at, created_at) VALUES ('c1', ?, 'acct_s', 1, 'cipher', ?, 1000, 1000)",
-    )
-    .run(ACCOUNT, opts.senderName === undefined ? "Acme Billing" : opts.senderName);
+function seedAccount(opts: { enabled?: boolean | null; senderName?: string | null } = {}): void {
+  addAccount(sqlite, {
+    expiringCardNotificationsEnabled: opts.enabled,
+    liveSendsEnabled: true,
+  });
+  addConnection(sqlite, {
+    id: "c1",
+    stripeAccessToken: "cipher",
+    senderName: opts.senderName === undefined ? "Acme Billing" : opts.senderName,
+  });
+}
+
+/** An unsent November 2026 alert for cus_1. */
+function seedCandidate(values: Partial<typeof expiringCardAlerts.$inferInsert> = {}): void {
+  drizzle(sqlite)
+    .insert(expiringCardAlerts)
+    .values({
+      id: "al_1",
+      accountId: ACCOUNT,
+      stripeConnectionId: "c1",
+      stripeCustomerId: "cus_1",
+      customerEmail: "buyer@acme.test",
+      customerName: "Jane Buyer",
+      cardBrand: "visa",
+      cardLast4: "4242",
+      expiresMonth: 11,
+      expiresYear: 2026,
+      createdAt: new Date(1000),
+      ...values,
+    })
+    .run();
 }
 
 function subscription(
@@ -164,7 +182,6 @@ describe("the scan is deduped by the database", () => {
 
     expect(first.recorded).toBe(1);
     expect(alertRows()).toHaveLength(1);
-    // The upsert conflicts and does nothing; the row count is the assertion.
     expect(second.recorded).toBe(1);
     expect(alertRows()).toHaveLength(1);
   });
@@ -177,7 +194,6 @@ describe("the scan is deduped by the database", () => {
 
     const result = await scanExpiringCards(env, NOW);
 
-    // A single 100-item page would have seen 100 of these.
     expect(result.scanned).toBe(250);
     expect(alertRows()).toHaveLength(250);
     expect(result.overLimit).toEqual([]);
@@ -197,14 +213,6 @@ describe("the scan is deduped by the database", () => {
 });
 
 describe("the send", () => {
-  async function seedCandidate(id = "al_1") {
-    sqlite
-      .prepare(
-        "INSERT INTO expiring_card_alerts (id, account_id, stripe_connection_id, stripe_customer_id, customer_email, customer_name, card_brand, card_last4, expires_month, expires_year, created_at) VALUES (?, ?, 'c1', 'cus_1', 'buyer@acme.test', 'Jane Buyer', 'visa', '4242', 11, 2026, 1000)",
-      )
-      .run(id, ACCOUNT);
-  }
-
   it.each([
     ["Foxhound's page", null, "https://foxhoundapp.test/p/"],
     [
@@ -215,7 +223,7 @@ describe("the send", () => {
   ])("links %s", async (_label, page, link) => {
     seedAccount({ enabled: null });
     sqlite.prepare("UPDATE stripe_connections SET update_page_url = ?").run(page);
-    await seedCandidate();
+    seedCandidate();
 
     await sendExpiringCardAlerts(env, NOW);
 
@@ -226,7 +234,7 @@ describe("the send", () => {
 
   it("the outcome is recorded on a send", async () => {
     seedAccount({ enabled: null });
-    await seedCandidate();
+    seedCandidate();
 
     await sendExpiringCardAlerts(env, NOW);
 
@@ -239,17 +247,9 @@ describe("the send", () => {
 });
 
 describe("every refusal, and none of them records an outcome", () => {
-  async function seedCandidate() {
-    sqlite
-      .prepare(
-        "INSERT INTO expiring_card_alerts (id, account_id, stripe_connection_id, stripe_customer_id, customer_email, card_brand, card_last4, expires_month, expires_year, created_at) VALUES ('al_1', ?, 'c1', 'cus_1', 'buyer@acme.test', 'visa', '4242', 11, 2026, 1000)",
-      )
-      .run(ACCOUNT);
-  }
-
   it("a suppressed address sends nothing and is stamped", async () => {
     seedAccount({ enabled: null });
-    await seedCandidate();
+    seedCandidate();
     sqlite
       .prepare(
         "INSERT INTO email_suppressions (id, email, token, suppressed_at) VALUES ('s1', 'buyer@acme.test', 'tok', 2000)",
@@ -266,7 +266,7 @@ describe("every refusal, and none of them records an outcome", () => {
 
   it("a send failure leaves the candidate unsent so tomorrow retries", async () => {
     seedAccount({ enabled: null });
-    await seedCandidate();
+    seedCandidate();
     const failing = {
       ...env,
       EMAIL: {
@@ -287,7 +287,7 @@ describe("every refusal, and none of them records an outcome", () => {
   });
 });
 
-describe("the cron is registered and shaped like the others", () => {
+describe("the cron", () => {
   it("one run does both passes", async () => {
     seedAccount({ enabled: null });
     harness.subscriptions = [subscription(11, 2026)];
@@ -301,18 +301,10 @@ describe("the cron is registered and shaped like the others", () => {
 });
 
 describe("the claim and the fallbacks, each reached alone", () => {
-  async function seedStamped(sentAt: number | null) {
-    sqlite
-      .prepare(
-        "INSERT INTO expiring_card_alerts (id, account_id, stripe_connection_id, stripe_customer_id, customer_email, card_brand, card_last4, expires_month, expires_year, created_at, alert_sent_at) VALUES ('al_1', ?, 'c1', 'cus_1', 'buyer@acme.test', 'visa', '4242', 11, 2026, 1000, ?)",
-      )
-      .run(ACCOUNT, sentAt);
-  }
-
   it("the claim is conditional: an unstamped alert is taken once, a stamped one is never re-stamped", async () => {
     // Reached directly: inside the send pass the query already excludes sent candidates.
     seedAccount({ enabled: null });
-    await seedStamped(null);
+    seedCandidate();
     const { claimSent } = await import("~/lib/cron/expiring-cards");
     expect(await claimSent(db, "al_1", NOW)).toBe(true);
     expect(await claimSent(db, "al_1", new Date(NOW.getTime() + 1000))).toBe(false);
@@ -324,11 +316,13 @@ describe("the claim and the fallbacks, each reached alone", () => {
 
   it("fallbacks fill every absent field", async () => {
     seedAccount({ enabled: null, senderName: null });
-    sqlite
-      .prepare(
-        "INSERT INTO expiring_card_alerts (id, account_id, stripe_connection_id, stripe_customer_id, customer_email, customer_name, card_brand, card_last4, expires_month, expires_year, created_at) VALUES ('al_2', ?, 'c1', 'cus_2', 'buyer@acme.test', NULL, NULL, NULL, 3, 2027, 1000)",
-      )
-      .run(ACCOUNT);
+    seedCandidate({
+      customerName: null,
+      cardBrand: null,
+      cardLast4: null,
+      expiresMonth: 3,
+      expiresYear: 2027,
+    });
 
     await sendExpiringCardAlerts(env, new Date("2027-02-15T00:00:00Z"));
 

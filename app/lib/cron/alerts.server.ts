@@ -34,8 +34,8 @@ import {
 import type { Rendered } from "capsomer/email";
 
 /**
- * Cron alerting: a failing, stale or never-run job mails the support inbox, once per job and kind per day.
- * FAIL-OPEN, ALWAYS: every send is caught and its outcome returned, never rethrown, so alerting cannot take down the cron it observes.
+ * Cron alerting: mails the support inbox once per job and kind per day.
+ * FAIL-OPEN, ALWAYS: sends are caught and returned, never rethrown, so alerting cannot take down the cron it observes.
  */
 
 type AlertKind = "failure" | "stale" | "email_failed";
@@ -47,12 +47,9 @@ export const SCHEDULE_PERIOD_MS: Record<string, number> = {
   [CRON_SCHEDULE_WEEKLY]: 7 * DAY_MS,
   [CRON_SCHEDULE_DAILY]: DAY_MS,
   [CRON_SCHEDULE_MONTHLY]: 31 * DAY_MS,
-  // The merged monthly audit's own hour, at the other monthly jobs' period.
   [CRON_SCHEDULE_MONTHLY_AUDIT]: 31 * DAY_MS,
   [CRON_SCHEDULE_EXPIRING_CARDS]: DAY_MS,
-  // Every minute, judged at five: the daily check runs on its own trigger, and
-  // a tick skipped on the lock is normal, so a one-minute period would alert on
-  // a healthy job.
+  // Judged at five minutes: a tick skipped on the lock is normal.
   [CRON_SCHEDULE_MINUTE]: 5 * 60 * 1000,
 };
 
@@ -61,10 +58,9 @@ export interface JobSchedule {
   schedule: string;
 }
 
-/** A job the health check found not well, for the stale mail. */
 export interface StaleFinding {
   cronName: string;
-  /** cron_runs.last_ok_at; null when it never succeeded. */
+  /** cron_runs.last_ok_at; null if never. */
   lastRunAt: Date | null;
 }
 
@@ -72,12 +68,10 @@ export interface FailureAlertInput {
   cronName: string;
   runId: string | null;
   error: string | null;
-  /** The error's stack, when the failure was a thrown Error. */
   stack?: string | null;
   lastSuccessAt: Date | null;
 }
 
-/** An alert's content before it is rendered: its subject and Capsomer alert. */
 export interface CronAlertMessage {
   subject: string;
   alert: EmailAlert;
@@ -167,7 +161,6 @@ export function renderCronAlertEmail(
   });
 }
 
-/** Send one alert, deduped, never throwing. */
 async function sendAlert(
   env: Env,
   cronName: string,
@@ -185,7 +178,7 @@ async function sendAlert(
   });
 }
 
-/** One alert mail out: true when it went, else the reason. alertOnce catches throws. */
+/** True when sent; alertOnce catches throws. */
 async function deliver(
   env: Env,
   message: { subject: string; bodyHtml: string } | CronAlertMessage,
@@ -206,7 +199,6 @@ async function deliver(
   return { sent: true };
 }
 
-/** The last successful run of a cron, for the failure email's context. */
 async function lastSuccessAt(db: Db, cronName: string): Promise<Date | null> {
   const [row] = await db
     .select({ okAt: cronRuns.lastOkAt })
@@ -216,7 +208,6 @@ async function lastSuccessAt(db: Db, cronName: string): Promise<Date | null> {
   return row?.okAt == null ? null : new Date(row.okAt);
 }
 
-/** The alert for a recovery email that failed for good, Foxhound's own. Pure. */
 export function emailFailedAlertMessage(
   failure: { accountId: string; stepId: string; attempts: number },
   now: Date,
@@ -230,7 +221,7 @@ export function emailFailedAlertMessage(
   };
 }
 
-/** Mail the support inbox when a recovery email fails for good, at most once a day. Never throws. */
+/** At most once a day. Never throws. */
 export async function alertEmailFailed(
   env: Env,
   failure: { accountId: string; stepId: string; attempts: number },
@@ -249,7 +240,7 @@ export async function alertEmailFailed(
   }
 }
 
-/** The last failed (or refused) run of a cron, for a failure the health check finds. */
+/** For a failure the health check finds. */
 async function lastFailedRun(
   db: Db,
   cronName: string,
@@ -263,7 +254,7 @@ async function lastFailedRun(
   return run ? { id: cronRunId(cronName, run.startedAt), message: run.reason || null } : null;
 }
 
-/** The failing, overdue and never-run detector: site-runtime's cronAlert over `cron_runs`, one mail per job and kind per day, with expectations from the CRON_JOBS the caller passes. */
+/** site-runtime's cronAlert over `cron_runs`, with expectations from the jobs passed in. */
 export async function runCronHealthCheck(
   env: Env,
   db: Db,
@@ -316,7 +307,6 @@ export async function runCronHealthCheck(
   };
 }
 
-/** The whole failure path: look up context, dedupe, send, never throw. */
 export async function alertCronFailure(
   env: Env,
   db: Db,
@@ -328,8 +318,7 @@ export async function alertCronFailure(
     const message = buildFailureAlertEmail({ ...input, lastSuccessAt: last }, now);
     return await sendAlert(env, input.cronName, "failure", message, now);
   } catch (err) {
-    // Even the CONTEXT LOOKUP is inside the swallow: a database hiccup while
-    // building an alert must not fail the cron that is already failing.
+    // The lookup is inside the catch too: a database hiccup must not fail an already failing cron.
     return {
       sent: false,
       reason: "send_failed",

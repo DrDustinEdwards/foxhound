@@ -48,7 +48,7 @@ import "~/auth.css";
 
 export const handle = { hydrate: true, privatePage: true };
 
-// Per-recipient and token-bearing, so never cacheable by a shared intermediary.
+// Token-bearing, so never cacheable by a shared intermediary.
 export const headers = () => PRIVATE_PAGE_HEADERS;
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -60,12 +60,9 @@ export function meta({ loaderData }: Route.MetaArgs) {
   ];
 }
 
-// The no-login page every customer link opens. The token (card-update/token.ts) is verified before anything else
-// runs, so a tampered or expired link renders "invalid", never a stack trace. Every Stripe call is on the merchant's
-// connected account, never the platform key. A card update is a Stripe-hosted Checkout Session in `setup` mode, and
-// its successful return records the card_update attribution signal (card-update/signal.ts).
+// The no-login page every customer link opens. The token is verified before anything else runs. Every Stripe call is on the merchant's connected account, never the platform key. A card update's successful return records the card_update attribution signal.
 
-/** The page's headings, which the tab's title repeats; the card form's is drawn where it is asked for. */
+/** The headings, which the tab's title repeats. */
 const TITLES = {
   invalid: "Link Not Found",
   resolved: "Nothing to Do Here",
@@ -77,7 +74,6 @@ const TITLES = {
   ...ONE_TIME_TITLES,
 } as const;
 
-/** The states that are one sentence under the heading: a crit banner for a bad link, an ok one for the rest. */
 const NOTICES = {
   invalid:
     "This link is invalid or has expired. Contact the business you were paying for a new one.",
@@ -88,7 +84,6 @@ const NOTICES = {
   resubscribed: "Your subscription has been restarted. Thank you.",
 } as const;
 
-/** The tab's title: the page's heading. */
 function tabTitle(loaded: PageData | undefined): string {
   if (!loaded || loaded.state === "ready" || loaded.state === "setup_failed") {
     return loaded?.state === "ready" && loaded.payInvoice
@@ -111,22 +106,19 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   }
 
   const target = await resolveTarget(env, payload);
-  // Bound here rather than read through the object later: narrowing a property does not survive being copied to another const.
+  // Bound to a const: narrowing a property does not survive being copied later.
   const connection = target?.connection;
   if (!target || !canReachConnection(connection)) {
     return data<PageData>({ state: "invalid" });
   }
-  // Stripe returns the customer from a 3D Secure or bank page with the PaymentIntent's client secret in the query.
-  // It is dropped before anything else answers, so it never stays in the address bar, history or a Referer;
-  // `returned` stands in for it.
+  // Stripe returns from a 3D Secure or bank page with the PaymentIntent's client secret in the query. Drop it first, so it never stays in history or a Referer.
   const url = new URL(request.url);
   if (url.searchParams.has("payment_intent_client_secret")) {
     throw redirect(`/p/${token}?returned=1`);
   }
   const oneTime = isOneTimePayment(target.kind ?? "");
   if (target.resolved) {
-    // A customer who has just paid here is usually back after the webhook recorded the recovery, and is told the
-    // payment went through. A row that ended any other way has nothing to thank them for.
+    // A customer who just paid here is told it went through; a row that ended another way has nothing to thank them for.
     const paidHere = oneTime && target.recovered && url.searchParams.get("returned") === "1";
     return answer(target, { state: paidHere ? "paid" : "resolved" });
   }
@@ -159,7 +151,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
             occurredAt: new Date(),
           });
         }
-        // Charge the new card now. It never throws; a failed charge leaves the schedule as it was.
+        // Never throws; a failed charge leaves the schedule as it was.
         await chargeNewCard(
           env,
           payload.accountId,
@@ -175,7 +167,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
       // Never log the error object: it can carry request/token context.
       return answer(target, { state: "setup_failed" });
     }
-    // Redirect to the clean URL so a refresh never re-finalizes the same session_id.
+    // Clean URL, so a refresh never re-finalizes the session_id.
     throw redirect(`/p/${token}?done=1`);
   }
 
@@ -186,9 +178,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     currency: target.currency,
   } as const;
   if (target.kind !== KIND_HAND_PAID_INVOICE) return answer(target, ready);
-  // AN INVOICE THE CUSTOMER PAYS BY HAND: the button is a link to this page with ?go=1, answered with a redirect to
-  // Stripe's own page for that invoice, which can be on the merchant's own domain. Why a link and not a form is
-  // told at the checkout button in app/lib/card-update/one-time.server.ts.
+  // A hand-paid invoice's button is a link with ?go=1, redirected to Stripe's page for it (why not a form: card-update/one-time.server.ts).
   if (url.searchParams.get("go") !== "1") return answer(target, { ...ready, payInvoice: true });
   const hosted = target.invoiceId
     ? await hostedInvoiceUrl(env, connection, target.invoiceId)
@@ -221,8 +211,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   }
 
   const pageUrl = `${new URL(request.url).origin}/p/${token}`;
-  // A one-time payment's Pay: the Payment Element's ConfirmationToken confirms the same PaymentIntent. Capped per
-  // failed payment, not per address, so a stolen link cannot be used to test cards from many addresses.
+  // Capped per failed payment, not per address, so a stolen link cannot test cards from many addresses.
   if (target.kind === KIND_PAYMENT) {
     const attemptKey = target.failedPaymentId ?? target.linkRef;
     const within = (bucket: string, rule: { max: number; windowMs: number }) =>
@@ -250,14 +239,14 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     return data({ error: outcome.message }, { status: outcome.status });
   }
 
-  // Both are links answered by the loader (?go=1), never this form: Foxhound opens no card session for them.
+  // Both are links answered by the loader (?go=1), never this form.
   if (isOneTimePayment(target.kind ?? "") || target.kind === KIND_HAND_PAID_INVOICE) {
     return data({ error: "Use the button on this page." }, { status: 400 });
   }
 
   try {
     const stripe = await reachConnection(env, connection);
-    // A subscription that ended takes no new card and its old invoice is never charged, so say that here.
+    // A subscription that ended takes no new card and its invoice is never charged.
     if (target.failedPaymentId && target.subscriptionId) {
       const { status } = await stripe.subscriptions.retrieve(target.subscriptionId);
       if (ENDED_SUBSCRIPTION.includes(status)) {

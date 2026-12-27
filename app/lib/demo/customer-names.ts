@@ -179,12 +179,7 @@ function generateName(
   return `${first} ${last}`;
 }
 
-/**
- * Reroll the anonymous-customer name if it collides with a scripted customer
- * name. `reserved` is built from the scripted customers in the base. Rerolls up
- * to 5 times with sub-seed variations; final fallback appends " II" so the
- * function always returns a non-colliding string.
- */
+/** Rerolls a name that collides with a scripted one; after 5 tries appends " II". */
 export function generateNameNoCollision(
   seed: string,
   companyBiasPct: number,

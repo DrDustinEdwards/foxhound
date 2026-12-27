@@ -42,7 +42,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return noindexMeta(`${TITLES[loaderData?.view ?? "all"]} - Foxhound admin`)();
 }
 
-// Serves three addresses (routes.ts): every merchant, and the Paused and Billing exempt lists.
+// Serves every merchant, and the Paused and Billing exempt lists.
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   return loadMerchantsPage(env, request);
@@ -65,7 +65,7 @@ export type ActionData = ToggleResult | Canceled | Refused;
 const refuse = (intent: string, error: string, status = 400) =>
   data<ActionData>({ ok: false, intent, error }, { status });
 
-// Every action goes through the same writers as the merchant's own page and writes an admin_audit_log row with the change. The admin shell's middleware guards this route.
+// Every action uses the merchant page's own writers and writes an audit row with the change.
 export async function action({ context, request }: Route.ActionArgs) {
   const { env, auth, db, form } = await readAdminPost({ context, request });
   const intent = String(form.get("intent") ?? "");
@@ -80,13 +80,10 @@ export async function action({ context, request }: Route.ActionArgs) {
   if (intent === "cancel") {
     if (target.cancelledAt)
       return refuse(intent, `${target.name ?? target.id} is already canceled.`);
-    // Checked before the write and before the audit row, so a mistyped word
-    // never records an attempt that did not happen. Capsomer's confirm page
-    // says "Not done. Nothing was changed." itself.
+    // Checked before the write and audit row. ConfirmPage says "Nothing was changed." itself.
     if (!isCancelConfirmValid(String(form.get("confirm") ?? ""))) {
       return refuse(intent, `Type ${CANCEL_CONFIRM_WORD} to cancel this merchant.`);
     }
-    // The audit row commits with the cancel itself.
     const result = await cancelMerchant(
       env,
       accountId,
@@ -111,12 +108,12 @@ export async function action({ context, request }: Route.ActionArgs) {
     return refuse(intent, "Unknown value. Nothing was changed.");
   const value = raw === "true";
 
-  // An Undo is the same post marked undo=1. It writes only where the flag still holds what the change it undoes set, and an Undo of a pause resumes only a manual pause, never the brake's.
+  // An Undo (undo=1) writes only where the flag still holds what was set, and resumes only a manual pause, never the brake's.
   const undo = form.get("undo") === "1";
   const who = target.name ?? target.id;
   const wasBrakePause =
     !value && target.processingPaused && target.pauseReason === PAUSE_REASON_BRAKE;
-  // The guarded write's own condition, read just before it, so a stale row's no-op says so in its audit row.
+  // Read before the guarded write so a no-op says so in its audit row.
   const current = intent === "billing-exempt" ? target.billingExempt : target.processingPaused;
   const willChange =
     current !== value &&
@@ -163,7 +160,8 @@ export async function action({ context, request }: Route.ActionArgs) {
   });
 }
 
-// Billing exempt and pause can be undone, so they happen at once and offer Undo. Cancel revokes the Stripe grant and cannot be undone, so it opens Capsomer's confirm page and needs a typed word. Every action is a form or a link, so the page works without script.
+// Cancel revokes the Stripe grant and cannot be undone, so it needs a typed word; the toggles offer Undo. Forms and links only, so the page works without script.
+
 export default function AdminMerchants({ loaderData, actionData }: Route.ComponentProps) {
   const { view, merchants, counts, brakePaused, figures, confirmCancel } = loaderData;
 

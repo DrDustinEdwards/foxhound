@@ -15,8 +15,7 @@ import "capsomer/button.css";
 import "capsomer/consent.css";
 import "capsomer/field.css";
 import "capsomer/panel.css";
-// Capsomer's tokens and the amber family (capbase layer), which every component here reads. The site header loads the
-// same file; importing it here keeps the page whole under any layout.
+// Capsomer's tokens and the amber family, imported so the page is whole under any layout.
 import "~/site-header.css";
 
 import { getDb } from "~/db";
@@ -48,14 +47,14 @@ import { BODY_MAX_BYTES } from "~/lib/http/body";
 import type { Route } from "./+types/connect";
 import "~/auth.css";
 
-// Hydrates: this page has client logic (root.tsx renders <Scripts/> only for a route that says so).
+// Hydrates: root.tsx renders <Scripts/> only for a route that says so.
 export const handle = { hydrate: true };
 
 export function meta() {
   return [{ title: "Connect Stripe - Foxhound" }];
 }
 
-/** The signed-in person and the database; a signed-out visitor is sent to sign in and back here. */
+/** A signed-out visitor is sent to sign in and back here. */
 async function signedIn({ request, context }: Route.LoaderArgs | Route.ActionArgs) {
   const { env } = context.get(cloudflareContext);
   const session = await getSession(env, request);
@@ -65,12 +64,10 @@ async function signedIn({ request, context }: Route.LoaderArgs | Route.ActionArg
 
 const NAME_REQUIRED = data({ error: "Enter your business name." }, { status: 400 });
 
-// The business name and Connect Stripe, on one page: an owner is sent to install the Stripe App, and the code comes back
-// to /stripe-app/installed, which attaches the account and goes on to /setup.
 export async function loader(args: Route.LoaderArgs) {
   const { request } = args;
   const { env, session, db } = await signedIn(args);
-  // THE ACTIVE ACCOUNT, not the earliest: the install the action starts attaches to the active one, so the name and connection state shown must be its.
+  // THE ACTIVE ACCOUNT, not the earliest: the install attaches to the active one.
   const membership = await resolveActiveMembership(
     db,
     session.user.id,
@@ -81,20 +78,19 @@ export async function loader(args: Route.LoaderArgs) {
   const place = params.get("place");
   return {
     hasAccount: Boolean(membership),
-    // "+ Add a business": name another account before connecting it.
+    // "+ Add a business".
     adding: Boolean(membership) && params.get("add") === "1",
     accountName: membership?.accountName ?? null,
     email: session.user.email,
     hasConnection: membership
       ? (await findActiveConnection(db, membership.accountId)) !== null
       : false,
-    // Only an owner may attach a live Stripe account; a member is told so rather than offered a button that is refused.
+    // Only an owner may attach a live Stripe account.
     isOwner: isOwner(membership),
-    // A test account takes no live Stripe connection, so the page offers only the test places there.
+    // A test account takes no live Stripe connection.
     testAccount: membership ? await isTestAccount(db, membership.accountId) : false,
-    // Where the app can be installed from here: live mode, and Stripe's two test places when their links are set.
     places: installPlaces(env),
-    // The place the visitor came to connect (the Stripe app's own link says so), offered first.
+    // The Stripe app's own link names the place; it is offered first.
     hint: isInstallPlace(place) ? place : null,
     error: params.get("error"),
   };
@@ -108,9 +104,7 @@ export async function action(args: Route.ActionArgs) {
   const place = isInstallPlace(chosen) ? chosen : "live";
   let activeAccountId = session.session.activeAccountId ?? null;
 
-  // A live install joins an account, so the first one, or "+ Add a business"'s, is made here from the business name. A
-  // test install gets an account of its own. A double-submit's second create of a first account is a no-op under
-  // createAccountForUser's idempotency key.
+  // A live install joins an account, so a first or added one is made here from the business name; a test install gets its own. A double-submit of a first account is a no-op under createAccountForUser's idempotency key.
   if (place === "live") {
     const first = (await resolveMembership(db, session.user.id)) === null;
     if (first || form.get("intent") === "add-account") {
@@ -118,7 +112,7 @@ export async function action(args: Route.ActionArgs) {
       if (!name) return NAME_REQUIRED;
       if (first) {
         await createAccountForUser(env, db, session.user.id, name);
-        // A live install approved before there was an account waits for this one (/stripe-app/installed).
+        // A live install approved before there was an account waits for this one.
         if (hasHeldInstall(request)) return redirect(HELD_INSTALL_PATH);
       } else {
         activeAccountId = await createAdditionalAccount(env, session.user.id, name);
@@ -128,15 +122,14 @@ export async function action(args: Route.ActionArgs) {
   }
 
   const active = await resolveActiveMembership(db, session.user.id, activeAccountId);
-  // A live install joins the active account, so ONLY ITS OWNER STARTS ONE, and never on a test account.
-  // /stripe-app/installed asks again; this is the early, clear refusal.
+  // Only the owner starts a live install, never on a test account. /stripe-app/installed checks again.
   if (place === "live") {
     if (!isOwner(active)) return data({ error: OWNER_REQUIRED_MESSAGE }, { status: 403 });
     if (await isTestAccount(db, active.accountId)) {
       return data({ error: TEST_ACCOUNT_MESSAGE }, { status: 409 });
     }
   }
-  // MARKED "connect", with the person and the account: /stripe-app/installed attaches for no other state.
+  // /stripe-app/installed attaches for no other state.
   const state = buildConnectState(CONNECT_ACTION, session.user.id, {
     accountId: active?.accountId,
     fromStripe: isInstallPlace(new URL(request.url).searchParams.get("place")),
@@ -153,11 +146,7 @@ export async function action(args: Route.ActionArgs) {
   });
 }
 
-// The access disclosure on the screen where a merchant grants the connection. The lines are fixed as copy, never by
-// narrowing the scope. The "can do" list names every write the grant is used for: card-update/service.ts,
-// createResubscribeSession, disputes/submission.ts and cron/dispute-auto-submit.ts, card-update/one-time.server.ts,
-// disputes/accept.server.ts and disputes/fraud-warnings.server.ts. No webhook line: Foxhound never registers one on a
-// connected account. "Move money" is not denied: a retried invoice and a win-back checkout both charge a customer.
+// The access disclosure where a merchant grants the connection. Narrow these lines only by changing what the grant is used for: "can do" names every write (card-update, disputes, the auto-submit cron). No webhook line: Foxhound registers none on a connected account. "Move money" is not denied: retries and win-back checkouts charge customers.
 const CONNECTION_CAN = [
   "Read your invoices, payments, subscriptions, disputes, and customer records",
   "Retry failed invoice payments",
@@ -175,7 +164,6 @@ const CONNECTION_CANNOT = [
   "Store raw card data",
 ];
 
-/** The inner box: the two lists on the page ground, inside the card, as Capsomer's permission lists. */
 function AccessDisclosure() {
   return (
     <div className="fh-connect-note">
@@ -209,8 +197,7 @@ const ADD_BUSINESS = { label: "Add a business", to: ADD_ACCOUNT_PATH };
 const CONNECT_AGAIN = { label: "Connect again", to: "/connect" };
 const TO_CONSOLE = { label: "Go to console", to: "/console" };
 
-// A page for every code /stripe-app/installed sends here: what happened, and the one next step.
-// stripe_account_already_connected names no account, so it tells nobody whose ledger holds it.
+// One per code /stripe-app/installed sends here. stripe_account_already_connected names no account, so it tells nobody whose ledger holds it.
 const REFUSALS: Record<
   string,
   { title: string; body: ReactNode; next: { label: string; to: string } }
@@ -274,7 +261,6 @@ const PLACE_LABELS: Record<InstallPlace, string> = {
   sandbox: "Connect a Stripe sandbox",
 };
 
-/** The other places, as quiet links under one line saying what a test install is. */
 function OtherPlaces({ places }: { places: InstallPlace[] }) {
   if (places.length === 0) return null;
   return (
@@ -313,8 +299,7 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
   }
 
   const testPlaces = places.filter(isTestPlace);
-  // Stripe is connected to this account. Never a dead end: test mode and a sandbox can still be connected from here,
-  // each to a test account of its own, and another live Stripe account goes on a new Foxhound account.
+  // Never a dead end: test places and another live account can still be connected from here.
   if (loaderData.hasConnection && !adding) {
     return (
       <ConnectFrame>
@@ -332,12 +317,12 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
     );
   }
 
-  // Live mode joins an account: a new one named here, or the active one, which only its owner may connect.
+  // Live mode joins a new account named here, or the active one, which only its owner may connect.
   const naming = !hasAccount || adding;
   const offered = places.filter(
     (place) => place !== "live" || naming || (loaderData.isOwner && !loaderData.testAccount),
   );
-  // The place the visitor came for, else live. A test install makes its own account, so it needs no name.
+  // A test install makes its own account, so it needs no name.
   const main = hint && offered.includes(hint) ? hint : offered[0];
   const others = offered.filter((place) => place !== main && !(naming && place === "live"));
   const why = !offered.includes("live") && places.includes("live");
@@ -357,7 +342,7 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
           {actionData?.error ? <Alert tone="crit">{actionData.error}</Alert> : null}
           {adding ? <input type="hidden" name="intent" value="add-account" /> : null}
           {naming && main === "live" ? (
-            // The browser's required check, with no "Required" marker: this form has one field.
+            // The browser's required check, with no "Required" marker: one field.
             <TextField
               id="connect-account-name"
               label="Business name"
@@ -377,7 +362,7 @@ export default function Connect({ loaderData, actionData }: Route.ComponentProps
           The Stripe App is not configured in this environment yet.
         </p>
       )}
-      {/* Whose Foxhound account this Stripe account joins: a person signed in as someone else sees it here. */}
+      {/* A person signed in as someone else sees it here. */}
       <p className="fh-connect-fine fh-tiny fh-quiet">
         Signed in as {loaderData.email}.
         {!naming && main === "live" && accountName ? ` Stripe connects to ${accountName}.` : null}

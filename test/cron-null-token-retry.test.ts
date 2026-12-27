@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 
 // A retry step with no usable connected-account token gets bounded backoff, then goes terminal, so the tick does not livelock.
 
-const ACCOUNT_ID = "acc_notoken";
+const ACCOUNT_ID = "acct_1";
 const DETECTED_AT = new Date("2026-07-25T00:00:00.000Z");
 
 const harness = vi.hoisted(() => ({ db: null as unknown }));
@@ -23,36 +24,13 @@ const schema = await import("~/db/schema");
 
 /** `mode`: a connection whose token was cleared, or no connection on the payment. */
 async function seed(mode: "null-token" | "no-connection") {
-  const { db } = createInMemoryDb();
+  const { db, sqlite } = createInMemoryDb();
   harness.db = db;
 
-  await db.insert(schema.accounts).values({
-    id: ACCOUNT_ID,
-    name: "No Token Co",
-    createdAt: DETECTED_AT,
-    liveSendsEnabled: true,
-  });
-  await db.insert(schema.stripeConnections).values({
-    id: "conn_1",
-    accountId: ACCOUNT_ID,
-    stripeUserId: "acct_connected_1",
-    stripeAccessToken: null,
-    isPrimary: true,
-    createdAt: DETECTED_AT,
-  });
-  await db.insert(schema.failedPayments).values({
-    id: "fp_1",
-    accountId: ACCOUNT_ID,
-    stripeConnectionId: mode === "null-token" ? "conn_1" : null,
-    stripeEventId: "evt_intake",
-    stripeInvoiceId: "in_1",
-    stripeCustomerId: "cus_1",
-    customerEmail: "payer@example.com",
-    amountCents: 10_000,
-    currency: "usd",
-    declineCategory: "soft",
-    status: "active",
-    detectedAt: DETECTED_AT,
+  addAccount(sqlite, { liveSendsEnabled: true });
+  addConnection(sqlite, { stripeAccessToken: null });
+  addFailedPayment(sqlite, {
+    stripeConnectionId: mode === "null-token" ? "conn_acct_1" : null,
   });
   await db.insert(schema.recoverySteps).values({
     id: "step_retry",
@@ -72,10 +50,10 @@ beforeEach(() => {
 const T0 = new Date("2026-07-26T00:00:00.000Z");
 const minutesAfter = (base: Date, m: number) => new Date(base.getTime() + m * 60_000);
 
-describe.each(["null-token", "no-connection"] as const)(
-  "an unrunnable retry step gets bounded grace (%s)",
-  (mode) => {
-    it("reschedules with backoff instead of dying on the first tick", async () => {
+describe("an unrunnable retry step gets bounded grace", () => {
+  it.each(["null-token", "no-connection"] as const)(
+    "reschedules with backoff instead of dying on the first tick (%s)",
+    async (mode) => {
       const db = await seed(mode);
       expect(await queryDueRecoverySteps({} as Env, T0)).toHaveLength(1);
 
@@ -100,48 +78,48 @@ describe.each(["null-token", "no-connection"] as const)(
       expect(
         await queryDueRecoverySteps({} as Env, minutesAfter(T0, firstBackoff + 1)),
       ).toHaveLength(1);
-    });
+    },
+  );
 
-    it("goes terminal only on the last attempt, and exactly once", async () => {
-      const db = await seed(mode);
+  it("goes terminal only on the last attempt, and exactly once", async () => {
+    const db = await seed("null-token");
 
-      // Attempts 1 and 2 stay pending.
-      for (const attempt of [0, 1]) {
-        const r = await recordMissingTokenAttempt(
-          {} as Env,
-          { stepId: "step_retry", attemptCount: attempt },
-          T0,
-        );
-        expect(r).toBeNull();
-      }
-
-      // Attempt 3 (RETRY_TOKEN_MAX_ATTEMPTS) is terminal.
-      const terminal = await recordMissingTokenAttempt(
+    // Attempts 1 and 2 stay pending.
+    for (const attempt of [0, 1]) {
+      const r = await recordMissingTokenAttempt(
         {} as Env,
-        { stepId: "step_retry", attemptCount: RETRY_TOKEN_MAX_ATTEMPTS - 1 },
+        { stepId: "step_retry", attemptCount: attempt },
         T0,
       );
-      expect(terminal).toBe(RETRY_RESULT_NO_CONNECTION);
+      expect(r).toBeNull();
+    }
 
-      const [step] = await db.select().from(schema.recoverySteps);
-      expect(step.result).toBe(RETRY_RESULT_NO_CONNECTION);
-      expect(step.retryResult).toBe(RETRY_RESULT_NO_CONNECTION);
-      expect(step.executedAt).toEqual(T0);
-      expect(step.nextRetryAt).toBeNull();
+    // Attempt 3 (RETRY_TOKEN_MAX_ATTEMPTS) is terminal.
+    const terminal = await recordMissingTokenAttempt(
+      {} as Env,
+      { stepId: "step_retry", attemptCount: RETRY_TOKEN_MAX_ATTEMPTS - 1 },
+      T0,
+    );
+    expect(terminal).toBe(RETRY_RESULT_NO_CONNECTION);
 
-      // Never selected again; a redelivered tick cannot re-terminate it.
-      expect(await queryDueRecoverySteps({} as Env, minutesAfter(T0, 600))).toHaveLength(0);
-      await recordMissingTokenAttempt(
-        {} as Env,
-        { stepId: "step_retry", attemptCount: 9 },
-        minutesAfter(T0, 10),
-      );
-      const [again] = await db.select().from(schema.recoverySteps);
-      expect(again.executedAt).toEqual(T0);
-      expect(again.attemptCount).toBe(RETRY_TOKEN_MAX_ATTEMPTS);
-    });
-  },
-);
+    const [step] = await db.select().from(schema.recoverySteps);
+    expect(step.result).toBe(RETRY_RESULT_NO_CONNECTION);
+    expect(step.retryResult).toBe(RETRY_RESULT_NO_CONNECTION);
+    expect(step.executedAt).toEqual(T0);
+    expect(step.nextRetryAt).toBeNull();
+
+    // Never selected again; a redelivered tick cannot re-terminate it.
+    expect(await queryDueRecoverySteps({} as Env, minutesAfter(T0, 600))).toHaveLength(0);
+    await recordMissingTokenAttempt(
+      {} as Env,
+      { stepId: "step_retry", attemptCount: 9 },
+      minutesAfter(T0, 10),
+    );
+    const [again] = await db.select().from(schema.recoverySteps);
+    expect(again.executedAt).toEqual(T0);
+    expect(again.attemptCount).toBe(RETRY_TOKEN_MAX_ATTEMPTS);
+  });
+});
 
 describe("what the terminal stamp unblocks", () => {
   it("lets a one-step sequence exhaust into failed_unrecovered", async () => {

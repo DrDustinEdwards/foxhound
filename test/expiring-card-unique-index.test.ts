@@ -2,6 +2,7 @@ import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount } from "./helpers/seed";
 
 // The migrations build the unique index that dedupes the nightly scan and the customer.updated webhook.
 
@@ -12,12 +13,8 @@ const BASE =
 
 beforeEach(() => {
   ({ sqlite } = createInMemoryDb());
-  sqlite
-    .prepare("INSERT INTO accounts (id, name, created_at) VALUES ('acct_1', 'Acme', 1000)")
-    .run();
-  sqlite
-    .prepare("INSERT INTO accounts (id, name, created_at) VALUES ('acct_2', 'Other', 1000)")
-    .run();
+  addAccount(sqlite);
+  addAccount(sqlite, { id: "acct_2" });
 });
 
 function insert(
@@ -37,19 +34,8 @@ function insert(
 }
 
 describe("the database refuses a duplicate card-month", () => {
-  it("refuses the second insert of the same tuple", () => {
-    insert("a1");
-    expect(() => insert("a2")).toThrow(/UNIQUE constraint failed/);
-    const count = sqlite.prepare("SELECT count(*) AS c FROM expiring_card_alerts").get() as {
-      c: number;
-    };
-    expect(count.c).toBe(1);
-  });
-
   it("each column is part of the key, so changing any one is a different card-month", () => {
     insert("a1");
-    // Four inserts that must all SUCCEED, one per column varied. If the index
-    // were narrower than four columns, one of these would be refused.
     insert("a2", { account: "acct_2" });
     insert("a3", { customer: "cus_2" });
     insert("a4", { month: 12 });

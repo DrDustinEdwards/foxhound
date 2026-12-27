@@ -7,16 +7,10 @@ import { readingMinutes, wordCount } from "@drdustinedwards/site-helpers/text";
 import { parse, houndFieldsOf, type Post } from "./post-model.server";
 
 /**
- * The site's own render of a route (workers/app.ts), with the draft on its
- * context; nothing stored or cached.
+ * The site's own render of a route with the draft on its context; nothing stored or cached.
  */
 export type RenderDocument = (request: Request, draft: BlogPost) => Promise<Response>;
 
-/**
- * The draft through the post's own route and layout, in-process
- * (workers/app.ts), so it has the site's header and footer and everything
- * the page shows.
- */
 export async function renderPreview(
   renderDocument: RenderDocument | undefined,
   { id, source }: { id?: string | null; source: string },
@@ -50,8 +44,7 @@ export async function renderPreview(
     throw new RefusedError(
       `The preview did not render: /blog/${slug} answered ${response.status}.`,
     );
-  // The page's own robots tag indexes it; the strictest wins, so this
-  // keeps a preview out of every index.
+  // The strictest robots tag wins, keeping a preview out of every index.
   return (await response.text()).replace(
     /<head\b[^>]*>/i,
     (head) => `${head}<meta name="robots" content="noindex, nofollow">`,

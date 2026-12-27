@@ -9,16 +9,11 @@ import { SENDER_NAME_MAX_LENGTH } from "~/lib/settings/sender-name";
 
 import { mintMerchantKey, mcpEnv, mcpRequest, readMcp, confirmedCall } from "./helpers/mcp-client";
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
-// The settings and alert writers, folded into two tools: foxhound_update_settings (one section per
-// call) and foxhound_manage_alerts (create, enable, disable, delete). Each section and verb calls
-// the same applyX function the settings form calls. What must hold:
-//   - a write lands on the caller's account and never another's;
-//   - an omitted field is left alone (entered once and forgotten, so a clear would be silent);
-//   - a wrong shape or a zero-row write is a refusal and writes nothing;
-//   - every write leaves a trace naming the key and the fields, never the values;
-//   - a destructive call is confirmed first, by a code tied to that exact call;
-//   - no money path is reachable from here.
+// foxhound_update_settings (one section per call) and foxhound_manage_alerts. A write lands on the
+// caller's account only, an omitted field is left alone, a refusal writes nothing, every write is
+// traced by field name, a destructive call is confirmed first, and no money path is reachable.
 
 const harness = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("~/db", async (importOriginal) => ({
@@ -38,20 +33,13 @@ const NOW = new Date("2026-08-25T12:00:00.000Z");
 const UPDATE = "foxhound_update_settings";
 const ALERTS = "foxhound_manage_alerts";
 
-/**
- * Two accounts, each with a connection carrying ALL FIVE voices set, a
- * merchant context filled in, and one enabled alert with one firing recorded.
- *
- * EVERY FIELD IS SEEDED NON-EMPTY ON PURPOSE. A fixture that seeded nulls could
- * not tell "left alone" from "cleared", which is the property half this suite
- * turns on, and could not tell a cross-tenant write from a no-op.
- */
+// Every field is seeded non-empty: a null fixture could not tell "left alone" from "cleared".
 async function seed() {
-  const { db } = createInMemoryDb();
+  const { db, sqlite } = createInMemoryDb();
   harness.db = db;
   const tokens: Record<string, string> = {};
   for (const account of [MINE, THEIRS]) {
-    await db.insert(accounts).values({
+    addAccount(sqlite, {
       id: account,
       name: account,
       createdAt: NOW,
@@ -62,14 +50,9 @@ async function seed() {
       merchantMrrSelfReported: 500_000,
     });
     tokens[account] = await mintMerchantKey(db, account, NOW);
-    await db.insert(stripeConnections).values({
+    addConnection(sqlite, {
       id: `sc_${account}`,
       accountId: account,
-      stripeUserId: `acct_stripe_${account}`,
-      stripeAccessToken: "enc",
-      isPrimary: true,
-      connectedAt: NOW,
-      createdAt: NOW,
       brandVoice: `general of ${account}`,
       brandVoiceSoft: `soft of ${account}`,
       brandVoiceExpired: `expired of ${account}`,
@@ -400,8 +383,6 @@ describe("a wrong shape writes nothing", () => {
 describe("every write leaves a trace, naming fields and never values", () => {
   it("each write leaves one row carrying the key id, the tool and the fields it sent", async () => {
     const { db, tokens } = await seed();
-    // Each call's row is read as the one row it added, so the fields are pinned to the call that
-    // wrote them rather than matched up afterwards.
     const traceOf = async (call: () => Promise<unknown>) => {
       const before = new Set((await db.select().from(mcpWrites)).map((r) => r.id));
       await call();
@@ -434,7 +415,6 @@ describe("every write leaves a trace, naming fields and never values", () => {
       }),
     );
 
-    // The trace names the tool that ran, which is the folded tool, not the section or the verb.
     expect([voice, context, created, disabled, sender].map((r) => r.tool)).toEqual([
       UPDATE,
       UPDATE,
@@ -446,7 +426,6 @@ describe("every write leaves a trace, naming fields and never values", () => {
       expect(row.apiKeyId).toBe(`key_${MINE}`);
       expect(row.accountId).toBe(MINE);
     }
-    // Field names, and only the columns the caller actually supplied.
     expect(voice.fields).toEqual(["brand_voice"]);
     expect(context.fields).toEqual(["merchant_industry"]);
     expect(created.fields).toEqual(["metric", "direction", "threshold_value", "label", "channel"]);

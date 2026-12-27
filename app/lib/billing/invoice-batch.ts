@@ -22,12 +22,7 @@ export interface BillableRecoveryLite {
 export interface BillableDisputeLite {
   id: string;
   amountCents: number;
-  /**
-   * The cap-applied fee stored at resolution or by the pricing retry. An
-   * unpriced win never reaches the run (billableDisputeRowConditions), and
-   * there is no computed fallback: the fee billed is the fee the merchant was
-   * told.
-   */
+  /** Stored at resolution or by the pricing retry, never recomputed: the fee billed is the fee the merchant was told. */
   resolvedFeeCents: number;
 }
 
@@ -37,18 +32,11 @@ export interface InvoiceBatchInput {
   currency: string;
   periodStart: Date;
   periodEnd: Date;
-  /**
-   * YYYY-MM of the period being billed. Part of each recovery line's Stripe
-   * idempotency key, so the key is stable across retries of the same period
-   * without depending on the run-scoped billing_invoices id.
-   */
+  /** YYYY-MM billed. Keeps each line's Stripe idempotency key stable across retries of the period. */
   periodKey: string;
   idempotencyKey: string;
   createdAt: Date;
-  /**
-   * The run's asOf, re-evaluated by the guarded line insert so the batch
-   * applies the SAME maturity cutoff the billable read applied.
-   */
+  /** The guarded line insert applies the same maturity cutoff as the billable read. */
   asOfMs: number;
   recoveries: BillableRecoveryLite[];
   disputes: BillableDisputeLite[];
@@ -58,10 +46,7 @@ export interface BuiltInvoiceBatch {
   batch: MoneyWriteBatch;
   totalCents: number;
   lineItemCount: number;
-  /**
-   * The plain line data, alongside the SQL batch, so the caller can hand it to
-   * createPlatformInvoice after the write commits without a re-query.
-   */
+  /** For createPlatformInvoice after the write commits, without a re-query. */
   lines: PlatformInvoiceLineInput[];
 }
 
@@ -94,11 +79,7 @@ export function stripeLinesFromRows(
   }));
 }
 
-/**
- * Re-read one invoice's committed line items and rebuild the Stripe input from
- * them. Used after the money batch commits, because a guarded line can decline
- * to insert itself and the pre-write list would then overstate the invoice.
- */
+/** Re-read after the money batch commits: a guarded line can decline to insert itself. */
 export async function readCommittedInvoice(
   db: Db,
   opts: { invoiceId: string; accountId: string; currency: string; periodKey: string },
@@ -111,12 +92,7 @@ export async function readCommittedInvoice(
   };
 }
 
-/**
- * Builds the atomic invoice batch (the billing_invoices row followed by its
- * billing_line_items). The invoice is first so the line items' FK resolves
- * inside the same transaction. Pure and unit-testable; the caller supplies the
- * invoice id so the linkage is deterministic.
- */
+/** The atomic invoice batch. The invoice comes first so the lines' FK resolves inside the transaction. */
 export function buildBillingInvoiceBatch(db: Db, input: InvoiceBatchInput): BuiltInvoiceBatch {
   const lineItems: BatchItem<"sqlite">[] = [];
   const lines: PlatformInvoiceLineInput[] = [];
@@ -127,13 +103,11 @@ export function buildBillingInvoiceBatch(db: Db, input: InvoiceBatchInput): Buil
       recoveryFeeCents(unrefundedCents(r.amountCents, r.refundedCents)),
       input.currency,
     );
-    // Refunded down to nothing chargeable: no line, as for a full refund.
+    // Nothing chargeable left: no line.
     if (fee <= 0) continue;
     total += fee;
-    // GUARDED: the predicate is re-evaluated by the database as this row is
-    // written, inside the batch. A refund landing between the billable read and
-    // this write selects zero rows and bills nothing; the next run bills what
-    // is left.
+    // Guarded: the database re-evaluates the predicate as the row is written, so a refund landing after the billable
+    // read bills nothing.
     lineItems.push(
       buildGuardedRecoveryLineInsert(db, {
         lineItemId: crypto.randomUUID(),
@@ -197,8 +171,7 @@ export function buildBillingInvoiceBatch(db: Db, input: InvoiceBatchInput): Buil
     createdAt: input.createdAt,
   });
 
-  // The last statement replaces the JS total with the sum of the lines that actually landed, so a
-  // withdrawn line never leaves the invoice overstated.
+  // Last, replace the JS total with the sum of the lines that actually landed.
   const batch: MoneyWriteBatch = [
     invoiceInsert,
     ...lineItems,

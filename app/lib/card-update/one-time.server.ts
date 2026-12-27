@@ -17,13 +17,12 @@ import { senderNameOrAccountName } from "~/lib/stripe/connections.server";
 import { stripeErrorSummary } from "~/lib/billing/stripe-invoice";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 
-// /p/:token for a failed ONE-TIME payment (kind "checkout" or "payment"; stripe_invoice_id holds the PaymentIntent id,
-// and the customer may be a guest). The customer pays on Stripe's surfaces or through Stripe.js, and
-// payment_intent.succeeded records the recovery. A Stripe error object is never logged (it can carry context), only
-// its type and code.
+// /p/:token for a failed one-time payment (kind "checkout" or "payment"; stripe_invoice_id holds the PaymentIntent id,
+// and the customer may be a guest). payment_intent.succeeded records the recovery. Never log a Stripe error object (it
+// can carry request context), only its type and code.
 
 export type OneTimeState =
-  /** kind checkout: one button back to where the payment can be finished. */
+  /** kind checkout. */
   | {
       state: "finish";
       amountCents: number;
@@ -32,26 +31,26 @@ export type OneTimeState =
       /** The button was pressed and the payment page could not be opened. */
       openFailed?: true;
     }
-  /** kind payment: the Payment Element for the original PaymentIntent, in Stripe's deferred mode (no client secret). */
+  /** kind payment: the Payment Element in Stripe's deferred mode (no client secret). */
   | {
       state: "pay";
       amountCents: number;
       currency: string;
       merchantName: string | null;
       publishableKey: string;
-      /** How the Element is made, read off the PaymentIntent so what it collects matches what confirming it takes. */
+      /** Read off the PaymentIntent, so what the Element collects matches what confirming takes. */
       elements: PayElementsOptions;
       declined: boolean;
     }
-  /** Back from paying on this page, with the payment made. */
+  /** Back from paying on this page. */
   | { state: "paid" }
   | { state: "processing" }
-  /** Already paid before this visit: the page's existing "nothing to do" state. */
+  /** Paid before this visit. */
   | { state: "resolved" }
   | { state: "canceled"; merchantName: string | null }
   | { state: "unavailable"; merchantName: string | null };
 
-/** A one-time target that can be reached: the route has checked the connection and that the row is still active. */
+/** The route has checked the connection and that the row is active. */
 type OneTimeTarget = CardUpdateTarget & { connection: ConnectionCandidate };
 
 async function readFacts(env: Env, accountId: string, connectionId: string) {
@@ -69,8 +68,8 @@ async function readFacts(env: Env, accountId: string, connectionId: string) {
 }
 
 /**
- * The merchant's name and the connected account's publishable key. An install made before the key was kept gets it
- * from a token refresh, which rolls the stored tokens, so the connection is read again to reach Stripe with.
+ * An install made before the publishable key was kept gets it from a token refresh, which rolls the stored tokens, so
+ * the connection is read again.
  */
 async function connectionFacts(
   env: Env,
@@ -110,7 +109,7 @@ async function connectionFacts(
   };
 }
 
-/** The loader's answer for a one-time payment that is still active. May throw a redirect (a checkout's ?go=1). */
+/** May throw a redirect (a checkout's ?go=1). */
 export async function oneTimeLoader(
   env: Env,
   request: Request,

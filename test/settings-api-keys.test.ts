@@ -5,6 +5,7 @@ import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { merchantContext } from "./helpers/merchant-context";
+import { addAccount } from "./helpers/seed";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 // A key's scope comes from the session, never the form; a revoke is pinned to
@@ -31,12 +32,8 @@ let db: ReturnType<typeof createInMemoryDb>["db"];
 beforeEach(() => {
   ({ sqlite, db } = createInMemoryDb());
   harness.db = db;
-  sqlite
-    .prepare("INSERT INTO accounts (id, name, created_at) VALUES (?, ?, 1000)")
-    .run(ACCOUNT, "Acme");
-  sqlite
-    .prepare("INSERT INTO accounts (id, name, created_at) VALUES (?, ?, 1000)")
-    .run(OTHER, "Other");
+  addAccount(sqlite, { id: ACCOUNT });
+  addAccount(sqlite, { id: OTHER, name: "Other" });
 });
 
 function keyRows(accountId: string | null) {

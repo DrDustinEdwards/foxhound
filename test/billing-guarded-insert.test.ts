@@ -5,6 +5,7 @@ import { buildGuardedRecoveryLineInsert } from "~/db/billable";
 import * as schema from "~/db/schema";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addFailedPayment } from "./helpers/seed";
 
 // The guarded fee insert re-checks the whole billable predicate as it writes, the account's
 // eligibility included: a pause landing after the billing read must stop the fee line.
@@ -13,24 +14,12 @@ const RECOVERED_AT = new Date("2026-06-01T00:00:00.000Z");
 const AS_OF = new Date("2026-07-21T00:00:00.000Z");
 
 async function insertFor(processingPaused: boolean) {
-  const { db } = createInMemoryDb();
-  await db.insert(schema.accounts).values({ id: "acc_1", name: "Acme", processingPaused });
-  await db.insert(schema.failedPayments).values({
-    id: "fp_1",
-    accountId: "acc_1",
-    stripeEventId: "evt_1",
-    stripeInvoiceId: "in_1",
-    stripeCustomerId: "cus_1",
-    customerEmail: "payer@example.com",
-    amountCents: 10_000,
-    currency: "usd",
-    declineCategory: "soft",
-    status: "recovered",
-    detectedAt: RECOVERED_AT,
-  });
+  const { db, sqlite } = createInMemoryDb();
+  addAccount(sqlite, { processingPaused });
+  addFailedPayment(sqlite, { amountCents: 10_000, status: "recovered" });
   await db.insert(schema.recoveredPayments).values({
     id: "rec_1",
-    accountId: "acc_1",
+    accountId: "acct_1",
     failedPaymentId: "fp_1",
     recoveredAt: RECOVERED_AT,
     amountCents: 10_000,
@@ -40,7 +29,7 @@ async function insertFor(processingPaused: boolean) {
   });
   await db.insert(schema.billingInvoices).values({
     id: "binv_1",
-    accountId: "acc_1",
+    accountId: "acct_1",
     currency: "usd",
     periodStart: RECOVERED_AT,
     periodEnd: AS_OF,
@@ -52,7 +41,7 @@ async function insertFor(processingPaused: boolean) {
   await buildGuardedRecoveryLineInsert(db, {
     lineItemId: "bli_1",
     invoiceId: "binv_1",
-    accountId: "acc_1",
+    accountId: "acct_1",
     currency: "usd",
     recoveredPaymentId: "rec_1",
     feeCents: 2_000,

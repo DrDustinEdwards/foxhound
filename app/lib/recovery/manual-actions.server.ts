@@ -20,33 +20,29 @@ import {
 import { type TriggerDeps, type ResendDeps } from "./manual-action-deps.server";
 import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
-/** The action row's intents. `note` is not one: it is a separate control below the timeline. */
+/** `note` is not one: it is a separate control. */
 export const MANUAL_ACTION_INTENTS = ["trigger", "mark_recovered", "cancel", "resend"] as const;
 
 export type ManualActionIntent = (typeof MANUAL_ACTION_INTENTS)[number];
 
-/** The notes-save intent. */
 export const NOTE_INTENT = "note";
 
-/** Everything the dispatcher accepts: the action row plus the notes save. */
 export const MANUAL_INTENTS = [...MANUAL_ACTION_INTENTS, NOTE_INTENT] as const;
 
 export type ManualIntent = (typeof MANUAL_INTENTS)[number];
 
-/** Narrow an untrusted form value to any intent the dispatcher accepts. */
+/** Narrows an untrusted form value. */
 export function parseManualIntent(raw: unknown): ManualIntent | null {
   return typeof raw === "string" && (MANUAL_INTENTS as readonly string[]).includes(raw)
     ? (raw as ManualIntent)
     : null;
 }
 
-/** What happened, or why nothing did. */
 export type ManualActionOutcome =
   | { ok: true; intent: "note" }
   | { ok: true; intent: "cancel" }
   | { ok: true; intent: "mark_recovered" }
-  /** The step ran. `action` is which executor ran it; `result` is the STORED
-   *  step result, and `subject` the stored ai_subject for an email send. */
+  /** `result` is the STORED step result, `subject` the stored ai_subject. */
   | {
       ok: true;
       intent: "trigger";
@@ -65,15 +61,14 @@ export type ManualActionOutcome =
   | { ok: false; reason: "customer_unsubscribed" }
   | { ok: false; reason: "live_sends_disabled" }
   | { ok: false; reason: "resend_failed"; detail: string | null }
-  /** The mail went out and only the timeline row failed. Distinct on purpose:
-   *  reporting a plain failure would contradict the customer's inbox. */
+  /** The mail went out and only the timeline row failed; a plain failure would contradict the customer's inbox. */
   | { ok: false; reason: "resend_logged_failed" }
   | { ok: false; reason: "send_retrying" }
   | { ok: false; reason: "step_failed"; result: string | null }
   | { ok: false; reason: "already_resolved"; intent: "cancel" | "mark_recovered" }
   | { ok: false; reason: "write_failed"; intent: ManualIntent };
 
-/** Whether an intent requires the payment to be active, checked on the server. */
+/** Checked on the server. */
 export const MANUAL_ACTION_REQUIRES_ACTIVE: Record<ManualIntent, boolean> = {
   trigger: true,
   mark_recovered: true,
@@ -82,24 +77,20 @@ export const MANUAL_ACTION_REQUIRES_ACTIVE: Record<ManualIntent, boolean> = {
   note: false,
 };
 
-/** Commit a manual action's atomic batch, serialized on the account. */
 export type ManualActionCommit = (
   accountId: string,
   idempotencyKey: string,
   build: MoneyWriteBuilder,
 ) => Promise<{ applied: boolean }>;
 
-/** The real commit path: the per-account money-write Durable Object. Bound to
- *  `env` by the route and injected, so the dispatcher stays testable against a
- *  real SQLite without a Workers runtime. */
+/** The per-account money-write DO, injected so the dispatcher is testable without a Workers runtime. */
 export function moneyWriteCommit(env: Env): ManualActionCommit {
   return (accountId, idempotencyKey, build) =>
     executeMoneyWrite(env, { accountId, idempotencyKey, build });
 }
 
 /**
- * The idempotency key for a manual action's money write. Pass a `repeatToken` where collapsing
- * would silently swallow a genuinely new request.
+ * Pass a `repeatToken` where collapsing would swallow a genuinely new request.
  */
 export function manualActionIdempotencyKey(
   intent: ManualIntent,
@@ -112,12 +103,12 @@ export function manualActionIdempotencyKey(
 
 export interface ManualActionRequest {
   db: Db;
-  /** The CALLER'S resolved account, from the session. Never from the form. */
+  /** From the session, never the form. */
   accountId: string;
   failedPaymentId: string;
-  /** Raw `intent` form value, untrusted. */
+  /** Untrusted form value. */
   intent: unknown;
-  /** Raw `note` form value, read only for the note intent. */
+  /** Untrusted form value. */
   note?: unknown;
   commit: ManualActionCommit;
   trigger: TriggerDeps;
@@ -125,7 +116,7 @@ export interface ManualActionRequest {
   now?: Date;
 }
 
-/** Resolve, gate and (where wired) perform one manual action against the caller's own account. */
+/** Against the caller's own account. */
 export async function dispatchManualAction(req: ManualActionRequest): Promise<ManualActionOutcome> {
   const intent = parseManualIntent(req.intent);
   if (!intent) return { ok: false, reason: "unknown_intent" };
@@ -141,8 +132,7 @@ export async function dispatchManualAction(req: ManualActionRequest): Promise<Ma
   }
 
   if (intent === "trigger") {
-    // The SHARED selector, the same predicate the button renders from, so the
-    // step the server fires is the step the merchant was offered.
+    // The same selector the button renders from, so the server fires the step the merchant was offered.
     const pending = nextPendingStep(detail.steps);
     if (pending === null) return { ok: false, reason: "no_pending_step" };
     return triggerNextStep(req, pending.id, pending.stepType);
@@ -165,8 +155,8 @@ export async function dispatchManualAction(req: ManualActionRequest): Promise<Ma
 }
 
 /**
- * Record a merchant-asserted recovery. The key is once per payment, so a double submit collapses; against the
- * webhook recording the same recovery, the shared outcomes key is what holds.
+ * The key is once per payment, so a double submit collapses; against the webhook recording the same recovery,
+ * the shared outcomes key holds.
  */
 async function markRecovered(
   req: ManualActionRequest,
@@ -190,9 +180,7 @@ async function markRecovered(
     );
     applied = result.applied;
   } catch (err) {
-    // The outcomes unique index rejecting a replay surfaces here as a thrown constraint error only
-    // if it escapes the committer (the committer itself maps it to applied=false); anything else
-    // is a real failure, and nothing was recorded.
+    // A replay is normally applied=false; a constraint error here only if it escapes the committer.
     if (isUniqueConstraintError(err)) {
       return { ok: false, reason: "already_resolved", intent: "mark_recovered" };
     }
@@ -201,14 +189,13 @@ async function markRecovered(
   }
 
   if (!applied) {
-    // The DO reported an idempotent no-op: either this exact request already landed, or the webhook
-    // recorded the recovery first and the shared outcomes key rolled this batch back.
+    // This request already landed, or the webhook recorded the recovery first.
     return { ok: false, reason: "already_resolved", intent: "mark_recovered" };
   }
   return { ok: true, intent: "mark_recovered" };
 }
 
-/** Resend the last dunning email, through the SAME send path the engine uses. */
+/** Through the same send path the engine uses. */
 async function resendLastEmail(
   req: ManualActionRequest,
   step: { id: string; stepType: string; aiSubject: string | null; aiBodyHtml: string | null },
@@ -233,7 +220,7 @@ async function resendLastEmail(
     return { ok: false, reason: "resend_failed", detail: null };
   }
 
-  // A suppressed recipient is a refusal, never a silent success. No mail left, so nothing goes on the timeline.
+  // A suppressed recipient is a refusal. No mail left, so nothing goes on the timeline.
   if (result.status === "suppressed") {
     return { ok: false, reason: "customer_unsubscribed" };
   }
@@ -244,7 +231,6 @@ async function resendLastEmail(
     return { ok: false, reason: "resend_failed", detail: result.error };
   }
 
-  // The timeline row, through the money-write DO, which serializes an account's writes.
   try {
     await req.commit(
       req.accountId,
@@ -265,15 +251,14 @@ async function resendLastEmail(
     );
   } catch (err) {
     console.error("manual action resend: timeline row failed after the send", err);
-    // The mail is already gone; only the timeline row failed. Say so rather than
-    // reporting a failure the customer's inbox contradicts.
+    // The mail is already gone; do not report a failure the customer's inbox contradicts.
     return { ok: false, reason: "resend_logged_failed" };
   }
 
   return { ok: true, intent: "resend", subject };
 }
 
-/** Run the next pending step now, through the same executors the cron runs, with the same money-path rules. */
+/** Through the same executors and money-path rules as the cron. */
 async function triggerNextStep(
   req: ManualActionRequest,
   stepId: string,
@@ -283,9 +268,8 @@ async function triggerNextStep(
   if (action === null) return { ok: false, reason: "unknown_step_type", stepType };
 
   const row = await req.trigger.loadStep(req.accountId, stepId);
-  // The row's own gates already passed in the dispatcher (ownership, active payment), so the
-  // remaining reason it can be missing is the ACCOUNT being ineligible: the emergency brake is
-  // engaged, processing is paused, or the account is canceled.
+  // Ownership and active payment already passed, so a missing row means the ACCOUNT is ineligible: brake, paused
+  // or canceled.
   if (!row) return { ok: false, reason: "processing_paused" };
   if (action === "retry" ? recoveryOff(row) : !row.liveSendsEnabled)
     return { ok: false, reason: "live_sends_disabled" };
@@ -322,8 +306,7 @@ async function triggerNextStep(
   if (suppressed) return { ok: false, reason: "customer_unsubscribed" };
 
   if (stored === null) {
-    // The send-attempt state machine left the step unexecuted and retryable, so the next tick picks
-    // it up after the backoff.
+    // Left unexecuted and retryable; the next tick picks it up after the backoff.
     return { ok: false, reason: "send_retrying" };
   }
   if (stored === "retry_no_connection") {
@@ -343,7 +326,7 @@ async function triggerNextStep(
 
 async function saveNote(req: ManualActionRequest): Promise<ManualActionOutcome> {
   const note = typeof req.note === "string" ? req.note : "";
-  // Keyed on the note's content: the same text resubmitted is a no-op, an edit is a new key.
+  // Keyed on content: the same text resubmitted is a no-op.
   const key = manualActionIdempotencyKey(
     NOTE_INTENT,
     req.failedPaymentId,
@@ -359,8 +342,7 @@ async function saveNote(req: ManualActionRequest): Promise<ManualActionOutcome> 
     );
   } catch (err) {
     console.error("manual action note: commit failed", scrubText(errorMessage(err)));
-    // The error itself is not surfaced: it would carry query shape to the browser and tells a
-    // merchant nothing they can act on.
+    // Not surfaced: it would carry query shape to the browser.
     return { ok: false, reason: "write_failed", intent: NOTE_INTENT };
   }
   return { ok: true, intent: NOTE_INTENT };
@@ -384,8 +366,7 @@ async function stopRecovery(req: ManualActionRequest): Promise<ManualActionOutco
     return { ok: false, reason: "write_failed", intent: "cancel" };
   }
 
-  // The commit result reports whether the KEY was newly applied, not whether the claim took a row,
-  // so the honest answer to "did this actually stop anything" comes from reading the status back.
+  // The commit result says the KEY was newly applied, not that the claim took a row, so read the status back.
   const [after] = await req.db
     .select({ status: failedPayments.status })
     .from(failedPayments)

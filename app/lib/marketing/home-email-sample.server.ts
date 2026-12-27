@@ -6,11 +6,9 @@ import { sanitizeCopy } from "~/lib/recovery/email-generation";
 import { SAMPLE_CUSTOMER } from "./email-sample";
 import type { MarketingEmailCategory, MarketingEmailCopy } from "./email-sample";
 
-// Live generation seam for the home page's public email generator. A public, unauthenticated page: the scenario is a fictional
-// customer, with {{company}} and {{price}} left as placeholders the page fills with what the visitor typed, so nothing a visitor
-// types reaches the model, not a real merchant's brand voice (unlike generateDunningEmail in app/lib/recovery/email-generation.ts,
-// whose sanitizeCopy this reuses). Throws if ANTHROPIC_API_KEY is unset or the call fails; there is no static fallback (the route
-// answers { error: true }).
+// The home page's public, unauthenticated email generator. The customer is fictional and {{company}} and {{price}}
+// are filled in by the page, so nothing a visitor types reaches the model, nor any merchant's voice. No static
+// fallback: a failure throws.
 
 const CATEGORY_REASONS: Record<MarketingEmailCategory, string> = {
   soft: "insufficient funds",
@@ -63,7 +61,7 @@ export async function generateMarketingEmailSample(
   }
   const call = (instruction = ""): Promise<MarketingEmailCopy> =>
     draftSample(env, buildPrompt(category) + instruction, instruction !== "");
-  // One retry when the sample reads as machine-written (ai/plain-writing.ts): it is the email a visitor judges Foxhound by.
+  // One retry when the sample reads as machine-written: it is the email a visitor judges Foxhound by.
   return retryStockPhrasing(await call(), (copy) => `${copy.subject}\n\n${copy.body}`, call);
 }
 

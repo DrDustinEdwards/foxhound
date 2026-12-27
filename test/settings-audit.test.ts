@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { accounts } from "~/db/schema";
 
+import { addAccount } from "./helpers/seed";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 const harness = vi.hoisted(() => ({ db: null as unknown }));
@@ -23,13 +24,6 @@ function ctx() {
   } as never;
 }
 
-async function seedAccount(
-  db: ReturnType<typeof createInMemoryDb>["db"],
-  row: Record<string, unknown>,
-) {
-  await db.insert(accounts).values({ id: ACCOUNT, name: "Acme", createdAt: new Date(), ...row });
-}
-
 describe("audit settings", () => {
   function post(fields: Record<string, string>) {
     const body = new FormData();
@@ -41,9 +35,9 @@ describe("audit settings", () => {
   }
 
   it("turning the digest on writes it and the loader reads it back", async () => {
-    const { db } = createInMemoryDb();
+    const { db, sqlite } = createInMemoryDb();
     harness.db = db;
-    await seedAccount(db, {});
+    addAccount(sqlite);
 
     await post({ audit_lookback_days: "180", audit_auto_run: "true" });
 

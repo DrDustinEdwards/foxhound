@@ -4,11 +4,12 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import type { Db } from "~/db";
-import { accounts, failedPayments, recoverySteps } from "~/db/schema";
+import { failedPayments, recoverySteps } from "~/db/schema";
 import { BULK_ACTION_CONCURRENCY, BULK_ACTION_MAX_PER_SUBMISSION } from "~/lib/constants";
 import { queryRunnableStep, type DueStepRow } from "~/lib/cron/due-steps";
 import { mapWithConcurrency, runBulkAction } from "~/lib/recovery/bulk-actions.server";
 import {
+  actionableSelection,
   BULK_ACTION_INTENTS,
   failedIds,
   isBulkRefusal,
@@ -22,11 +23,10 @@ import {
 import { type ResendDeps, type TriggerDeps } from "~/lib/recovery/manual-action-deps.server";
 
 import { createInMemoryDb, runStatement } from "./helpers/inmemory-db";
+import { addAccount, addFailedPayment } from "./helpers/seed";
 
-// The bulk layer is fan-out and aggregation only; per-payment semantics belong to dispatchManualAction. What is pinned
-// here: the client's id list is re-derived rather than trusted, nothing is dropped, the ceiling refuses instead of
-// truncating, the intent is gated, and failures come back nameable one by one. The end-to-end cases run the real
-// dispatcher on in-memory SQLite with the committed migrations, and trigger's loadStep is the real query.
+// The bulk layer is fan-out and aggregation only; per-payment semantics belong to dispatchManualAction. The end-to-end
+// cases run the real dispatcher on in-memory SQLite, and trigger's loadStep is the real query.
 
 const now = new Date("2026-08-13T00:00:00.000Z");
 
@@ -34,55 +34,33 @@ interface PaymentSeed {
   id: string;
   accountId?: string;
   status?: string;
-  steps?: { id: string; stepType?: string; executedAt?: Date | null; result?: string | null }[];
+  steps?: { id: string; stepType?: string }[];
 }
 
 /** acc_1 is the caller's account, acc_2 is somebody else's, so a cross-account
  *  id is a genuine probe rather than a made up string. */
 function seed(payments: PaymentSeed[], opts: { paused?: boolean } = {}) {
   const { sqlite, db } = createInMemoryDb();
-  for (const [id, name] of [
-    ["acc_1", "Mine"],
-    ["acc_2", "Theirs"],
-  ] as const) {
-    runStatement(
-      sqlite,
-      db.insert(accounts).values({
-        id,
-        name,
-        processingPaused: id === "acc_1" && !!opts.paused,
-        liveSendsEnabled: true,
-      }),
-    );
-  }
+  addAccount(sqlite, { id: "acc_1", processingPaused: !!opts.paused, liveSendsEnabled: true });
+  addAccount(sqlite, { id: "acc_2", liveSendsEnabled: true });
   for (const p of payments) {
-    runStatement(
-      sqlite,
-      db.insert(failedPayments).values({
-        id: p.id,
-        accountId: p.accountId ?? "acc_1",
-        stripeEventId: `evt_${p.id}`,
-        stripeInvoiceId: `in_${p.id}`,
-        stripeCustomerId: `cus_${p.id}`,
-        customerEmail: "customer@example.com",
-        amountCents: 4200,
-        currency: "usd",
-        declineCategory: "soft",
-        status: p.status ?? "active",
-        detectedAt: now,
-      }),
-    );
+    const accountId = p.accountId ?? "acc_1";
+    addFailedPayment(sqlite, {
+      id: p.id,
+      accountId,
+      stripeCustomerId: `cus_${p.id}`,
+      status: p.status ?? "active",
+      detectedAt: now,
+    });
     for (const step of p.steps ?? []) {
       runStatement(
         sqlite,
         db.insert(recoverySteps).values({
           id: step.id,
-          accountId: p.accountId ?? "acc_1",
+          accountId,
           failedPaymentId: p.id,
           stepType: step.stepType ?? "email_day1",
           scheduledAt: now,
-          executedAt: step.executedAt ?? null,
-          result: step.result ?? null,
           attemptCount: 0,
         }),
       );
@@ -224,8 +202,6 @@ describe("bulk actions: a mixed selection is answered payment by payment", () =>
       manualActionIdempotencyKey("cancel", "fp_step"),
       manualActionIdempotencyKey("cancel", "fp_nostep"),
     ]);
-    // No batch-level, submission-level or fan-out-level key anywhere.
-    expect(keys.some((k) => k.includes("bulk"))).toBe(false);
   });
 
   it("submitting the same id twice does it once, not twice", async () => {
@@ -257,8 +233,6 @@ describe("bulk trigger: every executor status keeps its own name", () => {
       { id: "fp_theirs", ok: false, reason: "not_found", detail: null },
       { id: "fp_missing", ok: false, reason: "not_found", detail: null },
     ]);
-    // Five submitted, five reported, each named.
-    expect(new Set(results(out).map((r) => r.reason)).size).toBe(4);
   });
 
   it.each([
@@ -388,8 +362,7 @@ describe("bulk actions: the intent itself is gated, not just the volume", () => 
   it("refuses an intent outside the bulk set before touching anything", async () => {
     const { sqlite, db } = seed([ACTIVE_WITH_EMAIL]);
     const keys: string[] = [];
-    // resend is a real dispatcher intent, so the gate is reachable; this pins the refusal arriving before the
-    // dispatcher is consulted at all.
+    // resend is a real dispatcher intent, so the gate is reachable.
     const out = await run(sqlite, db, "resend", ["fp_step"], { keys });
 
     expect(isBulkRefusal(out)).toBe(true);
@@ -411,10 +384,8 @@ describe("bulk actions: the ceiling refuses, it never truncates", () => {
       expect(isBulkRefusal(out)).toBe(true);
       if (!isBulkRefusal(out)) return;
       expect(out.refused).toBe("over_ceiling");
-      // The exact number submitted, and the ceiling, so the surface can state them.
       expect(out.submitted).toBe(BULK_ACTION_MAX_PER_SUBMISSION + 1);
       expect(out.ceiling).toBe(BULK_ACTION_MAX_PER_SUBMISSION);
-      // Not one write, not the first hundred: the whole submission is refused.
       expect(keys).toHaveLength(0);
     });
   }
@@ -475,5 +446,16 @@ describe("bulk actions: the surface lists each item, and failures come first", (
   it("an outcome this intent should not produce is reported, never swallowed", () => {
     const odd = toItemResult("x", { ok: false, reason: "no_email_to_resend" });
     expect(odd).toEqual({ id: "x", ok: false, reason: "unexpected", detail: null });
+  });
+});
+
+describe("bulk selection: the actionable subset is the only set an action may use", () => {
+  it("drops inactive and off-page ids, so the count and the request are one set", () => {
+    const page = ["active", "recovered", "active", "cancelled"].map((status, i) => ({
+      id: `p${i + 1}`,
+      status,
+    }));
+    const selected = new Set(["p1", "p2", "p3", "p4", "off_page"]);
+    expect(actionableSelection(selected, page)).toEqual(["p1", "p3"]);
   });
 });

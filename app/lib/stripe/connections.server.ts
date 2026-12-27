@@ -6,10 +6,7 @@ import type { Db } from "~/db";
 import { isConstraintOn } from "~/lib/money/serializer";
 import type { ConnectionCredential } from "~/lib/stripe/connection-client";
 
-// Where a Stripe account is attached, asked once for the whole repo.
-
-/** account_id = :accountId AND disconnected_at IS NULL: the account's live
- *  connections. The one spelling of "active connection" for an account. */
+/** The one spelling of "active connection" for an account. */
 export function activeConnectionWhere(accountId: string): SQL {
   // and() of defined conditions is always defined, here and below.
   return and(
@@ -18,8 +15,7 @@ export function activeConnectionWhere(accountId: string): SQL {
   ) as SQL;
 }
 
-/** stripe_user_id = :stripeUserId AND livemode = :livemode AND disconnected_at IS NULL: the one live connection a
- *  Stripe account has in a mode, whichever Foxhound account holds it. */
+/** The one live connection a Stripe account has in a mode, whichever Foxhound account holds it. */
 export function activeStripeAccountWhere(stripeUserId: string, livemode: boolean): SQL {
   return and(
     eq(stripeConnections.stripeUserId, stripeUserId),
@@ -52,9 +48,8 @@ export async function isTestAccount(db: Db, accountId: string): Promise<boolean>
   return rows.length > 0;
 }
 
-/** The account's live primary connection: activeConnectionWhere plus
- *  is_primary, the row sender settings and brand voice are read from.
- *  `accountId` may be an outer query's column, for a correlated subquery. */
+/** The row sender settings and brand voice are read from. `accountId` may be an outer query's column, for a
+ *  correlated subquery. */
 export function activePrimaryConnectionWhere(accountId: string | AnySQLiteColumn): SQL {
   return and(
     eq(stripeConnections.accountId, accountId),
@@ -63,8 +58,7 @@ export function activePrimaryConnectionWhere(accountId: string | AnySQLiteColumn
   ) as SQL;
 }
 
-/** One column of the live primary connection of the account in `accountId` (an
- *  outer query's column), as a scalar subquery: null when there is none. */
+/** A scalar subquery for the outer query's account: null when it has no live primary connection. */
 export function primaryConnectionValue<T>(
   column: AnySQLiteColumn | SQL,
   accountId: AnySQLiteColumn,
@@ -76,9 +70,8 @@ export function primaryConnectionValue<T>(
   )`;
 }
 
-/** The name a merchant's customers see mail from: the sender name the merchant set, else the
- *  account's name (typed at sign-up, or the Stripe business name). Never "Support" while the
- *  account has a name, so a customer can tell whose payment the mail is about. */
+/** The name customers see mail from. Never "Support" while the account has a name, so a customer can tell whose
+ *  payment the mail is about. */
 export function senderNameOrAccountName(
   senderName: AnySQLiteColumn | SQL,
   accountName: AnySQLiteColumn,
@@ -91,7 +84,7 @@ export const verifiedSender = sql<
   string | null
 >`case when ${stripeConnections.senderDomainStatus} = 'verified' then ${stripeConnections.senderAddress} end`;
 
-/** The columns stripeForConnection needs, for a select: spread it, or nest it under a key. */
+/** What stripeForConnection needs: spread it, or nest it under a key. */
 export const connectionCredentialColumns = {
   kind: stripeConnections.kind,
   stripeUserId: stripeConnections.stripeUserId,
@@ -106,7 +99,6 @@ function selectActiveConnections(db: Db, accountId: string) {
     .where(activeConnectionWhere(accountId));
 }
 
-/** Every live connection of the account, with what reaching it takes. */
 export function listActiveConnections(
   db: Db,
   accountId: string,
@@ -114,7 +106,7 @@ export function listActiveConnections(
   return selectActiveConnections(db, accountId);
 }
 
-/** The account's Stripe connection to read from: the earliest-connected still-active one. */
+/** The earliest-connected still-active one. */
 export async function findActiveConnection(
   db: Db,
   accountId: string,
@@ -125,21 +117,15 @@ export async function findActiveConnection(
   return rows[0] ?? null;
 }
 
-/**
- * A DISCRIMINATED OUTCOME, never a bare id or null: "nobody holds it", "the caller holds it here"
- * and "somebody else holds it" are three different answers with three different responses, and
- * collapsing the last two into a nullable id is what makes call sites easy to get wrong.
- */
+/** Three answers with three different responses; never collapse them into a nullable id. */
 export type LiveAttachment =
   | { status: "unattached" }
   | { status: "held_by_caller"; accountId: string }
   | { status: "held_elsewhere" };
 
 /**
- * Where a Stripe account is LIVE right now, from the WHOLE table. `heldAccountIds` decides only how
- * the answer is REPORTED, never what is searched. LIVE ONLY, matching the index that backs this. A
- * disconnected row is a history row: it must not refuse a reconnect, exactly as it does not violate
- * `stripe_connections_live_stripe_account_uq`.
+ * Searches the WHOLE table; `heldAccountIds` only decides how the answer is reported. LIVE ONLY, matching
+ * `stripe_connections_live_stripe_account_uq`: a disconnected history row must not refuse a reconnect.
  */
 export async function findLiveAttachment(
   db: Db,

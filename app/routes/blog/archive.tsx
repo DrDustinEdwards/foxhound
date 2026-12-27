@@ -18,9 +18,8 @@ import { MarketingPageHeader } from "~/components/marketing-page-header";
 import "capsomer/chips.css";
 import "~/blog-index.css";
 
-// A "Blog" back-link, an H1 that names the active filter, an article count, a row of tag-filter pills (?tag=slug, plus "All"), and a compact divided list (title + excerpt + reading time per row), not a card grid (/blog/tag/:tag renders cards). CANONICAL_TAGS stays the full list because the sitemap and llms.txt enumerate it, but a pill renders only for a tag that has at least one published post: a chip that leads to an empty page is worse than none. Trimmed columns throughout: getAllPublishedPosts and getPublishedPostsByTag both select SUMMARY_COLUMNS, and getPublishedPostsByTag filters in SQL.
+// CANONICAL_TAGS stays the full list (sitemap and llms.txt enumerate it), but a pill renders only for a tag with a published post.
 
-// Title and description vary by the active tag; a static pair would describe the unfiltered page even when ?tag= narrowed it.
 export function meta({ loaderData }: Route.MetaArgs) {
   const label = loaderData?.activeTag ? labelForTag(loaderData.activeTag) : null;
   return pageMeta(loaderData, {

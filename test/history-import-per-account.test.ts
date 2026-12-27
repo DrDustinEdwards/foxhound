@@ -5,10 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { canceledSubscription } from "./helpers/canceled-subscription";
 import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
 // A Stripe account linked to Foxhound account A, then (A removed, the app installed again) to a new account B: the
-// history read at link time gives B the failed payments A already handled, as B's own rows. Seen red: before
-// webhook_events and failed_payments were keyed per account, B's import brought in none of them.
+// history read at link time gives B the failed payments A already handled, as B's own rows.
 
 const STRIPE_ACCOUNT = "acct_relinked";
 const ACCOUNT_A = "acc_first";
@@ -106,13 +106,13 @@ const freshMoneyWriter = () =>
     MONEY_WRITER: inMemoryMoneyWriter(() => harness.sqlite as Database.Database).binding,
   }) as unknown as Env;
 
-async function link(accountId: string, connectionId: string, at: Date) {
-  await db.insert(schema.accounts).values({ id: accountId, name: accountId, createdAt: at });
-  await db.insert(schema.stripeConnections).values({
+function link(accountId: string, connectionId: string, at: Date) {
+  const sqlite = harness.sqlite as Database.Database;
+  addAccount(sqlite, { id: accountId, createdAt: at });
+  addConnection(sqlite, {
     id: connectionId,
     accountId,
     stripeUserId: STRIPE_ACCOUNT,
-    isPrimary: true,
     stripeAccessToken: "cipher",
     connectedAt: at,
     createdAt: at,
@@ -121,7 +121,7 @@ async function link(accountId: string, connectionId: string, at: Date) {
 
 /** Account A takes the five failures live, through the webhook, as it did on Dec 11. */
 async function firstAccountHandlesThem() {
-  await link(ACCOUNT_A, "conn_a", FAILED_AT);
+  link(ACCOUNT_A, "conn_a", FAILED_AT);
   for (const e of harness.events as Stripe.Event[]) {
     expect(
       await processConnectedWebhook(env, { ...e, account: STRIPE_ACCOUNT }, FAILED_AT),
@@ -162,13 +162,13 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("the history read when a Stripe account is linked again to a new Foxhound account", () => {
-  it("gives the new account the failed payments the removed account handled (seen red)", async () => {
+  it("gives the new account the failed payments the removed account handled", async () => {
     await firstAccountHandlesThem();
     expect(await rowsOf(ACCOUNT_A)).toHaveLength(5);
 
     // A is removed as "Remove test account" removes it: scrubbed, its claims kept. Then the app is installed again.
     await db.batch(buildAccountScrubStatements(db, ACCOUNT_A, LINKED_AGAIN) as never);
-    await link(ACCOUNT_B, "conn_b", LINKED_AGAIN);
+    link(ACCOUNT_B, "conn_b", LINKED_AGAIN);
 
     await readHistory(env, STRIPE_ACCOUNT, true, LINKED_AGAIN);
 
@@ -187,7 +187,7 @@ describe("the history read when a Stripe account is linked again to a new Foxhou
   it("gives the new account its own active rows while the earlier account's still stand", async () => {
     await firstAccountHandlesThem();
     await disconnect(ACCOUNT_A);
-    await link(ACCOUNT_B, "conn_b", LINKED_AGAIN);
+    link(ACCOUNT_B, "conn_b", LINKED_AGAIN);
 
     await readHistory(env, STRIPE_ACCOUNT, true, LINKED_AGAIN);
 
@@ -256,11 +256,11 @@ const countOf = async (
 ) => (await db.select({ id: table.id }).from(table).where(eq(table.accountId, accountId))).length;
 
 describe("the history read after the earlier account was only disconnected", () => {
-  it("gives the new account its own dispute, funds, win-back and subscription change (seen red)", async () => {
+  it("gives the new account its own dispute, funds, win-back and subscription change", async () => {
     harness.events = otherHistory();
     await firstAccountHandlesThem();
     await disconnect(ACCOUNT_A);
-    await link(ACCOUNT_B, "conn_b", LINKED_AGAIN);
+    link(ACCOUNT_B, "conn_b", LINKED_AGAIN);
 
     await readHistory(env, STRIPE_ACCOUNT, true, LINKED_AGAIN);
 
@@ -280,7 +280,7 @@ describe("the history read after the earlier account was only disconnected", () 
 
 describe("a webhook delivered twice", () => {
   it("to the same account is still a duplicate, even past the Durable Object's seen set", async () => {
-    await link(ACCOUNT_B, "conn_b", FAILED_AT);
+    link(ACCOUNT_B, "conn_b", FAILED_AT);
     const event = { ...failure("pi_1"), account: STRIPE_ACCOUNT };
 
     expect(await processConnectedWebhook(env, event, FAILED_AT)).toEqual({ status: "applied" });

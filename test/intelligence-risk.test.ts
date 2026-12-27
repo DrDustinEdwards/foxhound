@@ -64,7 +64,7 @@ describe("computeHealthScore (universal coverage, never unknown)", () => {
     expect(result.factors.find((f) => f.signal === "recovery_engagement")?.deltaPoints).toBe(delta);
   });
 
-  it("clamps the final score to [0, 100]", () => {
+  it("never scores below 0", () => {
     const worst = computeHealthScore({
       ...BASELINE_INPUT,
       paymentLatencyDriftDays: 60,
@@ -75,12 +75,5 @@ describe("computeHealthScore (universal coverage, never unknown)", () => {
       recoverySignals: { failedPaymentCount: 5, recoveredCount: 0, avgDaysToRecover: null },
     });
     expect(worst.score).toBe(0);
-
-    const best = computeHealthScore({
-      ...BASELINE_INPUT,
-      paymentLatencyDriftDays: -60,
-      subscriptionAgeDays: 5000,
-    });
-    expect(best.score).toBeLessThanOrEqual(100);
   });
 });

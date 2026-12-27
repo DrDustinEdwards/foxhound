@@ -17,16 +17,13 @@ import {
   type Template,
 } from "capsomer/email";
 
-// The one email templates module: every mail is rendered here on Capsomer's shared email component, which
-// writes the HTML and text parts from the same blocks and escapes every value. Generated dunning bodies
-// arrive as HTML (cached as ai_body_html and re-sent), so they are converted here, reading text and links only. A link must be https:
-// or mailto:; inside a body a refused link is kept as its words (a throw would fail the cached step on
-// every retry), but a refused URL Foxhound supplies (unsubscribe, tracking) throws and propagates to
-// processEmailJob, which records it on the claim.
-
+// Every mail is rendered here on Capsomer's email component, which escapes every value. Generated dunning
+// bodies arrive as HTML and are converted to blocks, text and links only. Links must be https: or mailto:; a
+// refused link inside a body is kept as words (a throw would fail the cached step on every retry), while a
+// refused URL Foxhound supplies (unsubscribe, tracking) throws to processEmailJob, which records it on the claim.
 const FOXHOUND_EMAIL_FAMILY = "amber" as const;
 
-/** The first-party engagement links a dunning send carries; the open feeds Intelligence only, the trap marks scanners. */
+/** First-party engagement links of a dunning send; the open feeds Intelligence only, the trap marks scanners. */
 export interface EmailTracking {
   openUrl: string;
   honeypotUrl: string;
@@ -50,7 +47,7 @@ export interface EmailNotice {
   action?: { label: string; url: string };
 }
 
-/** A mail written as Capsomer's blocks, with no heading added. */
+/** No heading is added. */
 const foxhoundBlocks: Template<{ subjectLine: string; content: Block[] }> = {
   name: "foxhound-blocks",
   subject: (d) => d.subjectLine,
@@ -76,7 +73,7 @@ export function renderFoxhoundEmail(input: RenderInput): Rendered {
     to: input.to,
     footer: input.footer,
   };
-  // A notice uses Capsomer's `notice` template; its subject differs from its title, so it is passed as copy.
+  // The notice's subject differs from its title, so it is passed as copy.
   const rendered = input.notice
     ? renderEmail(notice, { ...common, ...input.notice, copy: { subject: input.subject } })
     : input.blocks
@@ -99,20 +96,16 @@ export function renderFoxhoundEmail(input: RenderInput): Rendered {
   return { ...rendered, html };
 }
 
-// Footer slot: one sentence ("You're receiving this from {senderName} ..."), then for a mail with an
-// unsubscribe token the Unsubscribe link and postal address, else "Manage email settings" to /settings.
-
-/** The footer sentence, with the sender name falling back to 'Support'. Pure. */
+/** The footer sentence. */
 export function recoveryFooterNote(senderName: string | null | undefined, year: number): string {
   return `You're receiving this from ${footerSenderName(senderName)} about a payment. \u00a9 ${year}`;
 }
 
-/** The sender name a footer line shows: `sender_name || 'Support'`, trimmed. Pure. */
+/** `sender_name || 'Support'`, trimmed. */
 export function footerSenderName(senderName: string | null | undefined): string {
   return senderName?.trim() ? senderName.trim() : "Support";
 }
 
-/** The footer link on mail with no unsubscribe: "Manage email settings" to /settings. */
 export function manageEmailSettingsLine(baseUrl: string): FooterLine {
   return { text: "Manage email settings", url: `${baseUrl}/settings` };
 }
@@ -135,8 +128,7 @@ export function renderFoxhoundSignInLinkEmail(input: SignInLinkRenderInput): Ren
   });
 }
 
-/** Render a security notice on Capsomer's securityNotice template. `url` is where a merchant manages
- *  sign-in; the mail holds no link that signs in. */
+/** `url` is where a merchant manages sign-in; the mail holds no link that signs in. */
 export function renderFoxhoundSecurityNoticeEmail(
   to: string,
   detail: NoticeDetail,
@@ -150,8 +142,7 @@ export function renderFoxhoundSecurityNoticeEmail(
   });
 }
 
-/** Render one of an email change's two mails on Capsomer's emailChange template: `step` "current" asks the
- *  current address to approve, "new" asks the new address to confirm. */
+/** `step` "current" asks the current address to approve, "new" asks the new address to confirm. */
 export function renderFoxhoundEmailChangeEmail(input: {
   to: string;
   url: string;
@@ -165,8 +156,6 @@ export function renderFoxhoundEmailChangeEmail(input: {
     ...input,
   });
 }
-
-// The cron failure and stale alerts on Capsomer's `alert` template, as plain strings.
 
 export interface EmailAlert {
   level: AlertLevel;
@@ -207,9 +196,8 @@ function appendOpenPixel(html: string, openUrl: string): string {
   return beforeBodyEnd(html, `<img src="${src}" width="1" height="1" alt="" style="display:none">`);
 }
 
-/** Append the invisible honeypot link. Pure. display:none, aria-hidden and tabindex -1 together, so no
- *  person reaches it; a client that fetches it is following every link, as a link scanner does. Its text
- *  is deliberately dull, since bait wording hints at the trap. */
+/** display:none, aria-hidden and tabindex -1 together, so no person reaches it; a client that fetches it is
+ *  following every link, as a scanner does. The text is deliberately dull: bait wording hints at the trap. */
 function appendHoneypotLink(html: string, honeypotUrl: string): string {
   const href = escapeHtml(checkUrl(honeypotUrl));
   return beforeBodyEnd(

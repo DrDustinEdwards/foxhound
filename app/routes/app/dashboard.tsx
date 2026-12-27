@@ -27,8 +27,8 @@ import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/dashboard";
 import { noindexMeta } from "~/lib/seo/noindex";
 
-// /console: the "Console" heading, the hero row of three platform figures, the four product tiles, then the needs-attention rows or "All clear. The platform is running." (never while recovery is off) in a 1280px column. Until recovery has been on, one line stands in for its figures, because nothing is in recovery and a rate of 0% would not be a result. The numbers are Foxhound's engine: money per currency through groupSumByCurrency, and the recovery rate the one getRecoveryStats computes over every failure by the date it failed.
-// Below sit two further sections: the four recovery stat cards and the free MRR analytics (PRICING.md: basic MRR analytics are free for every Recovery merchant, and this is the only page that shows them to an account without Intelligence).
+// /console. Until recovery has been on, one line stands in for its figures, since a 0% rate would not be a result.
+// This is the only page showing the free MRR analytics (PRICING.md) to an account without Intelligence.
 
 export const meta = noindexMeta("Console - Foxhound");
 
@@ -37,7 +37,7 @@ export async function loader({ context }: Route.LoaderArgs) {
 
   const nowMs = Date.now();
   const statsRead = getRecoveryStats(db, accountId, nowMs);
-  // "Platform health" is handed the rate getRecoveryStats computes rather than deriving its own, so adjacent screens never show two different recovery rates. It gets the rate as a promise, so its own reads run alongside the stats instead of after them.
+  // The console view gets getRecoveryStats' rate (as a promise, so reads run in parallel), so adjacent screens never show two different rates.
   const [stats, mrr, consoleView, recovery] = await Promise.all([
     statsRead,
     getMrrAnalytics(db, accountId, nowMs),
@@ -172,10 +172,7 @@ export default function Console({ loaderData }: Route.ComponentProps) {
           </div>
         ) : (
           <div className="fh-mt-5">
-            {/* Foxhound's intelligence-sync writes the first MRR snapshot on its
-                daily run, but only for an account with Stripe connected that
-                is neither paused nor canceled. Only that account is promised
-                a date; the others are told why none is coming. */}
+            {/* Only an account whose intelligence-sync will run is promised a date. */}
             <Empty
               kind="nothing-yet"
               title={mrrEmptySentence(consoleView.mrrSync, FIRST_SNAPSHOT_SENTENCE)}

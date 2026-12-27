@@ -1,11 +1,6 @@
-// Revoking a disconnected Stripe grant, and retrying one that failed. Cancel, disconnect and
-// account deletion all commit the local disconnect first and then call oauth.deauthorize, which
-// never rolls the local state back.
-//
-// ONLY A CONNECT GRANT IS REVOKED HERE. A Stripe App install (kind "app") is not a grant on Foxhound's Connect
-// platform, so oauth.deauthorize has nothing to revoke and Stripe refuses the call ("V2 Accounts cannot be
-// disconnected via this endpoint", 2026-12-10, a reviewer's install). The merchant ends an install by uninstalling
-// the app in Stripe, which sends apps.install.deleted; Foxhound's side of a disconnect is the local one alone.
+// Revoking a disconnected Stripe grant, and retrying one that failed. ONLY A CONNECT GRANT IS REVOKED: Stripe
+// refuses oauth.deauthorize for an app install ("V2 Accounts cannot be disconnected via this endpoint"). The merchant
+// ends an install by uninstalling the app, which sends apps.install.deleted.
 
 import { and, eq, isNotNull } from "drizzle-orm";
 import { inList } from "@dustinedwards/site-runtime/d1";
@@ -21,17 +16,13 @@ export interface DeauthorizeFailure {
   connectionId: string;
   stripeUserId: string;
   error: string;
-  /** False when the retry stamp could not be written either, so no cron will
-   *  retry this grant and it needs a manual revoke. Set on the first revoke
-   *  only; the retry cron's own failures leave it absent. */
+  /** False when the retry stamp failed too, so the grant needs a manual revoke. Set on the first revoke only. */
   queued?: boolean;
 }
 
-/** Attempts at the retry stamp before the failure is reported as not queued. */
 const STAMP_ATTEMPTS = 2;
 
-/** Stamp deauthorize_failed_at, true only when a row took it. A throw or a
- *  zero-row UPDATE is retried once, then reported. */
+/** True only when a row took the stamp. */
 async function stampRetry(env: Env, connectionId: string, now: Date): Promise<boolean> {
   for (let attempt = 0; attempt < STAMP_ATTEMPTS; attempt++) {
     try {
@@ -49,10 +40,7 @@ async function stampRetry(env: Env, connectionId: string, now: Date): Promise<bo
   return false;
 }
 
-/**
- * Revoke each just-disconnected connection's grant. A failure is stamped on the row for the retry
- * cron and returned for the caller to surface; it never throws and never undoes the disconnect.
- */
+/** Never throws and never undoes the disconnect: a failure is stamped for the retry cron and returned. */
 export async function revokeDisconnectedGrants(
   env: Env,
   connections: ReadonlyArray<{ id: string; stripeUserId: string }>,
@@ -84,7 +72,6 @@ export async function revokeDisconnectedGrants(
   return failures;
 }
 
-/** Which of these connections are Stripe App installs, which have no Connect grant to revoke. */
 async function appInstallIds(db: Db, ids: string[]): Promise<Set<string>> {
   if (ids.length === 0) return new Set();
   const rows = await db
@@ -98,13 +85,11 @@ export interface DeauthorizeRetryResult {
   revoked: number;
   /** Cleared without a call: a Stripe App install, which has no Connect grant. */
   appInstalls: number;
-  /** Cleared without a call: the Stripe account is live on a Foxhound account
-   *  again, and a revoke would cut that live connection. */
+  /** Cleared without a call: live on a Foxhound account again, and a revoke would cut that connection. */
   superseded: number;
   failed: DeauthorizeFailure[];
 }
 
-/** Retry every revoke that failed. */
 export async function retryFailedDeauthorizations(
   env: Env,
   db: Db,
@@ -126,7 +111,6 @@ export async function retryFailedDeauthorizations(
 
   const result: DeauthorizeRetryResult = { revoked: 0, appInstalls: 0, superseded: 0, failed: [] };
   for (const row of pending) {
-    // An install has no grant to revoke, so a stamp on one is cleared.
     if (row.kind === "app") {
       await clearPending(db, row.id);
       result.appInstalls += 1;

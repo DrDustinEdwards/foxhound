@@ -21,27 +21,18 @@ import {
 import { mcpResource, requestsWrite } from "./metadata";
 import { isAcceptableRedirectUri, isRegisteredRedirect } from "./redirects";
 
-// The OAuth provider.
-// - The access token is an ordinary fox_mcp_ key in api_keys: merchant scope, bound to one account,
-//   with a one-hour expires_at. The /mcp door verifies it exactly as it verifies a key made in
-//   Settings, so an OAuth caller gets the merchant tools and nothing else: the five human-only
-//   actions have no tool to reach, and the admin MCP is another Worker.
-// - The account is fixed at consent, from the session's active membership, and travels inside the
-//   code.
-
+// The OAuth provider. The access token is an ordinary one-hour fox_mcp_ key in api_keys (merchant scope, one
+// account), verified by /mcp like any key, so the human-only actions have no tool to reach. The account is fixed
+// at consent from the session and travels inside the code.
 export const DEFAULT_CLIENT_NAME = "OAuth Client";
 
 const MAX_CLIENT_NAME = 100;
 const MAX_REDIRECT_URIS = 10;
 export const MAX_FIELD = 2000;
 
-/**
- * RFC 7636: an S256 challenge is 43 base64url characters, and a verifier 43 to 128 unreserved
- * characters.
- */
+/** RFC 7636. */
 export const CHALLENGE_SHAPE = /^[A-Za-z0-9_-]{43}$/;
 
-/** What an endpoint answers: a status and a JSON body. */
 export interface OAuthResult {
   status: number;
   body: Record<string, unknown>;
@@ -56,12 +47,11 @@ export function oauthResponse(result: OAuthResult, extra: Record<string, string>
   });
 }
 
-/** The 405 an OAuth endpoint answers to any verb but POST. */
 export function oauthPostOnly(): Response {
   return oauthResponse({ status: 405, body: { error: "invalid_request" } }, { Allow: "POST" });
 }
 
-/** An OAuth endpoint's action: any verb but POST gets the 405; a POST runs `handle` with the Worker's bindings. */
+/** Non-POST gets the 405. */
 export function oauthPostAction(handle: (env: Env, request: Request) => Promise<Response>) {
   return async ({
     request,
@@ -87,7 +77,7 @@ export function asString(v: unknown): string | null {
   return typeof v === "string" && v.length > 0 ? v : null;
 }
 
-/** The token and revoke bodies. Null when the body cannot be read. */
+/** Null when the body cannot be read. */
 export async function parseOAuthBody(request: Request): Promise<URLSearchParams | null> {
   const type = request.headers.get("content-type") ?? "";
   if (type.includes("application/x-www-form-urlencoded")) {
@@ -107,20 +97,13 @@ export async function parseOAuthBody(request: Request): Promise<URLSearchParams 
   return null;
 }
 
-/**
- * The exact callbacks a registration may name: site-runtime's DCR_CALLBACKS (Grok, ChatGPT, Gemini
- * Enterprise) and DCR_REDIRECT_URIS, as on the admin MCP (site-runtime's adminMcpWorker,
- * mcp/src/index.ts).
- */
+/** site-runtime's DCR_CALLBACKS and DCR_REDIRECT_URIS, as on the admin MCP. */
 export function registrationCallbacks(env: Pick<Env, "DCR_REDIRECT_URIS">): string {
   return [...DCR_CALLBACKS, ...allowedRedirects(env.DCR_REDIRECT_URIS)].join(",");
 }
 
-/**
- * Register a client. Registering does nothing until a signed-in merchant approves it at
- * /oauth/authorize. Every redirect URI must be one of `allowed` character for character
- * (site-runtime's registrationRefusal), because a redirect URI is where a code is delivered.
- */
+/** Registering does nothing until a signed-in merchant approves. Every redirect URI must be in `allowed` exactly,
+ *  because a code is delivered there. */
 export async function registerClient(
   db: Db,
   body: unknown,
@@ -158,8 +141,7 @@ export async function registerClient(
       redirect_uris: redirectUris,
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],
-      // Only public clients with PKCE: no secret is issued, so "none" is the
-      // one method there is, whatever the request asked for.
+      // Public clients with PKCE only, whatever the request asked for.
       token_endpoint_auth_method: "none",
     },
   };
@@ -170,24 +152,18 @@ export type AuthorizeCheck =
       ok: true;
       clientId: string;
       clientName: string;
-      /** Every redirect URI the client registered or its document lists. */
       redirectUris: string[];
       redirectUri: string;
       state: string | null;
       codeChallenge: string;
-      /** The client asked for merchant.write, so the consent page starts
-       *  "Allow changes" ticked. The owner's tick decides; this never does. */
+      /** Starts "Allow changes" ticked; the owner's tick decides. */
       wantsWrite: boolean;
-      /** Set when the client is known from its metadata document, so the code
-       *  can record it as a client row (the codes and grants name one). */
+      /** Known from its metadata document, so the code must record a client row. */
       metadataDocument: boolean;
     }
   | { ok: false; title: string; message: string };
 
-/**
- * The consent page runs this on the way in, and the approve step runs it again on the posted
- * fields, so nothing the page carried in hidden inputs is trusted.
- */
+/** Run on the way in and again on approve, so no hidden input is trusted. */
 export async function checkAuthorizeRequest(
   db: Db,
   params: URLSearchParams,
@@ -221,9 +197,7 @@ export async function checkAuthorizeRequest(
     };
   }
 
-  // RFC 8707: the one resource this server issues tokens for is /mcp. A
-  // request naming another is refused rather than handed a token that would
-  // not be good there.
+  // RFC 8707: a request naming another resource is refused.
   const resource = asString(params.get("resource"));
   if (resource && resource !== mcpResource(origin)) {
     return {
@@ -233,9 +207,7 @@ export async function checkAuthorizeRequest(
     };
   }
 
-  // A client_id that is an https URL is a metadata document, fetched and
-  // checked each time (the library caches what the document allows); any
-  // other is one this server minted at registration.
+  // An https client_id is a metadata document, checked each time.
   const metadataDocument = clientId.length <= MAX_FIELD && isMetadataDocumentClientId(clientId);
   const client = metadataDocument
     ? await resolveMetadataDocumentClient(clientId, mcpResource(origin))
@@ -284,27 +256,21 @@ export async function checkAuthorizeRequest(
 
 export interface IssueCodeInput {
   clientId: string;
-  /** A metadata-document client's name and redirect URIs, recorded as its
-   *  client row so the code and the grant can name it. */
+  /** Recorded as the client row so the code and grant can name it. */
   metadataDocument: { clientName: string; redirectUris: string[] } | null;
   redirectUri: string;
   state: string | null;
   codeChallenge: string;
-  /** The session's active account, resolved by the caller from the session. */
+  /** Resolved by the caller from the session. */
   accountId: string;
   userId: string;
-  /** What the owner granted on the consent page (grantedScopes). */
   scopes: string[];
-  /** This authorization server's issuer, sent back as iss (RFC 9207). */
+  /** Sent back as iss (RFC 9207). */
   issuer: string;
   now: Date;
 }
 
-/**
- * Mint a single-use code for the account the person approved with, and return the URL to send their
- * browser to. Only the code's hash is stored. A demo account is refused: the /mcp door refuses demo
- * keys too, so a grant for one would be a connection that can never work.
- */
+/** Returns the redirect URL. Only the code's hash is stored. A demo account is refused, since /mcp refuses demo keys. */
 export async function issueAuthorizationCode(
   db: Db,
   input: IssueCodeInput,
@@ -312,8 +278,7 @@ export async function issueAuthorizationCode(
   if (input.accountId.startsWith(DEMO_ACCOUNT_ID_PREFIX)) return null;
   const code = generateSecret();
   if (input.metadataDocument) {
-    // The document is the client's own word on its name and redirect URIs, and
-    // it was fetched for this request, so the row follows it.
+    // Fetched for this request, so the row follows it.
     const row = {
       clientName: input.metadataDocument.clientName,
       redirectUris: input.metadataDocument.redirectUris,
@@ -342,7 +307,7 @@ export async function issueAuthorizationCode(
   return target.toString();
 }
 
-/** The client's refusal answer; `redirectUri` was already checked against its registration. */
+/** `redirectUri` was already checked against the registration. */
 export function denyRedirect(redirectUri: string, state: string | null, issuer: string): string {
   const target = new URL(redirectUri);
   target.searchParams.set("error", "access_denied");

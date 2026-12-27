@@ -40,7 +40,6 @@
       padding-inline: var(--space-7);
     }
   }
-  /* How it works: the sample payment at two thirds, the three steps it shows stacked beside it; one column on a phone, the payment first. */
   .fh-home-how {
     display: grid;
     gap: var(--space-7) var(--space-9);
@@ -83,7 +82,6 @@
     align-items: baseline;
     justify-content: space-between;
   }
-  /* The hero's panel: the same Stripe frame, larger, its figures marked for a moment when they change. */
   .fh-hero-panel {
     inline-size: 100%;
     align-self: center;
@@ -125,7 +123,6 @@
       font-size: var(--title-1);
     }
   }
-  /* The three payments behind the figures: amount, why it failed, where it stands. */
   .fh-hero-payments {
     display: grid;
     margin: var(--space-4) 0 0;
@@ -153,7 +150,6 @@
   .fh-hero-figure[data-fresh]:not([data-hero="atRisk"]) {
     color: var(--green);
   }
-  /* The app's panels side by side when there is room, each at its own height; stacked on a phone. */
   .fh-home-panels {
     display: grid;
     gap: var(--space-7);
@@ -170,7 +166,6 @@
   .fh-home-note {
     margin: var(--space-6) 0 0;
   }
-  /* The blog strip: one row a post. On a phone the topic, title, and summary stack with the arrow beside the topic. */
   .fh-home-posts {
     margin: 0;
     border-top: var(--line-w) solid var(--line-strong);
@@ -218,8 +213,7 @@
       grid-area: auto;
     }
   }
-  /* The closing: one sentence, the install button beside it. */
-  /* The facts under the hero: plain words at one weight, two to a line on a phone and one row spread edge to edge from a tablet up. */
+  /* The facts under the hero. */
   .fh-home-facts {
     display: grid;
     grid-template-columns: 1fr 1fr;

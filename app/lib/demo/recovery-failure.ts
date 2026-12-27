@@ -12,9 +12,7 @@ import type {
 } from "./recovery-seed";
 import { type ResolvedOutcome, resolveOutcome } from "./recovery-sampling";
 
-// Per-failure row builder: turns one (customer, category, detectedAt, outcome)
-// into a failedPayments row + its full recoverySteps timeline + an optional
-// recoveredPayments row, via the REAL schedule + REAL attribution model.
+// Uses the REAL schedule and REAL attribution model.
 
 interface BuiltFailure {
   failedPayment: FailedPaymentInsert;
@@ -76,13 +74,11 @@ export function buildFailure(
     stepNumber: planned.stepNumber,
     scheduledAt: planned.scheduledAt,
   });
-  // A step that ran on schedule and did not recover the payment: a failed
-  // retry, or an email the customer may have opened or clicked.
+  // A step that ran on schedule without recovering the payment.
   const ranWithoutRecovery = (planned: Planned): RecoveryStepInsert => {
     const ran = { ...stepFor(planned), executedAt: planned.scheduledAt, attemptCount: 1 };
     if (isRetryStep(planned.stepType)) return { ...ran, result: "retry_failed" };
-    // The revocation email goes out once or twice in a demo month, so a dice roll usually leaves its row in
-    // Step performance with nothing to draw: the demo's is always opened.
+    // A demo month has too few revocation emails for a dice roll to show opens, so that one is always opened.
     const rolled = simulateOpenClick(`${seed}:${planned.stepNumber}`);
     const opened = rolled.opened || planned.stepType === "email_revoked";
     const { clicked } = rolled;
@@ -102,11 +98,9 @@ export function buildFailure(
     resolvedAt = outcome.recoveredAt;
     for (const planned of schedule) {
       if (planned.scheduledAt.getTime() < outcome.recoveredAt.getTime()) {
-        // Executed before recovery: an unsuccessful attempt.
         steps.push(ranWithoutRecovery(planned));
         continue;
       }
-      // This is the causing step: recovery lands here, then the sequence stops.
       const ran = { ...stepFor(planned), executedAt: outcome.recoveredAt, attemptCount: 1 };
       const isRetry = isRetryStep(planned.stepType);
       if (outcome.causeMode === "retry" && isRetry) {
@@ -129,8 +123,7 @@ export function buildFailure(
   } else {
     status = "active";
     for (const planned of schedule) {
-      // Not due yet: exists (the real intake inserts the whole schedule up
-      // front), unexecuted.
+      // Not due yet: exists unexecuted, as real intake inserts the whole schedule up front.
       steps.push(
         planned.scheduledAt.getTime() > now.getTime()
           ? stepFor(planned)
@@ -139,11 +132,8 @@ export function buildFailure(
     }
   }
 
-  // Attach the pre-written subject/body to every email step in one pass rather
-  // than at each push site above, so a new branch cannot silently ship a
-  // body-less email step. Unexecuted future steps get copy too: the real intake
-  // writes the whole schedule up front, and a merchant previewing a pending
-  // step should still see what is queued to go out.
+  // One pass, not per push site, so no branch can ship a body-less email step. Future steps get copy too, as at
+  // real intake.
   const emailContext = {
     customerName: customer.customerName,
     amountCents,
@@ -210,16 +200,11 @@ export function buildFailure(
       daysToRecover,
       attributionKind: attribution.kind,
       attributionRef: attribution.ref,
-      // attribution.ref IS the credited recovery_steps.id for every
-      // non-baseline kind (attribution.ts: "all three refs point at
-      // recovery_steps.id") - the real webhook path (record-recovery.ts) copies
-      // the same value here, so the seed must too, or every step-performance
-      // read (recovered_by_step_id) sees an attributed recovery with no step
-      // credited.
+      // For every non-baseline kind the ref IS the credited recovery_steps.id, as record-recovery.ts copies it.
+      // Without it step performance sees a recovery with no step credited.
       recoveredByStepId: attribution.kind === "stripe_baseline" ? null : attribution.ref,
       attributedAt: attribution.kind === "stripe_baseline" ? null : outcome.recoveredAt,
-      // Stripe's standard US card fee, 2.9% + 30 cents, as the webhook would
-      // read it off the charge's balance transaction.
+      // Stripe's standard US card fee, 2.9% + 30 cents.
       stripeBalanceTransactionId: `${p}txn_${idSeq}`,
       stripeFeeCents: demoStripeFeeCents(amountCents),
       netAmountCents: amountCents - demoStripeFeeCents(amountCents),

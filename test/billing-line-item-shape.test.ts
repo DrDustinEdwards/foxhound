@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import * as schema from "~/db/schema";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount } from "./helpers/seed";
 
 // Migration 0101: triggers, because SQLite cannot add a CHECK to an existing table without a rebuild and
 // the expand-only policy forbids one. They state what the schema comments on billing_line_items promise.
@@ -15,12 +16,10 @@ async function seeded() {
   const { db, sqlite } = harness;
   // Foreign keys are off in the harness, so the evidence ids need no parent rows; what is under test is the shape.
   sqlite.pragma("foreign_keys = OFF");
-  await db
-    .insert(schema.accounts)
-    .values({ id: "acc_1", name: "Acme", billingExempt: false, processingPaused: false });
+  addAccount(sqlite);
   await db.insert(schema.billingInvoices).values({
     id: "inv_1",
-    accountId: "acc_1",
+    accountId: "acct_1",
     currency: "usd",
     periodStart: at,
     periodEnd: at,
@@ -36,7 +35,7 @@ type Line = typeof schema.billingLineItems.$inferInsert;
 const line = (over: Partial<Line>): Line => ({
   id: crypto.randomUUID(),
   invoiceId: "inv_1",
-  accountId: "acc_1",
+  accountId: "acct_1",
   type: "recovery_fee",
   currency: "usd",
   amountCents: 100,
@@ -92,6 +91,14 @@ describe("billing_line_items shape (migration 0101, real sqlite)", () => {
     const db = await seeded();
     await expect(db.insert(schema.billingLineItems).values(line(over))).rejects.toThrow(
       /breaks its type's shape/,
+    );
+  });
+
+  it("rejects an adjustment line with no admin_audit_log_id (table CHECK)", async () => {
+    const db = await seeded();
+    const unaudited = line({ type: "adjustment", recoveredPaymentId: null, amountCents: -500 });
+    await expect(db.insert(schema.billingLineItems).values(unaudited)).rejects.toThrow(
+      /constraint/i,
     );
   });
 

@@ -66,17 +66,16 @@ export interface EmailStepContext {
   currency: string;
   /** failed_payments.plan_name, raw: what the payment was for. */
   purchase?: string | null;
-  /** Merchant name for the copy's voice, with a readable fallback ("your subscription"). NOT the From header: see senderName. */
+  /** For the copy's voice, with a readable fallback ("your subscription"). Not the From header: see senderName. */
   merchantName: string;
-  /** The merchant's configured `sender_name`, raw, for the From header only. Kept separate from merchantName
-   *  so the copy fallback never leaks into the From header. */
+  /** The raw `sender_name`, for the From header only, so merchantName's fallback never leaks into it. */
   senderName: string | null;
-  /** The connection's `reply_to_email`, raw, for Reply-To only; unset means a reply goes to the From. */
+  /** For Reply-To only; unset means a reply goes to the From. */
   replyTo?: string | null;
   /** The connection's own verified sending address, when it has one. */
   sendFrom?: string | null;
-  /** The merchant's own page for changing a card, which the link opens instead of /p/:token when this payment's
-   *  customer is asked for a card. The other kinds are finished on Stripe's pages for that one payment. */
+  /** The merchant's own card page, opened instead of /p/:token when this payment's customer is asked for a
+   *  card. The other kinds are finished on Stripe's pages. */
   updatePageUrl?: string | null;
   voiceDescription?: string | null;
   /** Merchant-context fields carried to the generation prompt. */
@@ -95,7 +94,7 @@ export interface EmailStepContext {
 }
 
 const TEMPLATE_LABEL_GENERATED = "recovery_dunning";
-/** email_sends.template label for a template-fallback send; distinct so the fallback rate is queryable off email_sends. */
+/** Distinct so the fallback rate is queryable off email_sends. */
 export const TEMPLATE_LABEL_FALLBACK = "recovery_dunning_template";
 
 export function buildRecoveryEmailJob(
@@ -119,7 +118,7 @@ export function buildRecoveryEmailJob(
     sendFrom: ctx.sendFrom ?? null,
     subject: copy.subject,
     bodyHtml: copy.bodyHtml,
-    // Pixel and trap travel beside the body; templates.ts places them in the HTML part only.
+    // templates.ts places these in the HTML part only.
     tracking: { openUrl: extras.openUrl, honeypotUrl: extras.honeypotUrl },
     template: extras.usedTemplate ? TEMPLATE_LABEL_FALLBACK : TEMPLATE_LABEL_GENERATED,
     unsubscribeToken: extras.unsubscribeToken,
@@ -131,17 +130,17 @@ export function buildRecoveryEmailJob(
   };
 }
 
-/** Map a dispatch result to the SendAttempt the email decider reads. A suppressed recipient is a terminal success. */
+/** A suppressed recipient is a terminal success. */
 export function sendResultToAttempt(result: EmailJobResult): SendAttempt {
-  // `duplicate` is ok: the claim was already taken for this key, so the mail is accounted for. Reporting it
-  // as a failure would retry with a fresh key (`stepId:attemptCount`) and send the very email the claim prevents.
+  // `duplicate` is ok: the claim for this key is taken. Reporting failure would retry with a fresh key and send
+  // the very email the claim prevents.
   if (result.status === "sent" || result.status === "suppressed" || result.status === "duplicate") {
     return { ok: true };
   }
   return { ok: false, permanent: false, error: result.error ?? "send failed" };
 }
 
-/** The claim-on-write email-step patch: the state transition, plus the resolved copy cached onto ai_subject/ai_body_html so a backoff retry reuses it. A step in backoff has executed_at NULL, so its transition lands. */
+/** The state transition plus the resolved copy, cached on the step so a backoff retry reuses it. */
 export function buildEmailStepPatch(
   db: Db,
   stepId: string,
@@ -195,8 +194,7 @@ async function defaultPersistEmailPatch(
   await db.batch(records.length > 0 ? ([...records, own] as unknown as [typeof own]) : [own]);
 }
 
-/** The generation input for one step. Pure and exported so the assembly where merchant context is
- *  attached is testable without ANTHROPIC_API_KEY. */
+/** Exported so the merchant context is testable without ANTHROPIC_API_KEY. */
 export function buildGenerateEmailInput(
   updateUrl: string,
   ctx: EmailStepContext,
@@ -238,15 +236,14 @@ export interface EmailStepResult {
   result: string | null;
   usedTemplate: boolean;
   templateReason: TemplateReason | null;
-  /** True when the recipient was suppressed and no mail left. The step still lands as a terminal success,
-   *  but a merchant pressing "Trigger next step now" needs "not emailed, unsubscribed" told apart from
-   *  "emailed". Read-only: the cron ignores this field. */
+  /** The recipient was suppressed and no mail left. Still a terminal success, but a manual "Trigger next step
+   *  now" must report it; the cron ignores this. */
   suppressed: boolean;
   /** Other payments' steps this email replaced, so a run that had already chosen one does not send it. */
   coveredStepIds: string[];
 }
 
-/** What this step's template is built from. The setup page shows a first email with it before any is sent. */
+/** The setup page also shows a first email with this. */
 export function templateInputFor(ctx: EmailStepContext, updateUrl: string): TemplateEmailInput {
   return {
     merchantName: ctx.merchantName,
@@ -261,7 +258,6 @@ export function templateInputFor(ctx: EmailStepContext, updateUrl: string): Temp
   };
 }
 
-/** Build the deterministic fallback for this step, honoring a merchant custom body. */
 function templateCopyFor(
   ctx: EmailStepContext,
   updateUrl: string,
@@ -280,12 +276,9 @@ type ResolvedCopy = {
 };
 
 /**
- * Resolve the copy to send, falling back to the deterministic template when generation cannot produce
- * usable copy: a model outage must not halt recovery or reschedule on the send backoff, since a plain
- * template beats silence. Fallback triggers: generation threw, or the copy fails the brand-voice quality
- * gate (regenerating would likely re-fail, e.g. `timing_leak`, while doubling latency in the 5-minute
- * tick). The gate runs on generated copy before applyCustomBody: a merchant's own body is not policed.
- * Genuine send failures are not handled here and keep their backoff.
+ * Falls back to the template when generation fails or fails the quality gate (regenerating would likely re-fail
+ * and double latency in the 5-minute tick): a model outage must not halt recovery. The gate runs before
+ * applyCustomBody: a merchant's own body is not policed. Send failures keep their backoff.
  */
 async function resolveCopyForSend(
   env: Env,
@@ -302,8 +295,7 @@ async function resolveCopyForSend(
   try {
     generated = await generate(env, updateUrl, ctx);
   } catch {
-    // Swallowed on purpose: the step is not failing, it is sending the template. The fallback is observable
-    // through email_sends.template.
+    // Not a step failure; the fallback is visible through email_sends.template.
     return {
       copy: templateCopyFor(ctx, updateUrl, plan.customBody),
       usedTemplate: true,
@@ -311,8 +303,7 @@ async function resolveCopyForSend(
     };
   }
 
-  // The quality gate: dunning bodies are the only ungrounded AI output with no other backstop (disputes need
-  // merchant approval, the narrative is merchant-read-only).
+  // Dunning bodies are the only ungrounded AI output with no other backstop.
   if (!passesQualityGate(generated) || threatensAccess(generated)) {
     return {
       copy: templateCopyFor(ctx, updateUrl, plan.customBody),
@@ -329,12 +320,9 @@ async function resolveCopyForSend(
 }
 
 /**
- * No dunning email leaves without its update link (a body without it loses the recovery and the
- * billable click while the send succeeds). Fresh copy must link the URL minted for this send exactly;
- * copy read back from the step row may carry a link an earlier attempt minted for the same step that is
- * still live (a token carries its issue time, so a retry's link never matches byte for byte). Failing
- * copy is replaced by the BARE template without the custom body; if that ever fails to link, this
- * throws and nothing is sent.
+ * No dunning email leaves without its update link. Fresh copy must link this send's URL exactly; copy read back
+ * from the step row may carry a still-live link from an earlier attempt (a token carries its issue time, so it
+ * never matches byte for byte). Failing copy is replaced by the bare template; if that does not link, throw.
  */
 async function withUpdateLink(
   env: Env,
@@ -365,8 +353,7 @@ async function withUpdateLink(
   return { copy: template, usedTemplate: true, templateReason: "missing_update_link" };
 }
 
-/** Execute one email step: resolve content -> send via the one send module -> pure decision (with
- *  backoff) -> operational persist. A signing or send failure is a transient failure so the sweep continues. */
+/** A signing or send failure is transient, so the sweep continues. */
 export async function executeEmailStep(
   env: Env,
   ctx: EmailStepContext,
@@ -378,8 +365,8 @@ export async function executeEmailStep(
   const alsoDue = deps.alsoDue ?? loadAlsoDue;
 
   const now = new Date();
-  // Customer emails off: skipped before any AI copy is paid for; not a send failure, so no backoff and no alert.
-  // With both switches off the account's own is the reason given: it is the wider one, and the one to turn on first.
+  // Skipped before any AI copy is paid for; not a send failure, so no backoff or alert. With both switches off
+  // the account's own is the reason given: it is the wider one.
   const skipped = !ctx.liveSendsEnabled
     ? EMAIL_SKIPPED_SENDS_OFF
     : ctx.oneTimeEmailsOff
@@ -413,7 +400,7 @@ export async function executeEmailStep(
   let others: AlsoDuePayment[] = [];
   try {
     const urls = await buildEngagementUrls(env, ctx, baseUrl);
-    // Token signing must succeed before either path: the template needs the same click-tracked CTA.
+    // The template needs the same click-tracked CTA.
     const resolved = await withUpdateLink(
       env,
       ctx,
@@ -429,8 +416,7 @@ export async function executeEmailStep(
       accountId: ctx.accountId,
     });
     others = ctx.dueTogether ? await alsoDue(env, ctx, ctx.dueTogether, now) : [];
-    // A card is given once for all the invoices Stripe charges itself (cron/new-card.ts), so those need no link of
-    // their own.
+    // A card is given once for all the invoices Stripe charges itself (cron/new-card.ts), so those need no link.
     const lines = await Promise.all(
       others.map(async (other) => ({
         ...other,
@@ -440,8 +426,7 @@ export async function executeEmailStep(
             : await clickTrackedPayUrl(env, ctx, baseUrl, other),
       })),
     );
-    // Only the mail carries the list. The step keeps the copy without it: a later attempt or a resend must not name a
-    // payment that has been settled since.
+    // Only the mail carries the list: a later attempt or resend must not name a payment settled since.
     const mailed = {
       ...resolved.copy,
       bodyHtml: withAlsoDue(resolved.copy.bodyHtml, baseUrl, ctx, lines),
@@ -458,7 +443,7 @@ export async function executeEmailStep(
     suppressed = sendResult.status === "suppressed";
     attempt = sendResultToAttempt(sendResult);
   } catch (err) {
-    // Isolate: a signing or send throw is a transient failure for this step only; it must not halt the sweep.
+    // Transient for this step only; it must not halt the sweep.
     attempt = {
       ok: false,
       permanent: false,
@@ -476,7 +461,7 @@ export async function executeEmailStep(
     resolvedCopy,
     carried.length > 0 ? { accountId: ctx.accountId, payments: carried, at: now } : undefined,
   );
-  // Slack after the step is persisted, only on a successful send; a Slack failure cannot unwind the send.
+  // After the step is persisted; a Slack failure cannot unwind the send.
   if (attempt.ok) {
     await notifySlack(env, ctx, { type: "email_sent", stepType: ctx.stepType });
   } else if (patch.result === "email_failed") {

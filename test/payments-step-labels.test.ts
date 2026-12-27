@@ -1,13 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Db } from "~/db";
-import { accounts, failedPayments, recoverySteps } from "~/db/schema";
+import { recoverySteps } from "~/db/schema";
 import { authContext } from "~/lib/auth/context";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
+import { addAccount, addFailedPayment } from "./helpers/seed";
 import { createInMemoryDb, runStatement } from "./helpers/inmemory-db";
-
-// The payment detail loader never carries a raw email body.
 
 const harness = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("~/db", async (importOriginal) => ({
@@ -28,26 +27,11 @@ describe("the payment detail loader", () => {
   beforeEach(() => {
     ({ sqlite, db } = createInMemoryDb());
     harness.db = db;
-    runStatement(sqlite, db.insert(accounts).values({ id: A, name: "Alpha" }));
+    addAccount(sqlite, { id: A });
   });
 
   it("carries no raw email body, only the sanitized preview", async () => {
-    runStatement(
-      sqlite,
-      db.insert(failedPayments).values({
-        id: "fp_1",
-        accountId: A,
-        stripeEventId: "evt_1",
-        stripeInvoiceId: "in_1",
-        stripeCustomerId: "cus_1",
-        customerEmail: "jordan@example.com",
-        amountCents: 4999,
-        currency: "usd",
-        declineCategory: "soft",
-        status: "active",
-        detectedAt: new Date(NOW - 3 * DAY),
-      }),
-    );
+    addFailedPayment(sqlite, { accountId: A, detectedAt: new Date(NOW - 3 * DAY) });
     const raw = '<p onclick="steal()">Hi Jordan</p><script>alert("raw-body-marker")</script>';
     runStatement(
       sqlite,

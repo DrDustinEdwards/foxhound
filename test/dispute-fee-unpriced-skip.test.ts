@@ -2,6 +2,7 @@ import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount } from "./helpers/seed";
 
 // A won dispute whose cap could not be converted is skipped by billing until the pricing retry stores
 // its fee, then billed at exactly that fee, never the flat fallback.
@@ -14,7 +15,6 @@ interface SentMessage {
 
 const harness = vi.hoisted(() => ({
   db: null as unknown,
-  sqlite: null as unknown,
   seen: new Set<string>(),
   sent: [] as SentMessage[],
   failQuote: true,
@@ -25,27 +25,11 @@ vi.mock("~/db", async (importOriginal) => ({
   getDb: () => harness.db,
 }));
 
-vi.mock("~/lib/money/execute", () => ({
-  executeMoneyWrite: async (
-    _env: Env,
-    write: { idempotencyKey: string; build: (db: unknown) => unknown[] },
-  ) => {
-    if (harness.seen.has(write.idempotencyKey)) return { applied: false };
-    const sqlite = harness.sqlite as Database.Database;
-    sqlite.exec("BEGIN");
-    try {
-      await (harness.db as { batch: (s: unknown[]) => Promise<unknown> }).batch(
-        write.build(harness.db),
-      );
-      sqlite.exec("COMMIT");
-    } catch (err) {
-      sqlite.exec("ROLLBACK");
-      if (/UNIQUE constraint failed/.test(String(err))) return { applied: false };
-      throw err;
-    }
-    harness.seen.add(write.idempotencyKey);
-    return { applied: true };
-  },
+vi.mock("~/lib/money/execute", async () => ({
+  executeMoneyWrite: (await import("./helpers/inmemory-db")).moneyWriteOn(
+    () => harness.db,
+    () => harness.seen,
+  ),
 }));
 
 vi.mock("~/lib/stripe/client", () => ({
@@ -89,16 +73,11 @@ beforeEach(() => {
   const made = createInMemoryDb();
   sqlite = made.sqlite;
   harness.db = made.db;
-  harness.sqlite = made.sqlite;
   harness.seen = new Set();
   harness.sent = [];
   harness.failQuote = true;
 
-  sqlite
-    .prepare(
-      "INSERT INTO accounts (id, name, created_at, notification_email, live_sends_enabled) VALUES (?, 'Acme', 1000, 'ops@acme.test', 1)",
-    )
-    .run(ACCOUNT);
+  addAccount(sqlite, { id: ACCOUNT, notificationEmail: "ops@acme.test", liveSendsEnabled: true });
   // Won, Foxhound-submitted and approved, but the quote failed at resolution.
   sqlite
     .prepare(
@@ -120,16 +99,13 @@ function disputeLines() {
 
 describe("an unpriced won dispute is skipped until priced, then billed at the stored fee", () => {
   it("skips the win, retries pricing, tells the merchant, then bills exactly the stored fee", async () => {
-    // The run before pricing bills nothing for it, and marks nothing billed.
     await runAccountBilling(env, { accountId: ACCOUNT, nowMs: OCT_RUN.getTime() });
     expect(disputeLines()).toEqual([]);
 
-    // A retry that still cannot get a quote leaves it unpriced and silent.
     const failed = await priceUnpricedDisputeFees(env, new Date(OCT_RUN.getTime() + 86_400_000));
     expect(failed).toMatchObject({ priced: 0, failed: 1 });
     expect(harness.sent).toEqual([]);
 
-    // A retry that gets a quote stores the converted fee and tells the merchant.
     harness.failQuote = false;
     const priced = await priceUnpricedDisputeFees(env, PRICED);
     expect(priced).toMatchObject({ priced: 1, failed: 0 });
@@ -144,11 +120,9 @@ describe("an unpriced won dispute is skipped until priced, then billed at the st
     expect(harness.sent[0].text).toContain("Foxhound fee: £600.00");
     expect(harness.sent[0].text).toContain("This will be invoiced on 2026-11-01.");
 
-    // A second retry finds nothing left to price and sends nothing more.
     expect(await priceUnpricedDisputeFees(env, PRICED)).toMatchObject({ priced: 0, failed: 0 });
     expect(harness.sent).toHaveLength(1);
 
-    // The next run bills the stored fee, never the flat 50,000 fallback.
     await runAccountBilling(env, { accountId: ACCOUNT, nowMs: NOV_RUN.getTime() });
     expect(disputeLines()).toEqual([{ amount: 60_000 }]);
   });

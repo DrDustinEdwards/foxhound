@@ -14,7 +14,7 @@ export const handle: AdminHandle = { page: "Features" };
 
 export const meta = noindexMeta("Features - Foxhound admin");
 
-// Built, and waiting on something before customers can use it.
+// Built, but customers cannot use it yet.
 const NOT_OPEN = OWN_DOMAIN_SENDING_OPEN
   ? []
   : [
@@ -28,7 +28,7 @@ export async function loader() {
   return { facts: await readFeatureFacts() };
 }
 
-/** Every feature, from the same lists /features draws, with where each one shows. */
+/** From the same lists /features draws. */
 export default function AdminFeatures({ loaderData }: Route.ComponentProps) {
   return (
     <div className="cap-stack" data-gap="6">

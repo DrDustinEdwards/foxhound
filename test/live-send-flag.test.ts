@@ -1,9 +1,7 @@
-import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 
-import { accounts } from "~/db/schema";
-
-import { createInMemoryDb, runStatement } from "./helpers/inmemory-db";
+import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount } from "./helpers/seed";
 
 const harness = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("~/db", async (importOriginal) => ({
@@ -24,8 +22,7 @@ async function liveSends(accountId: string | null): Promise<boolean> {
 function seedAccount(over: { liveSendsEnabled?: boolean } = {}) {
   const { sqlite, db } = createInMemoryDb();
   harness.db = db;
-  runStatement(sqlite, db.insert(accounts).values({ id: "acc_1", name: "Acme", ...over }));
-  return { sqlite, db };
+  addAccount(sqlite, { id: "acc_1", ...over });
 }
 
 describe("live-send flag: the column defaults OFF against the real schema", () => {
@@ -35,11 +32,7 @@ describe("live-send flag: the column defaults OFF against the real schema", () =
   });
 
   it("an account switched ON can send", async () => {
-    const { sqlite, db } = seedAccount();
-    runStatement(
-      sqlite,
-      db.update(accounts).set({ liveSendsEnabled: true }).where(eq(accounts.id, "acc_1")),
-    );
+    seedAccount({ liveSendsEnabled: true });
     expect(await liveSends("acc_1")).toBe(true);
   });
 
@@ -49,8 +42,7 @@ describe("live-send flag: the column defaults OFF against the real schema", () =
   });
 
   it("refuses to answer for an account the read did not cover", async () => {
-    // A gate read for one batch of sends must never read "not held" for a job
-    // outside that batch.
+    // A read for one batch must never answer "not held" for a job outside it.
     seedAccount();
     const gates = await SendGates.read(env, [{ to: "buyer@example.com", accountId: "acc_1" }]);
     expect(() => gates.liveSends({ to: "buyer@example.com", accountId: "acc_2" })).toThrow();

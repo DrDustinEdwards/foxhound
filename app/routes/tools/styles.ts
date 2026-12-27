@@ -1,4 +1,4 @@
-// The styles the three interactive tool pages share. One import, so the route files do not repeat it.
+// The styles the three interactive tool pages share.
 import "capsomer/button.css";
 import "capsomer/copy.css";
 import "capsomer/field.css";

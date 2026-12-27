@@ -7,11 +7,7 @@ import { recordOutcome } from "~/lib/engine/outcomes";
 
 import { WINBACK_STATUS } from "./winback";
 
-// A win-back reactivation, recorded from the Checkout Session Stripe reports back through the webhook.
-
-/** The statuses a reactivation may claim FROM. `exhausted` is included because
- *  step 3's own send flips the sequence terminal, so the customer who acts on
- *  the last email arrives with the sequence already exhausted. */
+/** `exhausted` is included: step 3's own send makes it terminal before the customer can act on that email. */
 export const WINBACK_REACTIVATABLE_STATUSES: readonly string[] = [
   WINBACK_STATUS.ACTIVE,
   WINBACK_STATUS.EXHAUSTED,
@@ -25,8 +21,7 @@ interface WinbackSequenceForReactivation {
   status: string;
 }
 
-/** Read the sequence this reactivation names, scoped to the webhook's account
- *  so a metadata value from another merchant resolves to nothing. */
+/** Scoped to the webhook's account, so another merchant's metadata value resolves to nothing. */
 async function loadReactivatableSequence(
   db: Db,
   accountId: string,
@@ -46,11 +41,9 @@ async function loadReactivatableSequence(
   return rows[0] ?? null;
 }
 
-/** THE CLAIM. Returns whether this call took the claim. */
+/** True when this call took the claim. */
 async function claimWinbackReactivation(db: Db, sequenceId: string, now: Date): Promise<boolean> {
-  // The UPDATE says itself whether it matched (RETURNING), so the claim never
-  // rests on a re-read of reactivated_at: two deliveries in the same
-  // millisecond would both read their own `now` back and both send.
+  // RETURNING, not a re-read of reactivated_at: two deliveries in one millisecond would both see their own `now`.
   const claimed = await db
     .update(winBackSequences)
     .set({ status: WINBACK_STATUS.REACTIVATED, reactivatedAt: now, resolvedAt: now })
@@ -69,7 +62,7 @@ function daysSinceCancel(createdAt: Date, now: Date): number {
   return Math.floor((now.getTime() - createdAt.getTime()) / DAY_MS);
 }
 
-/** The reactivation's outcome row, idempotent on the sequence: a repeat is a no-op. */
+/** Idempotent on the sequence. */
 function recordReactivationOutcome(
   env: Env,
   sequence: WinbackSequenceForReactivation,
@@ -95,7 +88,7 @@ export type ReactivationOutcome =
   | { status: "already_handled"; sequenceId: string }
   | { status: "duplicate"; sequenceId: string };
 
-/** Claim the sequence and record the outcome. Never null, so a refusal and a swallowed failure cannot look alike. */
+/** Never null, so a refusal and a swallowed failure cannot look alike. */
 export async function reactivateWinbackSequence(
   env: Env,
   input: { accountId: string; sequenceId: string; now: Date },
@@ -104,8 +97,7 @@ export async function reactivateWinbackSequence(
   const sequence = await loadReactivatableSequence(db, input.accountId, input.sequenceId);
   if (!sequence) return { status: "not_found" };
   if (!WINBACK_REACTIVATABLE_STATUSES.includes(sequence.status)) {
-    // The claim and the outcome are two writes. A run that died between them left a reactivated
-    // sequence with no outcome, and its redelivery lands here: record it (a no-op when it exists).
+    // A run that died between the claim and the outcome lands here on redelivery: record it (else a no-op).
     if (sequence.status === WINBACK_STATUS.REACTIVATED) {
       await recordReactivationOutcome(env, sequence, input.now);
     }

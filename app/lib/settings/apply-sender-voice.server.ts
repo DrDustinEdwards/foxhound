@@ -18,12 +18,11 @@ import { type ApplyResult, type WriteTrace, commit } from "./apply.server";
 interface SenderNameState {
   connectionId: string;
   senderName: string | null;
-  /** Present only when the caller sent the field. */
+  /** Only when the caller sent the field. */
   replyToEmail?: string | null;
   updatePageUrl?: string | null;
 }
 
-/** The sender name, and the reply-to address and the card page's address when the caller sends them, on one connection. */
 export async function applySenderName(
   db: Db,
   accountId: string,
@@ -112,12 +111,11 @@ interface BrandVoiceState {
   expired: string | null;
   network: string | null;
   fraud: string | null;
-  /** The merchant's own past emails, as they will be read back. */
+  /** As they will be read back. */
   samples: string[];
 }
 
-/** The five voice columns, keyed the way callers name them and valued the way
- *  the trace records them. Naming each one IS the allowlist. */
+/** Naming each column IS the allowlist. */
 const BRAND_VOICE_COLUMNS = {
   general: "brand_voice",
   soft: "brand_voice_soft",
@@ -128,14 +126,9 @@ const BRAND_VOICE_COLUMNS = {
 
 type BrandVoiceKey = keyof typeof BRAND_VOICE_COLUMNS;
 
-/** One sentence for both refusals, and it is the form's own. */
 const NO_CONNECTION_FOR_VOICE = "Connect Stripe before setting a brand voice.";
 
-/**
- * The general voice plus the four decline-category voices, on one connection. ABSENT MEANS LEAVE
- * ALONE; EMPTY MEANS CLEAR: a tool caller can omit a key, and omission must not wipe what the
- * merchant set in the UI.
- */
+/** ABSENT MEANS LEAVE ALONE; EMPTY MEANS CLEAR: an omitted tool argument must not wipe what was set in the UI. */
 export async function applyBrandVoice(
   db: Db,
   accountId: string,
@@ -146,8 +139,7 @@ export async function applyBrandVoice(
     expired?: unknown;
     network?: unknown;
     fraud?: unknown;
-    /** The pasted past emails, one string per box. Absent leaves them alone;
-     *  a list of empty boxes clears them. */
+    /** Absent leaves them alone; a list of empty boxes clears them. */
     samples?: unknown;
   },
   trace?: WriteTrace,
@@ -155,7 +147,6 @@ export async function applyBrandVoice(
   const connectionId = typeof input.connectionId === "string" ? input.connectionId.trim() : "";
   if (!connectionId) return { ok: false, error: NO_CONNECTION_FOR_VOICE };
 
-  // The ownership check and the read of the current voices are one query.
   const found = await db
     .select({
       general: stripeConnections.brandVoice,

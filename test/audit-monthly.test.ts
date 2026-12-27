@@ -13,13 +13,13 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { accounts, auditDigestRuns, auditRuns } from "~/db/schema";
 import { loggedRuns, runJob } from "./helpers/cron";
+import { addAccount } from "./helpers/seed";
 
 interface Delivery {
   body: unknown;
   attempts?: number;
 }
 
-/** One batch into the real consumer entry. Returns what each message was told. */
 async function deliver(e: Env, deliveries: Delivery[]) {
   const verdicts: ("ack" | "retry" | "none")[] = deliveries.map(() => "none");
   const messages = deliveries.map((d, i) => ({
@@ -82,7 +82,6 @@ describe("the cron enqueues one message per opted-in account and audits nothing 
         cronRunId: cronRunId(CRON_NAME, runs[0]!.started_at),
       });
     }
-    // The cron itself touched no Stripe account, wrote no claim or audit, mailed nobody.
     expect(stripeCalls.n).toBe(0);
     expect(await db.select().from(auditDigestRuns)).toHaveLength(0);
     expect(await db.select().from(auditRuns)).toHaveLength(0);
@@ -90,15 +89,8 @@ describe("the cron enqueues one message per opted-in account and audits nothing 
   });
 
   it("enqueues in sendBatch calls of at most 100, Cloudflare's per-call limit", async () => {
-    const { db, env, queue } = setup();
-    for (let i = 0; i < 250; i += 1) {
-      await db.insert(accounts).values({
-        id: `acct_${String(i).padStart(3, "0")}`,
-        name: `n${i}`,
-        auditAutoRun: true,
-        createdAt: NOW,
-      });
-    }
+    const { sqlite, env, queue } = setup();
+    for (let i = 0; i < 250; i += 1) addAccount(sqlite, { id: `acct_${i}`, auditAutoRun: true });
 
     await runCron(env);
 
@@ -172,7 +164,6 @@ describe("the consumer audits the one account its message names", () => {
   });
 
   it("an insert error with no row behind it is retried, not acked as a duplicate", async () => {
-    // A transient D1 failure on the claim insert must retry, not ack as a duplicate.
     const { db, env, queue, delivered } = setup();
     await seedAccount(db, "a_on");
     await runCron(env);
@@ -223,7 +214,6 @@ describe("the consumer audits the one account its message names", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0].key).toBe(CRON_NAME);
 
-    // Nothing was ever mailed to the merchant, and the row was never retaken.
     expect(delivered.filter((to) => to === "a_on@merchant.test")).toEqual([]);
     const alert = messages.find((m) => m.to !== "a_on@merchant.test");
     expect(alert?.text).toContain("may not have been sent");

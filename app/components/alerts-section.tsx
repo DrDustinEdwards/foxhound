@@ -32,7 +32,7 @@ import {
 } from "~/lib/settings/alert-metrics";
 import type { AlertActionResult, loadAlertsSection } from "~/lib/settings/alerts-section.server";
 
-// The alerts part of /settings/notifications. The nightly evaluator (evaluateAlerts) reads alerts and writes alert_history; this is the UI that creates the rows. Email or Slack channel (Slack disabled until a webhook is saved). A failed action is shown, never silently reverted.
+// Creates the rows the nightly evaluator (evaluateAlerts) reads. A failed action is shown, never silently reverted.
 
 function formatDateTime(at: Date): string {
   return formatDate(at, { style: "medium", time: true, zoneName: true }) ?? "";
@@ -220,7 +220,7 @@ export function AlertsSection({
   );
 }
 
-/** On and Off status control on Capsomer's Switch: a real switch with its word beside it, named for its alert. Changing it posts the toggle at once. The switch follows the stored value, so a refused change (the demo, a failed write) springs back. */
+/** The switch follows the stored value, so a refused change (the demo, a failed write) springs back. */
 function AlertSwitch({
   id,
   enabled,
@@ -251,7 +251,6 @@ function AlertSwitch({
 /** "Drops below" first and chosen; the evaluator's enum lists "above" first, so the page orders its own copy. */
 const DIRECTION_ORDER: readonly AlertDirection[] = ["below", "above"];
 
-/** The "Create a new alert" form, nested in the first card: Metric, Direction, Threshold, Label. The metric is held in state so the threshold shows the currency sign for a money metric and its placeholder follows the metric. */
 function CreateAlertForm({
   busy,
   error,

@@ -134,9 +134,6 @@ describe("hardStripTimingWords", () => {
   });
 });
 
-/** Both seams, driven the same way. `firstUser` is the user message the first
- *  call must carry, so the retry is proven to be the SAME prompt plus the
- *  instruction. */
 const SEAMS = [
   {
     name: "dunning (generateDunningEmail)",
@@ -179,7 +176,6 @@ describe.each(SEAMS)("retry and hard strip on the $name seam", (seam) => {
     expect(firstUser).toBe(seam.firstUser());
     expect(retryUser).toBe(seam.firstUser() + TIMING_RETRY_INSTRUCTION);
     expect(retryUser).toContain("ADDITIONAL INSTRUCTION:");
-    // The same system prompt (or none, on win-back) goes out both times.
     expect(harness.calls[1].system).toEqual(harness.calls[0].system);
     // The rewrite gets one attempt: the retry layer's attempts are the first
     // call's, so a generation is never retried calls times rewrites.

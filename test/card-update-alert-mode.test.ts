@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 
 // /p/:token alert mode (an expiring-card alert, no failed payment): it must record no attribution signal.
 
@@ -78,14 +79,8 @@ beforeEach(() => {
   harness.invoice = null;
   harness.invoiceReads = [];
   harness.subscriptionStatus = "past_due";
-  sqlite
-    .prepare("INSERT INTO accounts (id, name, created_at) VALUES (?, 'Acme', 1000)")
-    .run(ACCOUNT);
-  sqlite
-    .prepare(
-      "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, stripe_access_token, connected_at, created_at) VALUES ('c1', ?, 'acct_s', 1, 'cipher', 1000, 1000)",
-    )
-    .run(ACCOUNT);
+  addAccount(sqlite);
+  addConnection(sqlite, { id: "c1", stripeUserId: "acct_s", stripeAccessToken: "cipher" });
 });
 
 function seedAlert(
@@ -104,12 +99,17 @@ function seedAlert(
     );
 }
 
-function seedFailedPayment(id = "fp_1", status = "active"): void {
-  sqlite
-    .prepare(
-      "INSERT INTO failed_payments (id, account_id, stripe_event_id, stripe_invoice_id, stripe_customer_id, customer_email, amount_cents, currency, decline_category, status, detected_at, stripe_connection_id, subscription_id) VALUES (?, ?, 'evt', 'in_1', 'cus_fp', 'buyer@acme.test', 9900, 'usd', 'expired', ?, 1000, 'c1', 'sub_1')",
-    )
-    .run(id, ACCOUNT, status);
+function seedFailedPayment(status = "active", kind = "invoice"): void {
+  addFailedPayment(sqlite, {
+    stripeInvoiceId: "in_1",
+    stripeCustomerId: "cus_fp",
+    amountCents: 9900,
+    declineCategory: "expired",
+    status,
+    kind,
+    stripeConnectionId: "c1",
+    subscriptionId: "sub_1",
+  });
 }
 
 async function load(token: string, search = ""): Promise<Record<string, unknown>> {
@@ -202,13 +202,13 @@ describe("the failed-payment mode", () => {
   });
 
   it("a payment whose sequence ran out is still owed, so its link still takes a card", async () => {
-    seedFailedPayment("fp_1", "failed_unrecovered");
+    seedFailedPayment("failed_unrecovered");
     const token = await signCardUpdateToken(ENV, { failedPaymentId: "fp_1", accountId: ACCOUNT });
     expect(await load(token)).toMatchObject({ state: "ready", amountCents: 9900 });
   });
 
   it("opens no card session for a subscription that has ended", async () => {
-    seedFailedPayment("fp_1", "failed_unrecovered");
+    seedFailedPayment("failed_unrecovered");
     harness.subscriptionStatus = "canceled";
     const token = await signCardUpdateToken(ENV, { failedPaymentId: "fp_1", accountId: ACCOUNT });
     const res = (await action({
@@ -221,7 +221,7 @@ describe("the failed-payment mode", () => {
   });
 
   it("still reports a resolved payment as resolved", async () => {
-    seedFailedPayment("fp_1", "recovered");
+    seedFailedPayment("recovered");
     const token = await signCardUpdateToken(ENV, { failedPaymentId: "fp_1", accountId: ACCOUNT });
     expect(await load(token)).toEqual({ state: "resolved", merchantName: "Acme" });
   });
@@ -229,8 +229,7 @@ describe("the failed-payment mode", () => {
 
 describe("an invoice the customer pays by hand", () => {
   async function handPaidToken(): Promise<string> {
-    seedFailedPayment();
-    sqlite.prepare("UPDATE failed_payments SET kind = 'hand_paid_invoice' WHERE id = 'fp_1'").run();
+    seedFailedPayment("active", "hand_paid_invoice");
     return signCardUpdateToken(ENV, { failedPaymentId: "fp_1", accountId: ACCOUNT });
   }
 

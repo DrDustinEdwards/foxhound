@@ -9,10 +9,8 @@ import type { EnrichedLineItem, FreeLedgerEntry } from "~/lib/billing/queries.se
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { ATTRIBUTION_KIND_LABELS, BADGE_PILL, formatStepType } from "~/lib/recovery/labels";
 
-// The shared "action -> recovery -> fee" chain rendering (DESIGN.md flagship
-// surface 1), reused by /billing (the whole-account ledger) and
-// /billing/invoices/:id (one invoice's own lines). Read-only: renders exactly
-// what the billing engine already stored, never recomputes an amount.
+// Shared by /billing and /billing/invoices/:id. Renders exactly what the billing engine stored, never
+// recomputes an amount.
 
 function Header({
   typeLabel,
@@ -40,7 +38,6 @@ function Header({
   );
 }
 
-/** One billed line item, chained to its evidence. */
 export function LedgerLineItemRow({ entry }: { entry: EnrichedLineItem }) {
   const { lineItem, recoveredPayment, creditedStepType, dispute, adminAuditEntry } = entry;
   const typeLabel =

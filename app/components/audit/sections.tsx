@@ -37,13 +37,11 @@ import { recoveryRateClassName } from "~/lib/dashboard/recovery-rate";
 import { plural } from "@drdustinedwards/site-helpers/text";
 import { listText } from "capsomer/behavior/hooks";
 
-// The audit's render sections, shared by the live /audit/results and a saved run at /audit/results/:id.
-// ONE LINE PER CURRENCY: each money figure is its totals per currency, stacked as /billing stacks its totals.
-// THE NULL: every figure is number | null and says "could not be read" rather than a zero, so a failed Stripe read never reads as a merchant with no disputes.
-// THE RECOVERABLE ESTIMATE is a fixed share (AUDIT_RECOVERY_ESTIMATE_PCT) of the failed invoices and failed one-time payments the run read, with its count-up; the line under the figure names it as an assumption and quotes no outside range, which would need a sourced page and date.
-// Not rendered: "Platform median" churn figures, which have no source and no Foxhound ledger behind them.
+// Shared by the live /audit/results and a saved run at /audit/results/:id.
+// Money is totaled per currency. A figure that could not be read says so, never zero.
+// The recoverable estimate is a fixed share (AUDIT_RECOVERY_ESTIMATE_PCT), labeled as an assumption: quoting an outside range would need a sourced, dated page.
 
-/** A labeled card holding one paragraph. Renders nothing when there is no summary. Shared with /audit/dashboard. */
+/** Renders nothing when there is no summary. Shared with /audit/dashboard. */
 export function AuditSummary({ summary }: { summary: string | null }) {
   if (!summary) return null;
   return (
@@ -66,7 +64,7 @@ export function AuditTruncationNote({ truncatedReads }: { truncatedReads: string
   );
 }
 
-/** Only categories with money show. The four breakdown rows, then the two categories Foxhound's classifier adds, each with its own row so the rows sum to the total. Typed on DeclineCategory, so a seventh category cannot be left out. */
+/** Includes the two categories Foxhound's classifier adds, so the rows sum to the total; typed on DeclineCategory so none can be left out. */
 const BREAKDOWN_ROWS: Record<DeclineCategory, string> = {
   soft: "Soft declines",
   expired: "Expired cards",
@@ -104,7 +102,6 @@ function CardUpdaterRow({ cardUpdater }: { cardUpdater: AuditRunView["cardUpdate
   );
 }
 
-/** Up to four months of cards expiring, the peak month marked. Drawn by Enarratio. */
 function ExpiringCardsTimeline({ expiresByMonth }: { expiresByMonth: Record<string, number> }) {
   const months = expiringCardsMonths(expiresByMonth);
   if (months.length === 0) return null;
@@ -115,10 +112,7 @@ function ExpiringCardsTimeline({ expiresByMonth }: { expiresByMonth: Record<stri
   );
 }
 
-/**
- * One kind of failed payment: its total and count, whatever the caller puts under them, then the decline breakdown.
- * Unread says so, and a run stored before the audit measured the kind says that instead: neither is ever a zero.
- */
+/** Unread, and a run stored before the audit measured this kind, each say so: neither is ever a zero. */
 function FailedPayments({
   label,
   unit,
@@ -195,7 +189,7 @@ export function AuditRecoverySection({
   return (
     <div className="fh-mb-5-5">
       <Panel
-        title="Revenue Leaking Now" // A signed-out visitor gets one next step at the foot of the page instead.
+        title="Revenue Leaking Now"
         footer={
           ctaState === "active" ? (
             <ButtonLink to="/recovery/dashboard">View Recovery dashboard</ButtonLink>
@@ -266,7 +260,7 @@ export function AuditRecoverySection({
   );
 }
 
-/** The figure counts up from zero over 600ms (Capsomer's count-up). The server renders the final figure. */
+/** Counts up from zero (Capsomer's count-up). The server renders the final figure. */
 function RecoverableEstimate({
   totals,
   of,
@@ -302,7 +296,6 @@ function RecoverableEstimate({
   );
 }
 
-/** The estimate's totals: the assumed share of each currency's failed payments. */
 export function recoverableTotals(failed: MoneyTotals): MoneyTotals {
   return failed.map((t) => ({
     currency: t.currency,

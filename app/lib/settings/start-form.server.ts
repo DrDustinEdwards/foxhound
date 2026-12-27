@@ -12,10 +12,7 @@ export type StartField = "senderName" | "replyToEmail" | "notificationEmail";
 
 export type StartResult = { ok: true } | { ok: false; error: string; field?: StartField };
 
-/**
- * /setup's Start recovering: saves every box on the page, then turns recovery on. The switch is last, so a box that is
- * refused starts nothing. The other customer emails keep what the account has (on, unless it turned one off).
- */
+/** The switch is written last, so a refused box starts nothing. Other customer emails keep what the account has. */
 export async function startRecovery(
   env: Env,
   db: Db,

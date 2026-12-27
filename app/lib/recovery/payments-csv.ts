@@ -3,8 +3,7 @@ import { toCsv } from "@dustinedwards/site-runtime/csv";
 import { moneyInputValue } from "@dustinedwards/site-runtime/money";
 import { NO_CUSTOMER_EMAIL_CELL, paymentKindLabel } from "./payment-kind";
 
-// The /recovery/payments CSV export. The export route re-runs that query server side, scoped to the
-// account.
+// The export route re-runs the page's query server side, scoped to the account.
 
 const CSV_HEADER = [
   "Customer Name",
@@ -28,9 +27,7 @@ export interface PaymentStepCounts {
   total: number;
 }
 
-/** Build the full CSV text (header + one row per payment) for a set of
- *  already-filtered failed payments. A payment missing from `stepCounts` has
- *  no steps. */
+/** A payment missing from `stepCounts` has no steps. */
 export function buildPaymentsCsv(
   payments: FailedPaymentRow[],
   stepCounts: ReadonlyMap<string, PaymentStepCounts> = new Map(),

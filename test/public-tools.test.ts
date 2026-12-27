@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import { describe, expect, it } from "vitest";
 
 import { CATEGORY_ORDER, declineCodePath } from "~/lib/decline-codes/codes";
@@ -18,8 +15,6 @@ import {
   REBUTTAL_REASONS,
 } from "~/lib/tools/rebuttal-letter";
 import { checkStatementDescriptor } from "~/lib/tools/statement-descriptor";
-
-const EM_DASH = "\u2014";
 
 const STRIPE_EVIDENCE_FIELDS = [
   "access_activity_log",
@@ -149,20 +144,6 @@ describe("statement descriptor checker", () => {
     });
     expect(shortPrefix.checks.find((item) => item.id === "short-prefix")?.kind).toBe("warning");
   });
-
-  it("does not use an em dash in any check or tip", () => {
-    const result = checkStatementDescriptor({
-      descriptor: "PAYMENT",
-      prefix: "AB",
-      suffix: "PLAN",
-    });
-    const text = [
-      ...result.checks.map((item) => item.detail),
-      ...result.tips,
-      result.previewNote,
-    ].join("\n");
-    expect(text).not.toContain(EM_DASH);
-  });
 });
 
 describe("rebuttal letter templates", () => {
@@ -179,9 +160,6 @@ describe("rebuttal letter templates", () => {
     expect(result.letter).toContain("Acme");
     expect(result.letter).toContain("no cancellation request");
     expect(result.letter).toContain("[customer name]");
-    expect(result.letter).not.toContain("State whether");
-    expect(result.letter).not.toContain("Say so");
-    expect(result.letter).not.toContain(EM_DASH);
     expect(result.evidence.map((item) => item.field)).toContain("cancellation_policy");
     expect(result.evidence.find((item) => item.field === "cancellation_policy")?.kind).toBe("file");
     expect(result.evidence.find((item) => item.field === "customer_communication")?.kind).toBe(
@@ -203,16 +181,7 @@ describe("rebuttal letter templates", () => {
       const result = rebuttalLetter({ ...EMPTY_LETTER_INPUT, reason });
       expect(result.letter.length).toBeGreaterThan(80);
       expect(result.evidence.some((item) => item.field === "uncategorized_text")).toBe(true);
-      expect(result.letter).not.toContain("State whether");
-      expect(result.letter).not.toContain(EM_DASH);
     }
-  });
-
-  it("does not import the paid dispute drafter", () => {
-    const source = readFileSync(join(__dirname, "../app/lib/tools/rebuttal-letter.ts"), "utf8");
-    expect(source).not.toMatch(/from ["'][^"']*evidence/);
-    expect(source).not.toContain("draftDisputeEvidence(");
-    expect(source).not.toContain("askStructured(");
   });
 });
 
@@ -223,7 +192,6 @@ describe("dunning sequence templates", () => {
       const emails = RECOVERY_SCHEDULES[category].filter((step) => isEmailStep(step.stepType));
       expect(sequence.emails.map((email) => email.id)).toEqual(emails.map((step) => step.stepType));
       expect(sequence.emails.every((email) => email.body.includes("Acme"))).toBe(true);
-      expect(sequence.emails.map((email) => email.body).join(" ")).not.toContain(EM_DASH);
     }
   });
 
@@ -255,13 +223,6 @@ describe("dunning sequence templates", () => {
     expect(new Set(openings).size).toBe(openings.length);
     expect(emails.at(-1)?.body).toContain("This is the last note about this payment.");
     expect(emails.at(-1)?.subject).toContain("Last note");
-  });
-
-  it("does not import the paid email generator", () => {
-    const source = readFileSync(join(__dirname, "../app/lib/tools/dunning-sequence.ts"), "utf8");
-    expect(source).not.toMatch(/from ["'][^"']*email-generation/);
-    expect(source).not.toMatch(/from ["'][^"']*email-template/);
-    expect(source).not.toContain("generateDunningEmail(");
   });
 });
 

@@ -4,10 +4,11 @@ import { fileURLToPath } from "node:url";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 
-import { accounts, adminAuditLog, apiKeys, cronConfig, stripeConnections } from "~/db/schema";
+import { accounts, adminAuditLog, apiKeys, cronConfig } from "~/db/schema";
 import { MCP_TOKEN_PREFIX, MCP_TOKEN_SCOPE } from "~/lib/auth/mcp-tokens";
 
 import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
 // The Admin API: two credentials per call, reads, pause and staging only, every call logged.
 
@@ -67,22 +68,8 @@ async function seed() {
   harness.db = db;
   harness.sqlite = sqlite;
   for (const id of [MERCHANT, OTHER]) {
-    await db.insert(accounts).values({
-      id,
-      name: `Merchant ${id}`,
-      createdAt: NOW,
-      currency: "usd",
-      slackWebhookUrl: WEBHOOK,
-    });
-    await db.insert(stripeConnections).values({
-      id: `sc_${id}`,
-      accountId: id,
-      stripeUserId: `acct_stripe_${id}`,
-      stripeAccessToken: ACCESS_TOKEN,
-      isPrimary: true,
-      connectedAt: NOW,
-      createdAt: NOW,
-    });
+    addAccount(sqlite, { id, currency: "usd", slackWebhookUrl: WEBHOOK });
+    addConnection(sqlite, { accountId: id, stripeAccessToken: ACCESS_TOKEN });
   }
   const mint = async (token: string, scope: string, accountId: string | null, revoked = false) =>
     db.insert(apiKeys).values({

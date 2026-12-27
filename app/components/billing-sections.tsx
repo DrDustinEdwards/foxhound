@@ -29,9 +29,8 @@ import type { CurrencyAmount } from "~/lib/money/totals";
 import { BILLING_RUN_DAY_OF_MONTH, RECOVERY_MATURITY_DAYS } from "~/lib/constants";
 import { formatMoney, formatMoneyShort } from "@dustinedwards/site-runtime/money";
 
-// /billing's sections: each a Panel, each list a row list, each status a Pill. Every number is
-// Foxhound's own engine: rates from the fee constants, the day from the run's cron fields, amounts
-// from the billing preview and the stored invoices. Read-only, apart from the payment method button.
+// Every number is from Foxhound's own engine: rates from the fee constants, amounts from the billing
+// preview and the stored invoices.
 
 const INVOICE_DAY = ordinal(BILLING_RUN_DAY_OF_MONTH);
 
@@ -61,7 +60,7 @@ function Amounts({
   );
 }
 
-/** An inset summary box (bordered, rounded) inside a section. Capsomer has no key-value block for a panel body; this composes one from Foxhound's tokens. */
+/** Capsomer has no key-value block for a panel body, so this composes one. */
 function SummaryBox({ children }: { children: ReactNode }) {
   return <div className="fh-billing-box">{children}</div>;
 }
@@ -97,7 +96,6 @@ function StatusPill({ label, tone }: { label: string; tone: FeeStatusTone }) {
   );
 }
 
-/** "View invoice" (Stripe's hosted invoice, new tab), or the bare invoice id in mono when there is no hosted page. */
 function InvoiceRef({ url, stripeId }: { url: string | null; stripeId: string | null }) {
   if (url) {
     return (
@@ -121,7 +119,7 @@ type FeeRowFields = Pick<
   | "stripeInvoiceId"
 >;
 
-/** One fee row: `lead` and the fee, any credit note issued since against it (PRICING.md rev 5, so a credited fee never reads as simply charged), its status pill and its invoice link. */
+/** Shows any credit note issued against the fee, so a credited fee never reads as simply charged (PRICING.md rev 5). */
 function FeeRow({
   row,
   title,

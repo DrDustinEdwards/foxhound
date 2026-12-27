@@ -35,7 +35,7 @@ import type { Route } from "./+types/sequences";
 import { noindexMeta } from "~/lib/seo/noindex";
 import { markup } from "capsomer/behavior/trusted-html";
 
-// /recovery/sequence: the sections are Capsomer's parts, the chart is Enarratio's, and the numbers and categories are Foxhound's engine (RECOVERY_SCHEDULES, six categories, silent retry first).
+// /recovery/sequence: the numbers and categories are Foxhound's engine (RECOVERY_SCHEDULES).
 
 export const meta = noindexMeta("Sequences - Foxhound");
 
@@ -43,7 +43,7 @@ export async function loader({ context }: Route.LoaderArgs) {
   const { db, accountId } = accountScope(context);
 
   const rawSteps = await listExecutedRecoverySteps(db, accountId);
-  // Sanitize once, here, server-side: the pure aggregation module never touches raw AI HTML (see email-preview.server.ts).
+  // Sanitized server-side: the aggregation module never touches raw AI HTML.
   const steps = rawSteps.map((s) => ({
     ...s,
     aiBodyHtml: s.aiBodyHtml ? sanitizeEmailPreviewHtml(s.aiBodyHtml) : null,
@@ -55,8 +55,7 @@ export async function loader({ context }: Route.LoaderArgs) {
   return { performance, sections };
 }
 
-// The chart draws at the page's content width on the server, then at its
-// measured width in the browser (ChartFrame).
+// The server draws at the content width; the browser redraws at its measured width (ChartFrame).
 const CHART_WIDTH = 1120;
 
 function StatRow({ performance }: { performance: StepPerformanceSummary }) {
@@ -156,7 +155,7 @@ function StepFigures({ card }: { card: StepCard }) {
   );
 }
 
-/** A step's label as its card's title: "Day 1 email" heads its card as "Day 1 Email". */
+/** "Day 1 email" heads its card as "Day 1 Email". */
 function titleCaseStep(label: string): string {
   return label.replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
 }
@@ -170,7 +169,7 @@ function StepCardView({ card }: { card: StepCard }) {
     ) : card.sent > 0 && card.latestSubject ? (
       <>Latest subject: {card.latestSubject}</>
     ) : null;
-  // The figures sit in the body, on the panel's surface, not in its raised header: the rate colors and the subtle text reach 4.5:1 on the surface in both themes and fall short on the dark raised tone.
+  // Figures sit in the body, not the header: the rate colors and subtle text fall short of 4.5:1 on the dark raised tone.
   return (
     <Panel
       level={3}
@@ -189,8 +188,7 @@ function StepCardView({ card }: { card: StepCard }) {
       </div>
       {preview !== null ? (
         <Disclosure summary="Preview latest email">
-          {/* latestBodyHtml is sanitized server-side in the loader before it
-              ever reaches this component (email-preview.server.ts). */}
+          {/* Sanitized server-side in the loader (email-preview.server.ts). */}
           <div
             className="fh-sequence-body fh-small fh-relaxed fh-quiet"
             dangerouslySetInnerHTML={markup(preview)}

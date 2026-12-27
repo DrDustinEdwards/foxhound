@@ -20,8 +20,7 @@ import { readForm } from "@dustinedwards/site-runtime/body";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
-// /settings/audit: the lookback period, which the monthly audit and the signed-in results page read, and the monthly
-// digest. The digest description does not say "written by AI": without a model key it serves the fallback paragraph.
+// /settings/audit. The digest description does not say "written by AI": without a model key it serves the fallback paragraph.
 
 export const meta = noindexMeta("Audit Settings - Foxhound");
 
@@ -41,7 +40,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   } = accountScope(context);
   const form = await readForm(request, BODY_MAX_BYTES);
 
-  // The same write the MCP `set_audit_settings` tool makes. A failed write throws; its message is logged through scrubText (a Drizzle failure repeats its bound parameters).
+  // Logged through scrubText: a Drizzle failure repeats its bound parameters.
   try {
     const result = await applyAuditSettings(db, membership.accountId, {
       lookbackDays: form.get("audit_lookback_days"),
@@ -94,8 +93,8 @@ export default function AuditSettings({ loaderData, actionData }: Route.Componen
                     Monthly, on the 1st. No extra charge.
                   </p>
                 </div>
-                {/* Unchecked posts nothing, which the action reads as off, so
-                    the form works with no script as well. */}
+                {/* Unchecked posts nothing, which the action reads as off. */}
+
                 <Switch
                   label={<span className="cap-sr-only">Monthly audit digest</span>}
                   name="audit_auto_run"

@@ -4,5 +4,5 @@ import { tokenPattern } from "@dustinedwards/site-runtime/log";
  *  open, click and honeypot links, and an invite. */
 export const TOKEN_ROUTES = ["u", "p", "e/o", "e/c", "e/h", "invite"] as const;
 
-/** Those routes and a Carrel preview link, each cut to `/<route>/[token]` in every log line and Sentry event. */
+/** Cut to `/<route>/[token]` in every log line and Sentry event, with Carrel preview links. */
 export const TOKEN_PATH = tokenPattern(TOKEN_ROUTES);

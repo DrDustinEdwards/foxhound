@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import type Stripe from "stripe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { accounts, disputeEvidence, disputes, stripeConnections, type Db } from "~/db";
+import { disputeEvidence, disputes, type Db } from "~/db";
 import {
   MANUAL_CLAIM_EVENT_TYPE,
   importDisputeFromStripe,
@@ -14,11 +14,10 @@ import { type WebhookClaimInput } from "~/lib/webhooks/batches";
 import { buildDisputeIntakeBatch } from "~/lib/webhooks/dispute-batches";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
-// The unique backstop and convergence tests run against real SQLite with the
-// real SerialMoneyCommitter; the importer tests mock Stripe and the money write.
-// An account's token is its Stripe scope: another account's dispute id is not
-// retrievable, so nothing may be written before that lookup fails.
+// An account's token is its Stripe scope: another account's dispute id is not retrievable, so nothing may
+// be written before that lookup fails.
 
 const executeMoneyWrite = vi.fn();
 const disputesRetrieve = vi.fn();
@@ -46,10 +45,7 @@ const ACCOUNT = "acct_manual";
 const CONNECTION = "conn_manual";
 const STRIPE_DISPUTE_ID = "dp_manual_1";
 
-/** A committer wired to real SQLite, applying each batch in a real transaction
- *  so a constraint violation rolls the WHOLE batch back exactly as D1's
- *  batch() does. The seen-set is per-committer, standing in for one account's
- *  DO instance. */
+/** The real serializer over SQLite, each batch one transaction as D1's batch() is. */
 function makeCommitter(sqlite: ReturnType<typeof createInMemoryDb>["sqlite"]) {
   const seen = new Set<string>();
   const attempts = { runBatch: 0 };
@@ -73,15 +69,17 @@ function compile(batch: unknown[]): CompiledStatement[] {
   return batch.map((item) => (item as { toSQL(): CompiledStatement }).toSQL());
 }
 
-async function seed(db: Db) {
-  await db.insert(accounts).values({ id: ACCOUNT, name: "Manual Co", createdAt: NOW });
-  await db.insert(stripeConnections).values({
-    id: CONNECTION,
-    accountId: ACCOUNT,
-    stripeUserId: "acct_stripe_manual",
-    connectedAt: NOW,
-    createdAt: NOW,
-  });
+function seeded(connected = true) {
+  const made = createInMemoryDb();
+  addAccount(made.sqlite, { id: ACCOUNT });
+  if (connected) {
+    addConnection(made.sqlite, {
+      id: CONNECTION,
+      accountId: ACCOUNT,
+      stripeAccessToken: "encrypted",
+    });
+  }
+  return made;
 }
 
 /** The intake batch for one dispute, under whichever claim the caller names. */
@@ -119,9 +117,7 @@ const manualClaim: WebhookClaimInput = {
 
 describe("the unique backstop", () => {
   it("fires directly on a second row with the same stripe_dispute_id", async () => {
-    // Hit the constraint directly: two INSERTs, no batch, no committer.
-    const { sqlite, db } = createInMemoryDb();
-    await seed(db);
+    const { sqlite } = seeded();
     const insert = (rowId: string) =>
       sqlite
         .prepare(
@@ -149,8 +145,7 @@ describe("the unique backstop", () => {
 
 describe("intake", () => {
   it("keeps the evidence the dispute already held at Stripe, marked as Stripe's", async () => {
-    const { db } = createInMemoryDb();
-    await seed(db);
+    const { db } = seeded();
     await db.batch(intake(db, manualClaim, "dsp_1") as never);
     expect(await db.select().from(disputeEvidence)).toMatchObject([
       { fieldName: "access_activity_log", fieldValue: "12 logins", fromStripe: true },
@@ -159,9 +154,8 @@ describe("intake", () => {
 });
 
 describe("two imports of one dispute converge on one row", () => {
-  async function setup() {
-    const fixture = createInMemoryDb();
-    await seed(fixture.db);
+  function setup() {
+    const fixture = seeded();
     return { ...fixture, ...makeCommitter(fixture.sqlite) };
   }
 
@@ -170,16 +164,10 @@ describe("two imports of one dispute converge on one row", () => {
   }
 
   it("double click: manual then manual", async () => {
-    const { db, committer, attempts } = await setup();
+    const { db, committer, attempts } = setup();
     const click = (rowId: string) => ({
       idempotencyKey: manualImportClaimKey(STRIPE_DISPUTE_ID),
-      statements: compile(
-        intake(
-          db,
-          { ...manualClaim, stripeEventId: manualImportClaimKey(STRIPE_DISPUTE_ID) },
-          rowId,
-        ),
-      ),
+      statements: compile(intake(db, manualClaim, rowId)),
     });
 
     const first = await committer.commit(click("dsp_click_1"));
@@ -218,21 +206,7 @@ describe("the shared Stripe.Dispute mapping", () => {
   });
 });
 
-async function envWithConnection(connected: boolean): Promise<Env> {
-  const { db } = createInMemoryDb();
-  await db.insert(accounts).values({ id: ACCOUNT, name: "Manual Co", createdAt: NOW });
-  if (connected) {
-    await db.insert(stripeConnections).values({
-      id: "conn_1",
-      accountId: ACCOUNT,
-      stripeUserId: "acct_stripe_manual",
-      stripeAccessToken: "encrypted",
-      connectedAt: NOW,
-      createdAt: NOW,
-    });
-  }
-  return { DB: db } as unknown as Env;
-}
+const envWithConnection = (connected: boolean) => ({ DB: seeded(connected).db }) as unknown as Env;
 
 beforeEach(() => {
   executeMoneyWrite.mockReset();
@@ -244,7 +218,7 @@ beforeEach(() => {
 
 describe("importDisputeFromStripe", () => {
   it("imports a dispute on this account and keys the write on the dispute id", async () => {
-    const env = await envWithConnection(true);
+    const env = envWithConnection(true);
     disputesRetrieve.mockResolvedValue({
       id: "dp_mine",
       charge: "ch_1",
@@ -269,7 +243,7 @@ describe("importDisputeFromStripe", () => {
   });
 
   it("reports already_imported rather than an error when the write is a no-op", async () => {
-    const env = await envWithConnection(true);
+    const env = envWithConnection(true);
     disputesRetrieve.mockResolvedValue({
       id: "dp_mine",
       charge: "ch_1",
@@ -287,7 +261,7 @@ describe("importDisputeFromStripe", () => {
   });
 
   it("404s on another account's dispute id and writes nothing", async () => {
-    const env = await envWithConnection(true);
+    const env = envWithConnection(true);
     disputesRetrieve.mockRejectedValue(
       Object.assign(new Error("No such dispute: dp_someone_else"), { code: "resource_missing" }),
     );
@@ -299,7 +273,7 @@ describe("importDisputeFromStripe", () => {
   });
 
   it("a Stripe failure that is not a 404 is thrown, never reported as not found", async () => {
-    const env = await envWithConnection(true);
+    const env = envWithConnection(true);
     disputesRetrieve.mockRejectedValue(
       Object.assign(new Error("Rate limited"), { statusCode: 429, code: "rate_limit" }),
     );
@@ -310,7 +284,7 @@ describe("importDisputeFromStripe", () => {
   });
 
   it("refuses a malformed id before it ever reaches Stripe", async () => {
-    const env = await envWithConnection(true);
+    const env = envWithConnection(true);
     for (const bad of ["", "ch_123", "dp_", "du_", "dp_1; drop table disputes", "evt_1"]) {
       expect(await importDisputeFromStripe(env, ACCOUNT, bad, NOW)).toEqual({
         status: "invalid_id",
@@ -320,26 +294,19 @@ describe("importDisputeFromStripe", () => {
     expect(executeMoneyWrite).not.toHaveBeenCalled();
   });
 
-  it("accepts the current du_ dispute id, not only the older dp_ one", async () => {
-    const env = await envWithConnection(false);
-    expect(await importDisputeFromStripe(env, ACCOUNT, "du_1UiPP2KFzAcXSFOEbui08rOM", NOW)).toEqual(
-      {
+  it("refuses when the account has no live Stripe connection, for du_ ids as for dp_", async () => {
+    const env = envWithConnection(false);
+    for (const id of ["dp_mine", "du_1UiPP2KFzAcXSFOEbui08rOM"]) {
+      expect(await importDisputeFromStripe(env, ACCOUNT, id, NOW)).toEqual({
         status: "not_connected",
-      },
-    );
-  });
-
-  it("refuses when the account has no live Stripe connection", async () => {
-    const env = await envWithConnection(false);
-    expect(await importDisputeFromStripe(env, ACCOUNT, "dp_mine", NOW)).toEqual({
-      status: "not_connected",
-    });
+      });
+    }
     expect(disputesRetrieve).not.toHaveBeenCalled();
     expect(executeMoneyWrite).not.toHaveBeenCalled();
   });
 
   it("writes nothing for a dispute carrying no charge", async () => {
-    const env = await envWithConnection(true);
+    const env = envWithConnection(true);
     disputesRetrieve.mockResolvedValue({ id: "dp_mine", charge: null, amount: 1, currency: "usd" });
     expect(await importDisputeFromStripe(env, ACCOUNT, "dp_mine", NOW)).toEqual({
       status: "not_found",

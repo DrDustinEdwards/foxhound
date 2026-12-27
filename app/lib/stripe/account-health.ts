@@ -5,10 +5,8 @@ import type Stripe from "stripe";
 import type { EmailNotice } from "~/lib/email/templates";
 import { stripeDate } from "~/lib/stripe/time";
 
-// THE CONNECTED STRIPE ACCOUNT'S OWN HEALTH, read from account.updated. WHY IT MATTERS TO FOXHOUND.
-// Payouts disabled and past-due requirements do not stop a retry, but the money a retry recovers or
-// a won dispute returns sits in Stripe until the merchant acts, and past-due requirements are how
-// Stripe warns that charges are next.
+// The connected account's health, from account.updated. Disabled payouts and past-due requirements do not stop a
+// retry, but recovered money then sits in Stripe, and past-due requirements warn that charges are next.
 
 export interface AccountHealth {
   chargesEnabled: boolean | null;
@@ -18,8 +16,7 @@ export interface AccountHealth {
   currentDeadline: Date | null;
 }
 
-/** The stored fields from one Stripe Account object. A field Stripe left out
- *  stays null, which reads as "not told", never as a problem. */
+/** A field Stripe left out stays null: "not told", never a problem. */
 export function readAccountHealth(account: Stripe.Account): AccountHealth {
   const requirements = account.requirements ?? null;
   const deadline = requirements?.current_deadline ?? null;
@@ -34,10 +31,7 @@ export function readAccountHealth(account: Stripe.Account): AccountHealth {
 
 export type HealthProblem = "charges_disabled" | "payouts_disabled" | "past_due";
 
-/**
- * The problems that are NEW in `next` compared with what was stored. Null before (never told)
- * counts as healthy. Pure.
- */
+/** Problems NEW in `next`. A null stored value counts as healthy. Pure. */
 export function newHealthProblems(prev: AccountHealth, next: AccountHealth): HealthProblem[] {
   const problems: HealthProblem[] = [];
   if (next.chargesEnabled === false && prev.chargesEnabled !== false)
@@ -48,7 +42,7 @@ export function newHealthProblems(prev: AccountHealth, next: AccountHealth): Hea
   return problems;
 }
 
-/** Every problem the stored state shows right now, for the settings warning. Pure. */
+/** For the settings warning. Pure. */
 export function currentHealthProblems(health: AccountHealth): HealthProblem[] {
   return newHealthProblems(
     {
@@ -66,7 +60,7 @@ export function currentHealthProblems(health: AccountHealth): HealthProblem[] {
  *  which shows Stripe's own banner for whatever it needs. */
 export const STRIPE_DASHBOARD_URL = "https://dashboard.stripe.com/";
 
-/** One sentence per problem, each stating only what the event said. Pure. */
+/** Each sentence states only what the event said. Pure. */
 export function healthProblemLines(problems: HealthProblem[], health: AccountHealth): string[] {
   const lines: string[] = [];
   if (problems.includes("charges_disabled")) {
@@ -97,7 +91,7 @@ export function healthProblemLines(problems: HealthProblem[], health: AccountHea
 
 export const ACCOUNT_HEALTH_FROM_NAME = "Foxhound";
 
-/** The merchant notice for the problems that just appeared. Pure. */
+/** Pure. */
 export function accountHealthNotice(
   problems: HealthProblem[],
   health: AccountHealth,
@@ -119,7 +113,7 @@ export function accountHealthNotice(
   };
 }
 
-/** The same notice as one Slack line. Pure. */
+/** Pure. */
 export function accountHealthSlackText(
   problems: HealthProblem[],
   health: AccountHealth,

@@ -142,7 +142,6 @@ export function RecoveryTimeline({
   );
 }
 
-/** An email's opened or clicked line: a tick in green when it happened, an empty circle otherwise. */
 function EngagementLine({ ok, text }: { ok: boolean; text: string }) {
   return (
     <span data-gap="2" className={`cap-cluster fh-tiny ${ok ? "fh-green" : "fh-quiet"}`}>
@@ -152,7 +151,7 @@ function EngagementLine({ ok, text }: { ok: boolean; text: string }) {
   );
 }
 
-/** The timeline node: a 32px round node with an envelope on an email step and a repeat glyph on a retry, tinted by the result once executed and gray while pending, the same tone as the result chip beside it so the two always agree. Capsomer has no timeline node; this is the page's own until it does. */
+/** Tinted like the result chip beside it once executed, so the two agree. Capsomer has no timeline node. */
 function StepGlyph({
   executed,
   isEmail,

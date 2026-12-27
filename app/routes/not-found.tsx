@@ -4,7 +4,7 @@ import { MarketingError, errorWords } from "~/components/error-view";
 
 import type { Route } from "./+types/not-found";
 
-// THE MARKETING LAYOUT'S CATCH-ALL. Every address no other route claims lands here and answers 404 inside the marketing layout, so the page keeps the site's header (with the visitor's real signed-in state) and footer instead of the root boundary's wordmark bar. It never redirects: foxhoundapp.com has no internal redirects.
+// The marketing layout's catch-all: an unclaimed address answers 404 with the site's header and footer. It never redirects: foxhoundapp.com has no internal redirects.
 
 export function loader(): never {
   throw data(null, { status: 404, statusText: "Not Found" });

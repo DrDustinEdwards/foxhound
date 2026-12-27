@@ -12,7 +12,7 @@ import { pageMeta } from "~/lib/seo/meta";
 
 import type { Route } from "./+types/contact";
 
-// One page that says where to write and what to put in the message, so a merchant gets an answer without a second round of email. The address is SUPPORT_EMAIL, never retyped.
+// SUPPORT_EMAIL is never retyped.
 
 export function meta({ loaderData }: Route.MetaArgs) {
   return pageMeta(
@@ -31,7 +31,7 @@ export const loader = siteUrlLoader;
 export default function ContactPage() {
   return (
     <div>
-      {/* div, not main: marketing.tsx already renders this page's one main landmark. */}
+      {/* div, not main: marketing.tsx renders the page's main landmark. */}
       <MarketingPageHeader title="Contact Support" />
       <div className="fh-mk-body fh-mk-body-wide">
         <div className="fh-contact fh-body fh-relaxed fh-soft">

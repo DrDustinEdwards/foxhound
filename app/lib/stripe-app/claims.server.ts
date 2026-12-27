@@ -60,7 +60,7 @@ export const claimFor = (install: AppInstall) =>
     eq(stripeAppLinkClaims.livemode, install.livemode),
   );
 
-/** Delete every claim too old to confirm, so its sealed tokens do not outlive it. Returns how many went. */
+/** So a stale claim's sealed tokens do not outlive it. Returns how many went. */
 export async function deleteStaleClaims(env: Env, now = Date.now()): Promise<number> {
   const gone = await getDb(env)
     .delete(stripeAppLinkClaims)

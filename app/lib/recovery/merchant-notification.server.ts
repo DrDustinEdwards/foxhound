@@ -10,8 +10,7 @@ import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { customerLine } from "~/lib/recovery/payment-kind";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
-// The merchant's recovery notice, and the path every merchant notice takes. It is reached only once a recovery
-// has just been recorded, after the money write commits, and it only reads and sends.
+// Reached only after a recovery's money write commits; it only reads and sends.
 
 const RECOVERY_NOTIFY_TEMPLATE = "merchant_recovery_notify";
 
@@ -22,7 +21,6 @@ export interface RecoveryNotificationContext {
   failedPaymentId: string;
 }
 
-/** Why nothing was sent, or what happened when something was. */
 export type RecoveryNotificationOutcome =
   | { kind: "sent"; result: EmailJobResult }
   | { kind: "skipped"; reason: "not_found" | "no_recipient" | "disabled" }
@@ -36,7 +34,7 @@ interface NotificationData {
   declineCategory: string;
 }
 
-/** The division is the currency's own (site-runtime ./money), so a yen amount is not shown a hundred times too small. */
+/** The currency's own division, so yen is not shown a hundred times too small. */
 export function formatNotifyAmount(amountCents: number, currency: string): string {
   return formatMoney(amountCents, currency || "usd");
 }
@@ -67,7 +65,6 @@ function recoveryNotifyBody(data: {
   };
 }
 
-/** Everything the notice job says and carries, from the loaded data. */
 export function recoveryNotifyContent(
   data: { amountCents: number; currency: string; customerLabel: string; declineCategory: string },
   paymentUrl: string,
@@ -81,7 +78,6 @@ export function recoveryNotifyContent(
   };
 }
 
-/** The two merchant notices differ in their toggle, template, key and words; everything else is this one path. */
 interface MerchantNoticeSpec {
   label: string;
   template: string;
@@ -94,7 +90,7 @@ interface MerchantNoticeSpec {
   ) => ReturnType<typeof recoveryNotifyContent>;
 }
 
-/** The recipient is `accounts.notification_email` only: never an address the merchant did not name for this. */
+/** `accounts.notification_email` only: never an address the merchant did not name for this. */
 async function loadNotificationData(
   db: Db,
   ctx: RecoveryNotificationContext,
@@ -139,10 +135,7 @@ async function loadNotificationData(
   };
 }
 
-/**
- * Send one merchant notice. NEVER THROWS. Returns a named outcome for the caller to log, never
- * null: a refusal names itself so it cannot be confused with a swallowed crash.
- */
+/** NEVER THROWS. A skip is a named outcome, never confused with a swallowed crash. */
 export async function sendMerchantNotice(
   env: Env,
   ctx: RecoveryNotificationContext,
@@ -163,12 +156,11 @@ export async function sendMerchantNotice(
       to: data.notificationEmail,
       ...content,
       template: spec.template,
-      // Platform-to-merchant mail. See EmailAudience.
+      // Platform-to-merchant mail (EmailAudience).
       audience: "merchant",
       unsubscribeToken: "",
       physicalAddress: "",
-      // Stable per payment, not per delivery: the caller only reaches this when the money write
-      // applied, and that already collapses replays.
+      // Stable per payment: the caller reaches this only when the money write applied, which collapses replays.
       idempotencyKey: `${spec.idempotencyPrefix}:${ctx.failedPaymentId}`,
       cronRunId: null,
     });
@@ -183,7 +175,6 @@ export async function sendMerchantNotice(
   }
 }
 
-/** Send the notification for one just-recorded recovery. */
 export function sendRecoveryNotification(
   env: Env,
   ctx: RecoveryNotificationContext,

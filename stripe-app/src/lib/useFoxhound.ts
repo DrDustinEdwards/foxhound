@@ -17,16 +17,11 @@ type FoxhoundState =
   | { kind: "ready"; status: PanelStatus }
   | { kind: "failed"; error: FoxhoundError };
 
-/** While an unlinked panel waits for a sign-in on foxhoundapp.com, it checks this often, for this long, so Confirm
- *  shows up by itself. */
+/** An unlinked panel waiting for a sign-in polls, so Confirm shows up by itself. */
 export const WAIT_POLL_MS = 4_000;
 export const WAIT_POLL_LIMIT_MS = 15 * 60_000;
 
-/** The account's link status, with the check a person asks for and the way to confirm: approveUrl opens
- *  foxhoundapp.com for the person who asked to approve, and when the Dashboard brings them back with the answer
- *  (oauthContext) the link is confirmed by itself. On a linked account the same round trip says which Stripe user an
- *  owner is, so they can approve disputes here. A refused confirm leaves the last status and reports why in
- *  confirmError. */
+/** approveUrl opens foxhoundapp.com; coming back with oauthContext confirms the link. On a linked account the same round trip says which Stripe user an owner is, so they can approve disputes. A refused confirm keeps the last status and sets confirmError. */
 export function useFoxhound(context: ExtensionContextValue) {
   const [state, setState] = useState<FoxhoundState>({ kind: "loading" });
   const [confirming, setConfirming] = useState(false);
@@ -34,14 +29,14 @@ export function useFoxhound(context: ExtensionContextValue) {
   const [confirmError, setConfirmError] = useState<FoxhoundError | null>(null);
   const [checking, setChecking] = useState(false);
   const [checkedEmpty, setCheckedEmpty] = useState(false);
-  // The Dashboard may hand a new context object on each render; the calls follow who and where, not the object.
+  // Calls follow who and where, not the context object, which may be new each render.
   const latest = useRef(context);
   useEffect(() => {
     latest.current = context;
   });
   const key = callerKey(context);
 
-  /** Reads the status into state; answers it, or null when the read failed. */
+  /** Null when the read failed. */
   const refresh = useCallback(async () => {
     try {
       const status = await fetchStatus(latest.current);
@@ -58,7 +53,7 @@ export function useFoxhound(context: ExtensionContextValue) {
     void refresh();
   }, [refresh]);
 
-  // Waiting for a sign-in: check quietly until one asks. A failed check leaves the panel as it is.
+  // A failed check leaves the panel as it is.
   const waiting = state.kind === "ready" && !state.status.linked && !state.status.pendingEmail;
   useEffect(() => {
     if (!waiting) return;
@@ -76,7 +71,7 @@ export function useFoxhound(context: ExtensionContextValue) {
     return () => clearInterval(timer);
   }, [waiting, key]);
 
-  /** The person says they've signed in: check now, and say so if Foxhound hasn't seen it yet. */
+  /** Check now, and say so if Foxhound has not seen the sign-in yet. */
   const check = useCallback(async () => {
     setChecking(true);
     setCheckedEmpty(false);
@@ -85,7 +80,6 @@ export function useFoxhound(context: ExtensionContextValue) {
     setChecking(false);
   }, [refresh]);
 
-  /** Confirm the waiting request with the code from foxhoundapp.com. */
   const confirm = useCallback(
     async (proof: { code: string; verifier: string }) => {
       setConfirming(true);
@@ -103,14 +97,14 @@ export function useFoxhound(context: ExtensionContextValue) {
     [refresh],
   );
 
-  // A fresh PKCE pair for each caller: the Dashboard keeps its verifier, and hands it back with the code.
+  // A fresh PKCE pair per caller: the Dashboard keeps the verifier and returns it with the code.
   const [approveUrl, setApproveUrl] = useState<string | null>(null);
-  // The link is built from the latest caller, so a pair that lands after the caller changed is still theirs.
+  // Built from the latest caller, so a late pair is still theirs.
   useEffect(() => {
     void createOAuthState().then((pkce) => setApproveUrl(authorizeUrl(latest.current, pkce)));
   }, [key]);
 
-  // Back from foxhoundapp.com: confirm with the answer, once. A person who canceled there is told so.
+  // Confirm once; a cancel there is reported.
   const { code, verifier, error } = context.oauthContext ?? {};
   const answered = useRef<string | null>(null);
   useEffect(() => {

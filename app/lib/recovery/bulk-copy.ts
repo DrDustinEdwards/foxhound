@@ -1,7 +1,6 @@
 import type { BulkActionIntent, BulkFailureReason } from "~/lib/recovery/bulk-results";
 import { isBulkActionIntent } from "~/lib/recovery/bulk-results";
 
-/** Why one payment did not take the action, in the merchant's words. */
 export const BULK_REASON_LABELS: Record<BulkFailureReason, string> = {
   not_found: "No longer on this account",
   not_active: "No longer active",

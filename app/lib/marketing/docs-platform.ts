@@ -25,7 +25,7 @@ import { WINBACK_METADATA_KEY } from "~/lib/recovery/winback-metadata";
 import { INTELLIGENCE_WINBACK_SENTENCE } from "~/lib/marketing/winback-copy";
 import type { DocGuide } from "~/lib/marketing/docs-content";
 
-/** Stripe's own switch, in its Dashboard under Email notifications and customer management. */
+/** Stripe's own switch, under Email notifications and customer management. */
 const STRIPE_EXPIRING_CARD_SETTING = "Send emails about expiring cards";
 
 export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {

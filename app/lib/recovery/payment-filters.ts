@@ -1,12 +1,11 @@
-// Query-string construction for the /recovery/payments filter set. Extracted from the route so it
-// can be tested directly.
+// The /recovery/payments query string.
 
 import type { Params } from "capsomer/behavior/filter-bar";
 
 import type { AmountBounds, FailedPaymentPageSize, FailedPaymentSort } from "./queries.server";
 import type { PaymentTimeRange } from "./time-range";
 
-/** The filter state a payments URL round-trips: the loader's own `filters` return value. */
+/** The loader's `filters`, as a URL round-trips it. */
 export interface PaymentFilterState {
   search: string;
   status: string;
@@ -19,20 +18,15 @@ export interface PaymentFilterState {
 }
 
 export interface BuildPaymentParamsOptions {
-  /** The account's absolute amount bounds. A handle resting on its own bound is
-   *  not a filter, so the corresponding param is omitted; without this the
-   *  links would carry a redundant full-width range on every navigation. */
+  /** A handle resting on its own bound is not a filter, so its param is omitted. */
   bounds: AmountBounds;
-  /** The loader's default page size, omitted from the URL when unchanged. */
+  /** Omitted from the URL when unchanged. */
   defaultPageSize: FailedPaymentPageSize;
-  /** Set a param to a new value, or clear it by passing an empty string. */
+  /** An empty string clears a param. */
   overrides?: Partial<Record<string, string>>;
 }
 
-/**
- * The query params representing `filters`, preserving every dimension including the amount range,
- * for Capsomer's `withParams`, which leaves out an empty or null value.
- */
+/** For Capsomer's `withParams`, which leaves out empty or null values. */
 export function buildPaymentParams(
   filters: PaymentFilterState,
   { bounds, defaultPageSize, overrides = {} }: BuildPaymentParamsOptions,

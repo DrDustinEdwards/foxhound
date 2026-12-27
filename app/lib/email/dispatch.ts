@@ -18,8 +18,7 @@ import { sendJobEmail } from "./send";
 import { accountsOfSameMerchant, suppressionAccount } from "./suppression";
 import type { OutboundEmailJob } from "./types";
 
-// Email dispatch: suppression and live-send gates -> send claim -> send -> email_sends log. Callers send
-// inline (no queue); a retry is the caller's next attempt.
+// Gates -> send claim -> send -> email_sends log. Callers send inline (no queue); a retry is their next attempt.
 
 export type EmailSendStatus =
   | "sent"
@@ -29,7 +28,7 @@ export type EmailSendStatus =
   | "pending"
   | "duplicate";
 
-/** email_sends.error for a claim whose outcome is unknown: the row stays `pending`, never `failed`. */
+/** Thrown before any claim: a job with no idempotency key fails closed. */
 const SEND_CLAIM_MISSING_KEY_ERROR = "email job has no idempotency key";
 
 /** email_sends.error for a send the live-send flag refused; stable so the count is one WHERE clause. */
@@ -55,8 +54,7 @@ export function buildEmailSendRow(
     error: string | null;
     recipientHash: string;
     now: Date;
-    /** Set only on the claim row. Blocked rows leave it null so switching the merchant on does not find
-     *  a claim and skip the send forever. */
+    /** Only the claim row sets it: a blocked row with a key would make a later switch-on skip the send forever. */
     idempotencyKey?: string | null;
   },
 ) {
@@ -77,8 +75,7 @@ export function buildEmailSendRow(
 }
 
 /**
- * Process one email job: suppression gate, then send, then log. A suppressed recipient is a terminal
- * success (no send, no retry); a send failure is retryable.
+ * A suppressed recipient is a terminal success; a send failure is retryable.
  */
 export async function processEmailJob(
   env: Env,
@@ -102,8 +99,8 @@ export async function processEmailJob(
     return { status: "suppressed", providerMessageId: null, error: null, retryable: false };
   }
 
-  // Live-send gate (per-account flag, default OFF: without it every eligible account would mail at once). Preview mail (own address, no customer) and
-  // jobs marked liveSendGate "skip" (platform-to-merchant mail) are not held.
+  // Live-send gate (per account, default OFF, else every eligible account would mail at once). Preview mail and
+  // liveSendGate "skip" (platform-to-merchant) are not held.
   if (job.audience !== "preview" && job.liveSendGate !== "skip" && !gate.liveSends(job)) {
     await logSend(db, {
       job,
@@ -121,10 +118,9 @@ export async function processEmailJob(
     };
   }
 
-  // The send claim is written BEFORE the provider call, so a worker dying after this line leaves evidence.
-  // The unique index is the guard, not a read: two workers racing
-  // on one key cannot both proceed. A denied claim is `duplicate`, non-retryable and treated as ok;
-  // reporting it as a failure would retry with a fresh key and send the very email the claim prevents.
+  // Claim written BEFORE the provider call, so a dying worker leaves evidence. The unique index is the guard, not a
+  // read. A denied claim is `duplicate`, non-retryable: reporting failure would retry with a fresh key and send the
+  // email the claim prevents.
   const claimed = await claimSend(db, { job, recipientHash, now });
   if (!claimed) {
     return { status: "duplicate", providerMessageId: null, error: null, retryable: false };
@@ -136,16 +132,14 @@ export async function processEmailJob(
     return { status: "sent", providerMessageId, error: null, retryable: false };
   } catch (err) {
     const error = redact(err instanceof Error ? err.message : "send failed", job.redact);
-    // The row stays `pending` with the error: `failed` would assert no mail left, which we cannot know
-    // (a provider can throw after accepting). The standing claim stops a retry gambling on the answer.
+    // The row stays `pending`: `failed` would assert no mail left, and a provider can throw after accepting.
     await recordClaimError(db, job.idempotencyKey, error);
     return { status: "failed", providerMessageId: null, error, retryable: true };
   }
 }
 
 /**
- * Take the claim for one logical send. False means the unique index refused it (duplicate), the only
- * error swallowed; any other failure propagates so a broken database fails CLOSED with no mail sent.
+ * False means the unique index refused it, the only error swallowed; anything else fails CLOSED.
  */
 async function claimSend(
   db: Db,
@@ -177,12 +171,10 @@ async function claimSend(
 }
 
 /**
- * A claim already exists for this key: may this caller take it over? `error IS NULL` means the worker
- * never came back and may have sent the mail, so nobody retries (a second copy to a customer).
- * `error IS NOT NULL` means the provider refused, no mail left, so a retry is safe; stable-key callers
- * (expiring-card, winback-step, recovery-notify) depend on that. The re-take is one conditional UPDATE
- * (`error IS NOT NULL` in its WHERE) so two racing workers cannot both win. Residual: a provider that
- * accepts then fails to answer is recorded as an error and the retry sends a second copy.
+ * `error IS NULL`: the worker never came back and may have sent, so nobody retries. `error IS NOT NULL`: the
+ * provider refused, so retrying is safe (expiring-card, winback-step, recovery-notify depend on that). One
+ * conditional UPDATE, so racing workers cannot both win. Residual: a provider that accepts then fails to answer
+ * gets a second copy on retry.
  */
 async function retakeRefusedClaim(db: Db, idempotencyKey: string, now: Date): Promise<boolean> {
   const retaken = await db
@@ -229,13 +221,9 @@ type GatedJob = Pick<OutboundEmailJob, "to" | "accountId">;
 const optOutKey = (accountId: string, email: string) => `${accountId}:${email.toLowerCase()}`;
 
 /**
- * The two gates processEmailJob passes before the provider is called: the address is not suppressed,
- * for everyone or by an opt-out from this account (a job with no account meets only the first kind),
- * and the account has live sends on. `read` loads them for a set of jobs in one D1 batch, so a loop of
- * N mails reads once; a suppression written mid-batch is honored from the next batch. Asking about an
- * address or account the read did not cover throws. Live sends fail closed: a missing account or a job
- * with no account reads false. Only processEmailJob is gated; auth mail (sendTransactionalEmail) is
- * not, or merchants would be locked out of their accounts.
+ * Suppression (global, or this account's opt-out) and the account's live-send switch, read for a set of jobs in one
+ * D1 batch; a suppression written mid-batch is honored from the next. Asking about an unread address or account
+ * throws. Live sends fail closed. Auth mail (sendTransactionalEmail) is not gated, or merchants would be locked out.
  */
 export class SendGates {
   readonly #emails: ReadonlySet<string>;

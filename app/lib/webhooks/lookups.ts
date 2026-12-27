@@ -1,4 +1,4 @@
-// Read-side lookups for the connected-account webhook processor (process.ts). None of them writes money.
+// Read-side lookups for the connected-account webhook. None writes money.
 
 import { and, between, desc, eq, inArray, isNotNull, isNull, or, type SQL } from "drizzle-orm";
 import {
@@ -30,10 +30,8 @@ import { connectedStripeFor, requireConnectedStripe } from "./connected-reads";
 import { findOneTimeByPaymentIntent } from "./one-time-lookups";
 
 /**
- * Map a connected Stripe account id to our account id AND the stripe_connections row it resolved through (an account
- * can have several, and intake records which one a payment belongs to). LIVE ROWS ONLY, IN THE EVENT'S MODE: a
- * test-mode event never reaches a live connection. This is the ONE reader that routes money: the row it returns decides
- * whose ledger everything for this Stripe account lands on.
+ * LIVE ROWS ONLY, IN THE EVENT'S MODE. This is the ONE reader that routes money: the row it returns decides whose
+ * ledger everything for this Stripe account lands on.
  */
 export async function resolveConnection(
   env: Env,
@@ -48,7 +46,7 @@ export async function resolveConnection(
   return rows[0] ?? null;
 }
 
-/** True when this Stripe account has a DISCONNECTED connection here (the caller already found no live one). */
+/** The caller already found no live one. */
 export async function hasDisconnectedConnection(
   env: Env,
   connectedAccountId: string,
@@ -68,10 +66,8 @@ export async function hasDisconnectedConnection(
 }
 
 /**
- * The current LIVE failed_payment for an invoice, if any: the per-invoice intake dedupe (Stripe emits one
- * payment_failed per collection attempt; only the first spawns a sequence). Narrower than findRecoverableFailedPayment:
- * a new failure on an invoice whose sequence exhausted starts a FRESH one. Live, not just active, so a second failure
- * finds the stripe_retrying row and promotes it instead of creating a duplicate.
+ * The per-invoice intake dedupe. Narrower than findRecoverableFailedPayment: a new failure on an exhausted invoice
+ * starts a FRESH sequence. Live, not just active, so a second failure promotes the stripe_retrying row.
  */
 export async function findActiveFailedPayment(
   env: Env,
@@ -137,7 +133,6 @@ export async function isNewCardDecline(
   return rows.length > 0;
 }
 
-/** A query for the ids of one account's failed_payments rows matching every condition. */
 function failedPaymentIds(env: Env, accountId: string, ...conditions: SQL[]) {
   return getDb(env)
     .select({ id: failedPayments.id })
@@ -145,7 +140,7 @@ function failedPaymentIds(env: Env, accountId: string, ...conditions: SQL[]) {
     .where(and(eq(failedPayments.accountId, accountId), ...conditions));
 }
 
-/** The failed_payment a successful invoice payment is recorded against: still active, OR already failed_unrecovered (a customer paying after the cadence ran out is a real recovery). */
+/** Active OR failed_unrecovered: a customer paying after the cadence ran out is a real recovery. */
 export async function findRecoverableFailedPayment(
   env: Env,
   accountId: string,
@@ -162,7 +157,7 @@ export async function findRecoverableFailedPayment(
   return rows[0]?.id ?? null;
 }
 
-/** The Intelligence gate's step-1 offset; undefined leaves the schedule's own default in place. */
+/** Undefined leaves the schedule's default. */
 export async function resolveWinbackStep1Offset(
   env: Env,
   accountId: string,
@@ -183,7 +178,7 @@ export async function resolveWinbackStep1Offset(
       ?.recommended_action;
     return recommendation === WINBACK_PRIORITY_ACTION ? undefined : WINBACK_UNFLAGGED_STEP1_HOURS;
   } catch {
-    // Fail open: the default schedule, never a silently different cadence.
+    // Fail open: never a silently different cadence.
     return undefined;
   }
 }
@@ -206,8 +201,7 @@ export async function findWinbackSequence(
   return rows[0]?.id ?? null;
 }
 
-/** The connected-account invoice a payment_intent belongs to. THROWS on any transient failure, or a refund on our own
- *  recovery would go on to be billed. */
+/** THROWS on any transient failure, or a refunded recovery would still be billed. */
 async function resolveInvoiceIdForPaymentIntent(
   env: Env,
   connectionId: string,
@@ -216,7 +210,7 @@ async function resolveInvoiceIdForPaymentIntent(
   return invoiceIdOfPaymentIntent(await requireConnectedStripe(env, connectionId), paymentIntentId);
 }
 
-/** The failed_payments row a refunded charge belongs to, or null for a payment Foxhound never took in. Not filtered by status: the row is 'recovered' by then, the case that must be stamped. */
+/** Not filtered by status: a 'recovered' row is the one that must be stamped. */
 export async function resolveRefundedFailedPayment(
   env: Env,
   accountId: string,
@@ -247,7 +241,7 @@ export interface DisputedRecoveryLink {
   steps: RecoveryStepFacts[];
 }
 
-/** The recovery a disputed charge belongs to, if any, with its steps for the evidence: a dispute that skipped the link would stay billable. */
+/** A dispute that skipped this link would stay billable. */
 export async function resolveDisputedRecovery(
   env: Env,
   accountId: string,
@@ -256,7 +250,7 @@ export async function resolveDisputedRecovery(
 ): Promise<DisputedRecoveryLink | null> {
   if (!paymentIntentId) return null;
   const db = getDb(env);
-  // A one-time payment is found by the PaymentIntent itself; anything else through its invoice.
+  // A one-time payment has no invoice.
   const oneTime = await findOneTimeByPaymentIntent(env, accountId, paymentIntentId);
   const invoiceId = oneTime
     ? null
@@ -299,7 +293,7 @@ export async function resolveDisputedRecovery(
   return { failedPayment, steps };
 }
 
-/** A dispute by its Stripe dispute id; submittedAt tells resolution whether Foxhound submitted it (only a submitted win snapshots a fee). */
+/** Only a win Foxhound submitted (submittedAt) snapshots a fee. */
 export async function findDisputeByStripeId(
   env: Env,
   accountId: string,
@@ -332,7 +326,7 @@ export async function resolveRecoveryAttribution(
   recoveredAt: Date,
 ) {
   const db = getDb(env);
-  // Deliberately unordered: the precedence lives in findAttributionSignals alone.
+  // Unordered on purpose: the precedence lives in findAttributionSignals alone.
   const steps = await db
     .select({
       id: recoverySteps.id,
@@ -358,7 +352,7 @@ export async function resolveRecoveryAttribution(
   return { attribution, recoveredByStepId, recoveryMethod };
 }
 
-/** The invoice-side reactivation attempt. Best effort: a Stripe failure must not fail the webhook a real recovery may depend on. */
+/** Best effort: a Stripe failure must not fail a webhook a real recovery may depend on. */
 export async function tryWinbackReactivationFromInvoice(
   env: Env,
   input: {
@@ -370,7 +364,7 @@ export async function tryWinbackReactivationFromInvoice(
   },
 ): Promise<void> {
   if (!input.customerId || !input.subscriptionId) return;
-  // A cost guard, never the match (that is the subscription's own metadata): no Stripe read without a sequence to reactivate.
+  // A cost guard, not the match: no Stripe read without a sequence to reactivate.
   const candidates = await getDb(env)
     .select({ id: winBackSequences.id })
     .from(winBackSequences)

@@ -20,18 +20,15 @@ import {
   type RecommendedAction,
 } from "./recommend";
 
-// The three recommendation inputs, read from Foxhound's own tables, and the list /intelligence/recommendations shows.
-// Engagement: recovery emails sent and tracked opens in the last 30 days, and the last open (engagement_events,
-// first-party tracking, which already drops bots, prefetch and HEAD; clicks are ignored). Recovery history is
-// customer_context's recovery_signals. Value is the customer's MRR against every customer. One query per input
-// for the whole account, grouped in memory.
+// The recommendation inputs, read from Foxhound's own tables, one query per input for the whole account.
+// Opens are first-party tracking, which already drops bots, prefetch and HEAD; clicks are ignored.
 
 export const ENGAGEMENT_WINDOW_DAYS = 30;
 
-/** A customer's currency, in any customer_context query. The sync leaves customer_context.currency null and reports MRR in the account's currency (signals.ts), so every view falls back to the account's, then USD. */
+/** The sync leaves customer_context.currency null and reports MRR in the account's currency (signals.ts), so fall back to it, then USD. */
 export const customerCurrency = sql<string>`coalesce(${customerContext.currency}, (select ${accounts.currency} from ${accounts} where ${accounts.id} = ${customerContext.accountId}), 'usd')`;
 
-/** Narrows a select from engagement_events to one account's events, joined through their step to the failed payment (and so its customer), that also meet `condition`. The account is checked on both the event and the payment. */
+/** Joins engagement_events through their step to the failed payment (and so its customer). The account is checked on both the event and the payment. */
 export function accountEngagementEvents<T extends SQLiteSelect>(
   query: T,
   accountId: string,
@@ -126,7 +123,6 @@ function signalCount(signals: unknown, key: "failedPaymentCount" | "recoveredCou
 
 const NO_ENGAGEMENT: EngagementTally = { sent30d: 0, opened30d: 0, lastOpenAtMs: null };
 
-/** One customer's rules, from the account's engagement tallies and every customer's MRR, ascending. */
 function recommendFromTallies(
   tallies: Map<string, EngagementTally>,
   subject: RecommendationSubject,
@@ -142,8 +138,7 @@ function recommendFromTallies(
   });
 }
 
-/** The rules for every given customer of one account. `subjects` must be every customer on the account, because
- *  the value band is a percentile across all of them. */
+/** `subjects` must be every customer on the account: the value band is a percentile across all of them. */
 export async function recommendForAccount(
   db: Db,
   accountId: string,
@@ -159,8 +154,7 @@ export async function recommendForAccount(
   return out;
 }
 
-/** One customer's recommendation, worked out when a page asks. Null when the customer has no customer_context
- *  row (no Stripe customer, or not synced yet). Read-only. */
+/** Null when the customer has no customer_context row (no Stripe customer, or not synced yet). */
 export async function recommendOneCustomer(
   db: Db,
   accountId: string,
@@ -203,7 +197,6 @@ export async function recommendOneCustomer(
   return { result, currency: subject.currency };
 }
 
-/** The customers among `stripeCustomerIds` whose stored action is personal outreach. */
 export async function personalOutreachCustomerIds(
   db: Db,
   accountId: string,
@@ -236,7 +229,7 @@ export interface RecommendationRow {
   recommendedAction: RecommendedAction;
 }
 
-/** The account's customers whose action asks for attention, highest MRR first, a page of 50, with the total. */
+/** A page of the customers whose action asks for attention, highest MRR first. */
 export async function listActionableRecommendations(
   db: Db,
   accountId: string,

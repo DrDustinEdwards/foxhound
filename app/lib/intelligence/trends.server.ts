@@ -1,5 +1,3 @@
-// Intelligence trend views: the MRR snapshot series, the health-score distribution over time and the churn view.
-
 import { and, asc, desc, eq, gt, gte, isNotNull, sql } from "drizzle-orm";
 import { customerContext, healthScoreHistory, mrrSnapshots, predictions, type Db } from "~/db";
 import { DAY_MS, HEALTH_SCORE_AT_RISK_THRESHOLD } from "~/lib/constants";
@@ -9,26 +7,24 @@ import { sampleEveryNth, type HealthDay } from "./dashboard";
 import { healthScoreBand, WATCH_CEILING, type HealthScoreBand } from "./health-band";
 import { accountMoneyCurrency, healthBandCondition } from "./directory.server";
 
-/** The last 90 days of DAILY snapshots (`intelligence-sync` runs daily). The series is every row; the NRR card
- *  samples it and the movement card sums it by week (dashboard.ts). */
+/** Every daily snapshot; the NRR card samples it and the movement card sums it by week. */
 const MRR_CHART_DAYS = 90;
 export interface MrrSnapshotPoint {
   at: Date;
   totalMrrCents: number;
   activeCustomersCount: number;
-  /** Net revenue retention as a percentage. null where no prior period exists (first sync), so it is not drawn as total churn. */
+  /** Null with no prior period (first sync), so it is not drawn as total churn. */
   nrrPct: number | null;
   newMrrCents: number;
   expansionMrrCents: number;
   reactivationMrrCents: number;
   contractionMrrCents: number;
   churnMrrCents: number;
-  /** Plan name to MRR cents, as buildPlanBreakdown wrote it. */
+  /** Plan name to MRR cents. */
   perPlanBreakdown: unknown;
   currency: string;
 }
 
-/** The dashboard's MRR snapshot series. */
 export async function getMrrSnapshotSeries(
   db: Db,
   accountId: string,
@@ -73,8 +69,7 @@ const HEALTH_DISTRIBUTION_DAYS = 90;
 /** Every 7th day keeps the x axis readable across the window. */
 const HEALTH_DISTRIBUTION_SAMPLE_STRIDE = 7;
 
-/** Customer count per health band per UTC day, sampled, over the last 90 days. The bands are Foxhound's
- *  `healthScoreBand`, so a customer is never in a band the rest of the app does not put them in. */
+/** The bands are `healthScoreBand`, the same as everywhere else. */
 export async function getHealthDistribution(
   db: Db,
   accountId: string,
@@ -133,7 +128,7 @@ export interface ChurnView {
   /** What every MRR figure here is in: the account's currency. */
   currency: string;
   bands: ChurnBand[];
-  /** The sum across the three bands: the percentage denominator, excluding unscored customers so the shares sum to 100%. Both count paying customers only. */
+  /** The sum across bands, so shares sum to 100%. Paying, scored customers only. */
   scoredMrrCents: number;
   scoredCustomerCount: number;
   topHighRisk: ChurnHighRiskRow[];
@@ -147,7 +142,7 @@ interface PredictionOutcomeBand {
   churned: number;
 }
 
-/** Graded predictions counted by the band their score fell in, the backing for the bands' churn claim. */
+/** The backing for the bands' churn claim. */
 async function getPredictionOutcomes(db: Db, accountId: string): Promise<PredictionOutcomeBand[]> {
   const band = sql<HealthScoreBand>`case when ${predictions.score} < ${HEALTH_SCORE_AT_RISK_THRESHOLD} then 'at_risk' when ${predictions.score} < ${WATCH_CEILING} then 'watch' else 'healthy' end`;
   const rows = await db
@@ -162,13 +157,11 @@ async function getPredictionOutcomes(db: Db, accountId: string): Promise<Predict
   return rows.map((r) => ({ band: r.band, graded: Number(r.graded), churned: Number(r.churned) }));
 }
 
-/** The churn view's population: the account's customers who pay today, the ones the dashboard counts as active
- *  (computeMrrMovements). A canceled customer keeps a score and has no MRR left to lose, so counting it would
- *  make the bands add up to more customers than are active. */
+/** Customers who pay today, as the dashboard counts active: a canceled one keeps a score with no MRR to lose and
+ *  would make the bands exceed the active count. */
 const payingCustomer = (accountId: string) =>
   and(eq(customerContext.accountId, accountId), gt(customerContext.mrrContributionCents, 0));
 
-/** Per-band customer counts and MRR, aggregated in SQL rather than in JS. */
 async function getChurnBands(db: Db, accountId: string): Promise<ChurnBand[]> {
   const bands: HealthScoreBand[] = ["at_risk", "watch", "healthy"];
   return Promise.all(
@@ -189,9 +182,7 @@ async function getChurnBands(db: Db, accountId: string): Promise<ChurnBand[]> {
   );
 }
 
-/** The churn-risk surface: MRR split across the three health bands, the highest-MRR at-risk customers, and the
- *  involuntary-vs-voluntary churn rate over 90 days. Bands come from healthScoreBand (40/70), the same
- *  thresholds as the overview's MRR-at-risk and the directory's band filter. */
+/** Bands come from healthScoreBand, the same thresholds as the overview's MRR-at-risk and the directory filter. */
 export async function getChurnView(db: Db, accountId: string, nowMs: number): Promise<ChurnView> {
   const chartCutoff = new Date(nowMs - CHURN_CHART_DAYS * DAY_MS);
 

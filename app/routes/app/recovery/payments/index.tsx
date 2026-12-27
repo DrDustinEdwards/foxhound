@@ -72,8 +72,8 @@ import { PaymentsFilters } from "~/components/payments-filters";
 import { noindexMeta } from "~/lib/seo/noindex";
 import { percent } from "capsomer/behavior/meter";
 
-// /recovery/payments. No Foxhound class sits on a Capsomer element: mono figures, sizes and spacing go on elements of the page's own inside or around them. Bulk actions submit exactly what the button counts and only rows on screen can be selected; they report per payment and keep the failures selected, and ask above 25 and refuse above 100.
-// Every filter is in the URL and runs in the loader. Script applies a filter on change; without script the form still submits on Enter.
+// /recovery/payments. No Foxhound class sits on a Capsomer element. Bulk actions submit exactly what the button counts and only rows on screen can be selected; they report per payment and keep the failures selected.
+// Every filter is in the URL and runs in the loader; without script the form still submits on Enter.
 
 export const meta = noindexMeta("Payments - Foxhound");
 
@@ -99,12 +99,12 @@ export async function loader({ context, request }: Route.LoaderArgs) {
       accountId,
       result.payments.map((p) => p.id),
     ),
-    // The visible customers Intelligence flagged for personal outreach. A read failure leaves the marks off, not the page.
+    // A read failure leaves the outreach marks off, not the page.
     personalOutreachCustomerIds(db, accountId, customerIds).catch(() => [] as string[]),
   ]);
   const outreach = new Set(outreachIds);
 
-  // Only what the page shows reaches the browser: no Stripe ids, and a note as whether there is one, since the row shows a "note" chip and not the note.
+  // Only what the page shows reaches the browser: no Stripe ids, and no note text.
   const payments = result.payments.map((p) => {
     const stepsOf = stepRows.filter((s) => s.failedPaymentId === p.id);
     return {
@@ -129,7 +129,6 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     };
   });
 
-  // The status counts respect every filter but status itself.
   const pillCounts = tallyStatusCounts(summaryRows.map((r) => r.status));
   const globalRecoveryRatePct =
     globalCounts.all > 0 ? percent(globalCounts.recovered, globalCounts.all) : null;
@@ -160,7 +159,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
   };
 }
 
-/** The bulk POST target. Nothing the browser sends is trusted: every id is re-derived through dispatchManualAction's own account-scoped read and per-intent preconditions, one payment and one key at a time, so an unowned id answers not_found exactly as it would singly. A submission over the ceiling is refused whole. */
+/** Nothing the browser sends is trusted: every id is re-derived through dispatchManualAction's account-scoped read and preconditions, so an unowned id answers not_found. */
 export async function action({ context, request }: Route.ActionArgs) {
   const { env, db, accountId, form, intent } = await accountPost(context, request);
   const ids = form.getAll("ids").map(String).filter(Boolean);
@@ -183,7 +182,7 @@ export default function RecoveryPayments({ loaderData, actionData }: Route.Compo
     loaderData;
   const submit = useSubmit();
 
-  // Selection is client-only and per page. Every read goes through the pure helpers, so the effective selection is the stored set intersected with what is on screen.
+  // Selection is client-only and per page: the stored set intersected with what is on screen.
   const shell = useRouteLoaderData<typeof appShellLoader>("app-shell");
   const isDemo = Boolean(shell?.isDemo);
   const [sel, setSel] = useState<{ ids: ReadonlySet<string>; from: unknown }>(() => ({
@@ -194,7 +193,7 @@ export default function RecoveryPayments({ loaderData, actionData }: Route.Compo
   const shown = pageEnvelope(result.page, result.pageSize, result.totalCount);
   const showing = statusText(shown.page, shown.perPage, shown.total, "payments");
 
-  // Failures stay selected: when a response lands the selection becomes exactly the ids that failed, until it is edited again. The dismissal and the confirmation are tagged with the response they belong to, so each new response starts fresh with no effect.
+  // When a response lands, the selection becomes exactly the failed ids until edited. Dismissal and confirmation are tagged with their response, so each new one starts fresh with no effect.
   const navigation = useNavigation();
   const submitting = navigation.formMethod === "POST";
   const submittingIntent = submitting ? String(navigation.formData?.get("intent") ?? "") : "";
@@ -204,7 +203,7 @@ export default function RecoveryPayments({ loaderData, actionData }: Route.Compo
     sel.from !== bulk && applied ? new Set(failedIds(applied.results)) : sel.ids;
   const setSelected = (ids: ReadonlySet<string>) => setSel({ ids, from: bulk });
 
-  // Only an all-succeeded result clears itself (after 3 seconds); one with a failure or a refusal waits to be dismissed (WCAG 2.2.1). The failures stay selected.
+  // Only an all-succeeded result clears itself; a failure or refusal waits to be dismissed (WCAG 2.2.1).
   const [shownBulk, dismissBulk] = useShownFor(
     bulk,
     BULK_RESULT_DISMISS_MS,
@@ -220,7 +219,7 @@ export default function RecoveryPayments({ loaderData, actionData }: Route.Compo
   const actionable = actionableSelection(selected, rows);
   const headerChecked = allVisibleSelected(selected, rows);
 
-  // The client half of the limits; the server refuses over the ceiling too, because a hand-made POST never sees this line.
+  // The server refuses over the ceiling too.
   const overCeiling = actionable.length > BULK_ACTION_MAX_PER_SUBMISSION;
   const needsConfirm = actionable.length > BULK_ACTION_CONFIRM_THRESHOLD;
   const rowLabel = (id: string) => {

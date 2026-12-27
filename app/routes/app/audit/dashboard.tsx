@@ -44,16 +44,15 @@ import { readForm } from "@dustinedwards/site-runtime/body";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
-// THE SETTINGS CARD IS NOT A SECOND WRITER. It posts to this page's own action, which writes through applyAuditSettings, the one core /settings/audit and the MCP set_audit_settings tool already share, so there is one write path with two forms on it. It saves as each control changes, with no save button, and says Saving, Saved. or Save failed. beside it. The controls stay enabled during a save, with aria-busy on the group and Capsomer's busy state on the switch, and a change made mid-save is queued. The failure line shows no raw error code.
-// A figure that could not be read on a run says so instead of a zero, in the table and in Since last run, which shows no comparison when either side is unread (compareTotals below).
-// ONE LINE PER CURRENCY: each money figure is its totals per currency from money_by_currency, read through toStoredAuditRun as /audit/results/:id reads them, stacked one line per currency in currency-code order. Since last run compares each currency with the same currency on the last run. A run stored before that column has one figure that may have added currencies together, so it shows what it stored and no change is drawn against it.
+// The settings card posts to this page's action and writes through applyAuditSettings, the one write path /settings/audit and MCP share. It saves on each change.
+// A figure that could not be read says so instead of zero, and draws no comparison (compareTotals).
+// ONE LINE PER CURRENCY, from money_by_currency. A run stored before that column has one figure that may mix currencies, so no change is drawn against it.
 
 export const meta = noindexMeta("Audit History - Foxhound");
 
 export async function loader({ context }: Route.LoaderArgs) {
   const { db, accountId } = accountScope(context);
 
-  // The last ten runs and the account's two settings are read together.
   const [runs, settings] = await Promise.all([
     listAuditRuns(db, accountId, 10),
     readAccountAuditSettings(db, accountId),
@@ -61,17 +60,17 @@ export async function loader({ context }: Route.LoaderArgs) {
 
   return {
     runs: runs.map((row) => {
-      // The same mapping the stored-run page uses, so a figure reads the same here as on /audit/results/:id. Null where the scope was not read.
+      // The stored-run page's mapping, so figures match /audit/results/:id. Null where a scope was not read.
       const run = toStoredAuditRun(row);
       return {
         id: run.id,
         runAt: run.runAt,
-        // NULL when the run stored none (compareTotals).
+        // Null when the run stored none.
         currency: row.currency,
         perCurrency: row.moneyByCurrency !== null,
         failedInvoices: run.failedInvoices?.totals ?? null,
         failedOneTimePayments: run.failedOneTimePayments?.totals ?? null,
-        // False on a run stored before the audit read one-time payments: "Not measured", never "Not read".
+        // False on a run stored before the audit read them: "Not measured", never "Not read".
         oneTimePaymentsMeasured: run.oneTimePaymentsMeasured,
         openDisputes: run.disputes?.open.totals ?? null,
         mrr: run.health?.mrr ?? null,
@@ -86,16 +85,16 @@ export async function action({ request, context }: Route.ActionArgs) {
   const { env, db, accountId } = accountScope(context);
   const form = await readForm(request, BODY_MAX_BYTES);
 
-  // Run audit (RunAuditButton): on the account's own Stripe connection, never through Stripe Connect.
+  // On the account's own Stripe connection, never through Stripe Connect.
   if (form.get("intent") === RUN_AUDIT_INTENT) return runAuditPost(env, db, accountId, request);
 
-  // A failed write throws (the D1 batch lands or throws), so it is caught, logged whole, and answered 500 with the failure line on the page.
+  // A failed write throws, so it is caught, logged and shown as a failed save.
   try {
     const result = await applyAuditSettings(db, accountId, {
       lookbackDays: form.get("audit_lookback_days"),
       autoRun: form.get("audit_auto_run"),
     });
-    // applyAuditSettings clamps both inputs and either writes or throws, so it has no refusal to report. Were one ever to come back, it is a failed save like any other: thrown, logged whole and answered 500 below.
+    // applyAuditSettings writes or throws; a refusal, if ever, is a failed save.
     if (!result.ok) throw new Error(`audit settings refused: ${result.error}`);
     return data({ ok: true as const, ...result.state });
   } catch (err) {
@@ -104,7 +103,6 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
 }
 
-/** One currency's line of a Since last run row. */
 interface TrendLine {
   currency: string;
   currentCents: number;
@@ -112,8 +110,7 @@ interface TrendLine {
   comparison: DeltaValue;
 }
 
-/** One run's side of a money row: its per-currency totals (null when the
- *  scope was not read), and whether the run stored them per currency. */
+/** One run's side of a money row; `totals` is null when the scope was not read. */
 interface TrendSide {
   totals: readonly { currency: string; cents: number }[] | null;
   currency: string | null;
@@ -123,8 +120,8 @@ interface TrendSide {
 }
 
 /**
- * A money row compared like with like, one line per currency: each currency's figure on this run against the same currency's on the last, through Capsomer's compareFigures, in currency-code order. A currency missing from one side is zero there, since the totals leave zeroes out.
- * Null, and so no change drawn, when either side is unread or was stored before money_by_currency: such a run's one figure may have added several currencies together, so a move against it would be a move nobody made.
+ * One line per currency, each against the same currency on the last run; a currency missing from one side is zero there.
+ * Null when either side is unread or predates money_by_currency: its one figure may have mixed currencies.
  */
 function compareTotals(
   current: TrendSide,
@@ -138,8 +135,7 @@ function compareTotals(
   const currencies = [
     ...new Set([...current.totals, ...previous.totals].map((t) => t.currency)),
   ].sort((a, b) => a.localeCompare(b));
-  // No money on either run: one zero line in the run's currency, as a
-  // single-currency run always showed.
+  // No money on either run: one zero line.
   if (currencies.length === 0)
     currencies.push((current.currency ?? previous.currency ?? "usd").toLowerCase());
   return currencies.map((currency) => {
@@ -158,7 +154,7 @@ function compareTotals(
 
 type RunView = Route.ComponentProps["loaderData"]["runs"][number];
 
-/** A stored figure, one line per currency, or "Not read" when the scope was not read on that run and "Not measured" when the run predates the scope: a zero that means unknown is forbidden. */
+/** A zero that means unknown is forbidden: "Not read" or "Not measured" instead. */
 function Amount({
   totals,
   currency,
@@ -177,7 +173,7 @@ function Amount({
   );
 }
 
-/** One trend row: the label, then this run against the last, then the move, one line per currency. With no like-for-like comparison (a scope unread, or a run stored as one total) it shows both runs' figures and no move. */
+/** With no like-for-like comparison, both runs' figures and no move. */
 function TrendRow({
   label,
   current,
@@ -242,14 +238,8 @@ function AuditSettingsForm({
   // "Saved." clears after three seconds; a failure stays until the next try.
   const [shown] = useShownFor(result, 3000, (r) => r.ok);
 
-  // The control has already changed in the page when its handler runs, so the
-  // form posts the new value.
-  // The controls are never disabled during a save, because disabling the
-  // radio or switch that has focus throws focus to the page body. A change
-  // made while a save is in flight is held and sent once that save settles
-  // (Capsomer's useSaveQueue), so saves cannot land out of order and the
-  // last value wins. In the demo ReadOnlyForm refuses the submit in place,
-  // so no save ever starts and nothing is queued.
+  // Controls are never disabled during a save: disabling the focused one throws focus to the body. A change made
+  // mid-save is queued (useSaveQueue), so saves cannot land out of order. In the demo the form refuses the submit.
   const queueSave = useSaveQueue(() => formRef.current?.requestSubmit(), saving);
   const save = () => {
     if (demo.readOnly) formRef.current?.requestSubmit();
@@ -260,8 +250,7 @@ function AuditSettingsForm({
     <DemoForm keepScroll method="post" ref={formRef}>
       <div aria-busy={saving || undefined}>
         <div className="fh-auditd-lookback">
-          {/* The visible label repeats the legend's words, which name the group
-            for a screen reader, so it is hidden from one to be read once. */}
+          {/* Repeats the legend's words, so hidden from screen readers. */}
           <div className="fh-mb-2 fh-small fh-medium fh-text" aria-hidden="true">
             Lookback period
           </div>
@@ -290,7 +279,7 @@ function AuditSettingsForm({
               Monthly, on the 1st. No extra charge.
             </p>
           </div>
-          {/* Unchecked posts nothing, which the action reads as off. */}
+          {/* Unchecked posts nothing, which reads as off. */}
           <Switch
             label={null}
             aria-labelledby={digestLabel}
@@ -307,8 +296,7 @@ function AuditSettingsForm({
         </div>
       </div>
 
-      {/* Saves as each control changes: no button, "Saving..." while a save is out, then the
-          result ("Saved." clears after three seconds; a failure stays until the next try). */}
+      {/* Saves as each control changes, so no button. */}
       <SaveBar
         button={false}
         className="fh-audit-autosave"
@@ -348,7 +336,7 @@ function SettingsPanel({
 
 export default function AuditDashboard({ loaderData, actionData }: Route.ComponentProps) {
   const { runs, settings } = loaderData;
-  // A Run audit failure carries `run`; anything else is the settings card's save.
+  // A Run audit result carries `run`; anything else is the settings save.
   const runAlert = <RunAuditAlert actionData={actionData} />;
   const result = (actionData && "run" in actionData ? undefined : actionData) as SaveResult;
 

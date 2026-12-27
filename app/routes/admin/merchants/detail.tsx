@@ -55,7 +55,7 @@ export async function loader({ context, params }: Route.LoaderArgs) {
   const db = getDb(env);
   const detail = await getMerchantDetail(db, params.id);
   if (!detail) throw new Response("Not Found", { status: 404 });
-  // The adjustment form's idempotency token, fresh per render: a double submit of one form reuses it (createAdjustment dedupes), and the revalidation after a submit mints the next.
+  // Fresh per render: a double submit reuses it (createAdjustment dedupes).
   return { ...detail, adjustmentToken: crypto.randomUUID() };
 }
 
@@ -65,14 +65,14 @@ interface ActionResult {
   adjustmentInvoiceId?: string;
 }
 
-// Every action here is money-adjacent and writes an admin_audit_log row. The admin shell's middleware guards this route.
+// Every action here writes an admin_audit_log row.
 export async function action({ context, request, params }: Route.ActionArgs) {
   const { env } = context.get(cloudflareContext);
   const auth = context.get(adminContext);
   const db = getDb(env);
   const accountId = params.id;
 
-  // An action runs without its loader, so the loader's 404 does not cover a post to an id that is not an account.
+  // The loader's 404 does not cover a post: actions run without it.
   const target = await getMerchantActionTarget(db, accountId);
   if (!target) {
     return data<ActionResult>(
@@ -84,8 +84,7 @@ export async function action({ context, request, params }: Route.ActionArgs) {
   const form = await readForm(request, BODY_MAX_BYTES);
   const intent = String(form.get("intent") ?? "");
 
-  // Each change and its audit row commit as one batch, so a change never stands without its record.
-  // A toggle the flag already holds (a stale page, a second click) changes nothing and records nothing.
+  // Change and audit row commit as one batch. A toggle the flag already holds changes and records nothing.
   if (intent === "toggle-billing-exempt") {
     const nextExempt = String(form.get("nextExempt") ?? "") === "true";
     if (target.billingExempt === nextExempt) return data<ActionResult>({ ok: true });
@@ -114,7 +113,7 @@ export async function action({ context, request, params }: Route.ActionArgs) {
       .trim()
       .toLowerCase();
     const description = String(form.get("description") ?? "").trim();
-    // Read in the chosen currency's minor units: 100 yen is 100, not 10,000.
+    // In the currency's minor units: 100 yen is 100, not 10,000.
     const magnitudeCents = currency
       ? parseMoneyInput(String(form.get("amount") ?? ""), currency)
       : null;
@@ -310,7 +309,7 @@ export default function AdminMerchantDetail({ loaderData, actionData }: Route.Co
 
             <ViewAsForm accountId={account.id} who={account.name ?? account.id} />
 
-            {/* Cancel is the list's typed confirm page, its one writer route. */}
+            {/* The list's typed confirm page is cancel's one writer route. */}
             {!account.cancelledAt ? (
               <ButtonLink to={merchantCancelHref(account.id)} variant="danger">
                 Cancel merchant
@@ -318,9 +317,7 @@ export default function AdminMerchantDetail({ loaderData, actionData }: Route.Co
             ) : null}
           </div>
 
-          {/* The pause toggle behaves differently on a row the brake owns: resuming
-              clears the marker, and re-pausing a still-marked row keeps 'brake'
-              (buildSetProcessingPaused), so the next Release undoes that pause. */}
+          {/* Re-pausing a still-marked row keeps 'brake' (buildSetProcessingPaused), so the next Release undoes it. */}
           {account.processingPaused && account.pauseReason === PAUSE_REASON_BRAKE ? (
             <Banner tone="warn">
               The global emergency brake paused this account, not a person. Resuming here takes it

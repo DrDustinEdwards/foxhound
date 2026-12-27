@@ -10,12 +10,8 @@ import { addressBlocked } from "~/lib/email/suppression";
 import { accountProcessingEligibleCondition } from "~/lib/cron/due-steps";
 import { HOUR_MS } from "~/lib/constants";
 
-// THE DISPUTE DEADLINE REMINDER.
-//
-// The query excludes a dispute whose claim for this band already stands with no
-// error (sent, or in flight), so a reminded dispute is never selected again: no
-// notice load, no suppression check, no claim attempt and no log row on the
-// ticks after.
+// Dispute deadline reminders. The query excludes a dispute whose claim for the band stands (sent or in flight), so a
+// reminded one is never selected again.
 
 export const DISPUTE_REMINDERS_CRON_NAME = "dispute-reminders";
 
@@ -28,7 +24,7 @@ export interface DisputeReminderRun {
   failed: number;
 }
 
-/** One band's open, unreminded disputes at `now`, soonest deadline first. */
+/** Soonest deadline first. */
 async function dueInBand(env: Env, now: Date, band: (typeof REMINDER_BANDS)[number]) {
   const db = getDb(env);
   return db
@@ -51,7 +47,7 @@ async function dueInBand(env: Env, now: Date, band: (typeof REMINDER_BANDS)[numb
         accountProcessingEligibleCondition(),
         isNotNull(accounts.notificationEmail),
         eq(accounts.liveSendsEnabled, true),
-        // reminderKey(band.eventType, disputes.id), in SQL.
+        // reminderKey in SQL.
         noticeUnsent(db, sql`${reminderKey(band.eventType, "")} || ${disputes.id}`, now),
         not(addressBlocked(db, accounts.notificationEmail, accounts.id)),
       ),

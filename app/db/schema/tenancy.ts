@@ -32,9 +32,9 @@ export const accounts = sqliteTable("accounts", {
    *  payment is still recorded and shown, and no email is planned for it. */
   oneTimeEmailsEnabled: bool("one_time_emails_enabled").notNull().default(true),
   processingPaused: bool("processing_paused").notNull().default(false),
-  // WHY this account is paused, so the global emergency brake can be released safely. 'brake' means the global brake paused it; null means a human paused it individually, or it is not paused at all. Engage and release are deliberately ASYMMETRIC: engage skips accounts already paused, so the brake never takes ownership of a merchant an operator paused on purpose, and release unpauses ONLY rows carrying this marker, so lifting the brake cannot silently resume a merchant who was paused for their own reason.
+  // Why it is paused: 'brake' for the global brake, null for a human pause or none. Engage skips accounts already paused and release unpauses ONLY 'brake' rows, so lifting the brake never resumes a merchant paused on purpose.
   pauseReason: text("pause_reason"),
-  // Operator-initiated cancel/disconnect. Distinct from processingPaused on purpose: this is a PROCESSING gate only (recovery-tick, intelligence-sync), never a billing gate. Already-matured, unbilled recoveries/disputes must still bill after cancel unless the account is ALSO billing_exempt (PRICING.md: cancel never silently forgives owed fees). accountBillingEligibleCondition in app/db/billable.ts deliberately does not reference this column.
+  // A PROCESSING gate only, never a billing gate: matured unbilled fees still bill after cancel unless the account is also billing_exempt (PRICING.md). accountBillingEligibleCondition deliberately ignores it.
   cancelledAt: ts("cancelled_at"),
   // When the owner deleted their account. The row survives, emptied of personal data, because billing joins it and its fee evidence hangs from its id; this stamp says why it is empty. Written only by app/lib/auth/delete-account.server.ts. Like cancelledAt it is NOT a billing gate: fees already earned stay owed.
   deletedAt: ts("deleted_at"),

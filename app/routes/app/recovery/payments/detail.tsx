@@ -74,11 +74,11 @@ export async function loader({ context, params }: Route.LoaderArgs) {
   const detail = await getFailedPaymentDetail(db, accountId, params.id);
   if (!detail) throw new Response("Not Found", { status: 404 });
   const category = detail.failedPayment.declineCategory;
-  // The two action gates, computed from the same selectors the server dispatcher gates on (step-state.ts), so the buttons offered and the POSTs accepted cannot drift. The trigger button names the step it will fire (paymentStepLabel).
+  // The same selectors the server dispatcher gates on (step-state.ts), so buttons offered and POSTs accepted cannot drift.
   const next = nextPendingStep(detail.steps);
   const nextStepLabel = next ? paymentStepLabel(category, next.stepType) : null;
   const canResend = lastResendableEmailStep(detail.steps) !== null;
-  // Sanitize SERVER-SIDE through the helper the sequences preview uses and send ONLY the sanitized body. The timeline is ordered by scheduled time, so a resend, which has no step number, sits last.
+  // Sanitized SERVER-SIDE; only the sanitized body is sent. Ordered by scheduled time, since a resend has no step number.
   const steps = [...detail.steps]
     .sort(
       (a, b) =>
@@ -91,14 +91,13 @@ export async function loader({ context, params }: Route.LoaderArgs) {
       previewHtml: aiBodyHtml ? sanitizeEmailPreviewHtml(aiBodyHtml) : null,
     }));
   const nowMs = Date.now();
-  // A read failure leaves the recommendation banner out rather than failing the page. A guest has no customer to recommend for.
+  // A read failure only drops the banner. A guest has no customer to recommend for.
   const prediction = detail.failedPayment.stripeCustomerId
     ? await recommendOneCustomer(db, accountId, detail.failedPayment.stripeCustomerId, nowMs).catch(
         () => null,
       )
     : null;
-  // The link Foxhound's emails carry, for the merchant to send by hand or to see what the customer sees: a test
-  // account mails no one, so this is the only way to that page there. The demo's payments are not real.
+  // For the merchant to send by hand: a test account mails no one, so this is the only way to that page there.
   const customerLink =
     detail.failedPayment.status === "active" && !auth.isDemo
       ? `${appOrigin(env)}${CARD_UPDATE_PATH}/${await signCardUpdateToken(env, {
@@ -124,7 +123,7 @@ export async function action({ context, params, request }: Route.ActionArgs) {
   const { env, db, accountId, form } = await accountPost(context, request);
   const intent = form.get("intent");
 
-  // The dispatcher owns scoping and preconditions (manual-actions.server.ts); accountId is the session's, never the form's.
+  // accountId is the session's, never the form's.
   let outcome: Awaited<ReturnType<typeof dispatchManualAction>>;
   try {
     outcome = await dispatchManualAction({
@@ -165,7 +164,7 @@ export async function action({ context, params, request }: Route.ActionArgs) {
     );
   }
 
-  // Each reason the dispatcher can return has a case below, and the default is a typed exhaustiveness check, so a NEW reason is a compile error here instead of a string a merchant reads.
+  // The default is exhaustive, so a new reason is a compile error instead of a string a merchant reads.
   switch (outcome.reason) {
     case "not_found":
       throw new Response("Not Found", { status: 404 });
@@ -178,7 +177,7 @@ export async function action({ context, params, request }: Route.ActionArgs) {
     case "unknown_step_type":
       return data({ error: "Unknown step type" }, { status: 400 });
     case "processing_paused":
-      // Executing a step is processing, so a paused or braked account refuses here exactly as the cron would skip it.
+      // Executing a step is processing, so a paused or braked account refuses as the cron would.
       return data(
         {
           error: "Recovery is stopped: processing is paused, or your Foxhound bill is overdue.",
@@ -188,7 +187,7 @@ export async function action({ context, params, request }: Route.ActionArgs) {
     case "customer_unsubscribed":
       return data({ error: "Customer has unsubscribed from emails" }, { status: 409 });
     case "live_sends_disabled":
-      // Honest rather than a silent success, because nothing was mailed or charged.
+      // Nothing was mailed or charged, so not a silent success.
       return data(
         { error: `"${RECOVERY_SWITCH_LABEL}" is off. Turn it on in Settings > Email.` },
         { status: 409 },
@@ -221,7 +220,7 @@ export async function action({ context, params, request }: Route.ActionArgs) {
         { status: 502 },
       );
     case "already_resolved":
-      // Same status code as a plain success, but an honest sentence: telling the merchant a resolved payment was just acted on would be untrue.
+      // Telling the merchant a resolved payment was just acted on would be untrue.
       return data(
         {
           notice:
@@ -246,8 +245,7 @@ export async function action({ context, params, request }: Route.ActionArgs) {
         { status: 500 },
       );
     case "unknown_intent":
-      // Reachable only by a hand-crafted POST: the rendered forms all submit one
-      // of the five intents.
+      // Reachable only by a hand-crafted POST.
       return data({ error: "Unrecognized action." }, { status: 400 });
     default: {
       const exhaustive: never = outcome;
@@ -293,7 +291,6 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
   const noteSaved = Boolean(shownNote && isNotice(shownNote));
   const noteError = noteResult && "error" in noteResult;
 
-  // No action renders in a terminal state.
   const actionsVisible = failedPayment.status === FAILED_PAYMENT_STATUS_ACTIVE;
   const visibleActions = MANUAL_ACTIONS.filter(
     (a) => a.needs === null || (a.needs === "nextStep" ? nextStepLabel !== null : canResend),
@@ -314,8 +311,6 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
               <h1 className="fh-title fh-medium fh-text">
                 {customerLine(failedPayment.customerName, failedPayment.customerEmail)}
               </h1>
-              {/* The open-dispute badge, gated on the live dispute predicate
-                  alone. */}
               {openDisputes.length > 0 ? (
                 <Pill variant="outline" href={`/disputes/${openDisputes[0].id}`}>
                   <Icon d={iconShield} className="fh-icon-12 fh-icon-fine" />
@@ -327,7 +322,7 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
               ) : null}
             </div>
             <div className="cap-cluster fh-small fh-quiet" data-gap="4">
-              {/* The email shows here only when a name took the heading. */}
+              {/* Only when a name took the heading. */}
               {failedPayment.customerEmail === "" ? (
                 <span>{NO_CUSTOMER_EMAIL}</span>
               ) : (
@@ -447,8 +442,7 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
           {formatMoney(recovery.amountCents, recovery.currency)} recovered via{" "}
           {recoveredViaWords((recovery.attributionKind as AttributionKind) ?? "stripe_baseline")}{" "}
           &middot; {relative(toMs(recovery.recoveredAt), nowMs, "UTC")}
-          {/* Only once Stripe's balance transaction has been read. Billing stays
-              on the gross amount above. */}
+          {/* Billing stays on the gross amount above. */}
           {recovery.netAmountCents != null && recovery.netCurrency ? (
             <span className="fh-mt-2 fh-line fh-small fh-soft">
               Net after Stripe fees {formatMoney(recovery.netAmountCents, recovery.netCurrency)}

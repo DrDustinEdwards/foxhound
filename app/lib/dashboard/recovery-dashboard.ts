@@ -15,10 +15,8 @@ import { dayKey } from "@dustinedwards/site-runtime/time";
 import type { RecoveryTimingBucket } from "./recovery-window";
 import { percent } from "capsomer/behavior/meter";
 
-// The /recovery/dashboard page's display arithmetic: pure, no database, safe in
-// the browser bundle.
+// Display arithmetic for /recovery/dashboard: pure, safe in the browser bundle.
 
-/** The recovery fee as Foxhound's pricing constant prints it ("20%"). */
 export const RECOVERY_FEE_LABEL = `${RECOVERY_FEE_BPS / 100}%`;
 
 export interface RoiColumn {
@@ -30,8 +28,7 @@ export interface RoiColumn {
 export function roiColumn(
   rows: readonly { amountCents: number; refundedCents: number; currency: string }[],
 ): RoiColumn {
-  // A partly refunded recovery counts for what the merchant kept of it, and its
-  // fee is taken on that, as the billing run takes it.
+  // Net of refunds, as the billing run takes the fee.
   const net = rows.map((r) => ({
     currency: r.currency,
     cents: unrefundedCents(r.amountCents, r.refundedCents),
@@ -61,10 +58,7 @@ export interface DailyRecoveredRow {
   amount: number;
 }
 
-/**
- * Recovered amounts per UTC day over the last `days` days (oldest first),
- * zero-filled, one row per day per currency.
- */
+/** Oldest first, zero-filled, per UTC day and currency. */
 export function dailyRecoveredRows(
   payments: readonly { recoveredAt: Date; amountCents: number; currency: string }[],
   days: number,
@@ -114,7 +108,6 @@ export function recoveryTimingAlt(buckets: readonly RecoveryTimingBucket[]): str
   return `When the ${total} recover${total === 1 ? "y" : "ies"} of the last 30 days happened, by days after the payment failed: ${parts.join(", ")}.`;
 }
 
-/** One decline category's recovery-email figures, as the read model gives them. */
 interface EmailCategoryPerformance {
   category: DeclineCategory;
   openRatePct: number;
@@ -188,7 +181,6 @@ export function declineRowText(row: DeclineRow): string {
   return `${row.count} · ${row.pct}%${row.recoveredPct !== null ? ` · ${row.recoveredPct}% recovered` : ""}`;
 }
 
-/** The queue's heading window, in hours, from the read model's window. */
 export function hoursFromMs(ms: number): number {
   return Math.round(ms / HOUR_MS);
 }
@@ -220,10 +212,7 @@ export function paymentStepSummary(
   };
 }
 
-/**
- * A decline category's label, or the stored value when it is not one of the
- * engine's categories (never blank).
- */
+/** Falls back to the stored value, never blank. */
 export function declineLabel(category: string): string {
   return (DECLINE_CATEGORY_LABELS as Record<string, string>)[category] ?? category;
 }

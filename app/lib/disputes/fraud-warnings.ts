@@ -3,17 +3,12 @@ import { formatMoney } from "@dustinedwards/site-runtime/money";
 
 import type { NoticeMail } from "./notices";
 
-// EARLY FRAUD WARNINGS: the words and the pure rules, no database and no send.
-// A card network sends Stripe an early fraud warning
-// (radar.early_fraud_warning) days or weeks before a fraud chargeback.
-//
-// Foxhound never refunds on its own. The merchant chooses Refund or Dismiss on
-// the disputes dashboard, and a refund earns Foxhound nothing: it is not a won
-// dispute, so no fee line, outcome or billable row is written for it.
+// Early fraud warnings (radar.early_fraud_warning, days or weeks before a fraud chargeback): words and pure rules.
+// Foxhound never refunds on its own, and a refund earns nothing: it is not a won dispute, so no fee line, outcome or
+// billable row is written.
 
 export const EARLY_FRAUD_WARNING_TEMPLATE = "merchant_early_fraud_warning";
 
-/** Where the notice links and the page's section anchor. */
 export const EARLY_FRAUD_WARNINGS_ANCHOR = "early-fraud-warnings";
 export const EARLY_FRAUD_WARNINGS_PATH = `/disputes/dashboard#${EARLY_FRAUD_WARNINGS_ANCHOR}`;
 

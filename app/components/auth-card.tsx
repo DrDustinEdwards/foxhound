@@ -64,14 +64,8 @@ export function ConfirmForm({ limited, label }: { limited: boolean; label: strin
 /** Which ways in a page offers: the loader's signInMethods(env, { social: true }). */
 export type SignInMethods = { google: boolean; apple: boolean; turnstileSiteKey: string | null };
 
-/**
- * "Sign in with a passkey", the main way in. The browser asks which saved
- * passkey to use; someone with none cancels and uses another way. It also
- * offers saved passkeys in the email field's suggestions (conditional
- * mediation, the field's autocomplete "webauthn"), so a returning merchant
- * taps one. A passkey sign-in sets the session cookie, so `next` is a full
- * load.
- */
+/** The main way in. Saved passkeys are also offered in the email field's suggestions (conditional mediation,
+ * autocomplete "webauthn"). A passkey sign-in sets the session cookie, so `next` is a full load. */
 export function PasskeyContinue({ next }: { next: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -148,7 +142,7 @@ function AppleMark() {
   );
 }
 
-/** "Continue with Google", and Apple's beside it, each when Foxhound has its settings, then the "or" rule. Each posts to Foxhound's own start route (/auth/google, /auth/apple: Better Auth's signInSocial), never a client-side provider call. Google's mark is a static file because its four brand colors are Google's, not Foxhound tokens. `next` is the page to land on afterwards. */
+/** Each posts to Foxhound's own start route (/auth/google, /auth/apple), never a client-side provider call. Google's mark is a static file because its brand colors are not Foxhound tokens. */
 export function SocialContinue({
   methods,
   next,
@@ -192,14 +186,8 @@ export function SocialContinue({
   );
 }
 
-/**
- * "Email me a sign-in link": one link that signs in an existing merchant and
- * creates a new one, then offers a passkey. The page's action sends it
- * (app/lib/auth/sign-in-link.server.ts) and answers the same whether or not
- * the address has an account. With Turnstile on, its widget sits above the
- * button and leaves its token in the form; a token is good for one request,
- * so each answer from the action draws a fresh widget.
- */
+/** One link signs in an existing merchant or creates one, and the action answers the same whether or not the
+ * address has an account. A Turnstile token is good for one request, so each answer draws a fresh widget. */
 export function SignInLinkForm({
   idPrefix,
   turnstileSiteKey,

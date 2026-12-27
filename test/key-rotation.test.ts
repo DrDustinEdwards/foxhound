@@ -8,7 +8,8 @@ import {
   reencryptSlackWebhooks,
 } from "~/lib/stripe/key-rotation.server";
 
-import { createInMemoryDb, runStatement } from "./helpers/inmemory-db";
+import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection } from "./helpers/seed";
 
 // The ciphertext carries a key id so a rotation can tell which key encrypted a value.
 
@@ -25,34 +26,19 @@ const envRotated = {
 describe("key rotation re-encrypts stored secrets", () => {
   /** A connection row holding whatever ciphertext the test wants. */
   function seed(
-    sqlite: import("better-sqlite3").Database,
-    db: unknown,
+    sqlite: ReturnType<typeof createInMemoryDb>["sqlite"],
     id: string,
     token: string | null,
   ) {
-    runStatement(
-      sqlite,
-      (db as ReturnType<typeof createInMemoryDb>["db"])
-        .insert(accounts)
-        .values({ id: `acct_${id}`, name: id, createdAt: new Date() }),
-    );
-    runStatement(
-      sqlite,
-      (db as ReturnType<typeof createInMemoryDb>["db"]).insert(stripeConnections).values({
-        id,
-        accountId: `acct_${id}`,
-        stripeUserId: `su_${id}`,
-        stripeAccessToken: token,
-        createdAt: new Date(),
-      }),
-    );
+    addAccount(sqlite, { id: `acct_${id}` });
+    addConnection(sqlite, { id, accountId: `acct_${id}`, stripeAccessToken: token });
   }
 
   it("moves every stale row onto the active key, reports the counts, and a second run rewrites nothing", async () => {
     const { sqlite, db } = createInMemoryDb();
-    seed(sqlite, db, "conn_old", await encryptToken(envA, "tok-old"));
-    seed(sqlite, db, "conn_current", await encryptToken(envRotated, "tok-current"));
-    seed(sqlite, db, "conn_null", null);
+    seed(sqlite, "conn_old", await encryptToken(envA, "tok-old"));
+    seed(sqlite, "conn_current", await encryptToken(envRotated, "tok-current"));
+    seed(sqlite, "conn_null", null);
 
     const report = await reencryptConnectionTokens(envRotated, db);
 
@@ -67,7 +53,6 @@ describe("key rotation re-encrypts stored secrets", () => {
       if (!row.stripeAccessToken) continue;
       expect(keyIdOf(row.stripeAccessToken)).toBe("k2");
     }
-    // and the plaintext survived the move
     const moved = rows.find((r) => r.id === "conn_old")!;
     expect(await decryptToken(envRotated, moved.stripeAccessToken!)).toBe("tok-old");
 
@@ -77,14 +62,12 @@ describe("key rotation re-encrypts stored secrets", () => {
   });
 
   it("a row it cannot read is REPORTED, not thrown past, and carries no token material", async () => {
-    // A token under a key this env cannot resolve. The run must continue and
-    // name the connection, and the reason must not contain the value.
     const { sqlite, db } = createInMemoryDb();
     const unreadable = await encryptToken(
       { ENCRYPTION_KEY: KEY_B, ENCRYPTION_KEY_ID: "kX" } as unknown as Env,
       "unreadable",
     );
-    seed(sqlite, db, "conn_bad", unreadable);
+    seed(sqlite, "conn_bad", unreadable);
 
     const report = await reencryptConnectionTokens(envRotated, db);
 
@@ -98,15 +81,7 @@ describe("key rotation re-encrypts stored secrets", () => {
   it("the sealed Slack webhook URLs move onto the active key too", async () => {
     const { sqlite, db } = createInMemoryDb();
     const url = "https://hooks.slack.com/services/T/B/x";
-    runStatement(
-      sqlite,
-      db.insert(accounts).values({
-        id: "acct_slack",
-        name: "slack",
-        createdAt: new Date(),
-        slackWebhookUrl: await encryptToken(envA, url),
-      }),
-    );
+    addAccount(sqlite, { slackWebhookUrl: await encryptToken(envA, url) });
 
     const report = await reencryptSlackWebhooks(envRotated, db);
 
@@ -118,7 +93,7 @@ describe("key rotation re-encrypts stored secrets", () => {
 
   it("moves a sending domain's DKIM key too", async () => {
     const { sqlite, db } = createInMemoryDb();
-    seed(sqlite, db, "c", null);
+    seed(sqlite, "c", null);
     await db
       .update(stripeConnections)
       .set({ senderDkimPrivateKey: await encryptToken(envA, "dkim") });

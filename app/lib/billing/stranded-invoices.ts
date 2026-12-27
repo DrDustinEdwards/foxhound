@@ -23,18 +23,12 @@ export interface StrandedInvoice {
   platformCustomerId: string | null;
 }
 
-/**
- * Statuses that are already settled: nothing left to collect, ever. Also read
- * by the disputes list's "Fees owed" (app/lib/disputes/fees-owed.server.ts).
- */
+/** Nothing left to collect. */
 export const SETTLED_STATUSES = [...STRIPE_SETTLED_STATUSES, "gave_up"];
 
 /**
- * Unsettled fee invoices on billing-eligible accounts. Reuses
- * accountBillingEligibleCondition, so a merchant who became exempt or paused
- * since the invoice was raised stops being chased. A canceled account is still
- * chased: its fees were earned before it canceled, nothing new accrues after,
- * and decideFeeRetryAction's caps bound the collection.
+ * Unsettled fee invoices on billing-eligible accounts, so a merchant who became exempt or paused is no longer chased.
+ * A canceled account is: its fees were earned before, and decideFeeRetryAction's caps bound the collection.
  */
 export async function queryStrandedInvoices(env: Env, limit: number): Promise<StrandedInvoice[]> {
   const db = getDb(env);
@@ -56,21 +50,16 @@ export async function queryStrandedInvoices(env: Env, limit: number): Promise<St
       and(
         notInArray(billingInvoices.status, SETTLED_STATUSES),
         accountBillingEligibleCondition(),
-        // A zero-total invoice has nothing chargeable and would only ever make
-        // createPlatformInvoice throw its no-chargeable-lines guard.
+        // createPlatformInvoice throws on nothing chargeable.
         sql`${billingInvoices.totalCents} > 0`,
-        // An invoice holding only adjustments (an admin's manual entry) has no
-        // line Stripe is ever sent; sweeping it would only fail it monthly.
+        // Adjustment-only invoices have no line Stripe is sent; sweeping would only fail them monthly.
         sql`exists (select 1 from ${billingLineItems} where ${billingLineItems.invoiceId} = ${billingInvoices.id} and ${billingLineItems.amountCents} > 0 and ${inArray(billingLineItems.type, [...STRIPE_CHARGEABLE_TYPES])})`,
       ),
     )
     .limit(limit);
 }
 
-/**
- * An existing invoice's Stripe lines, rebuilt from its committed line items: the billable queries
- * exclude already-billed rows, so they return nothing on a retry.
- */
+/** Rebuilt from committed line items: the billable queries exclude already-billed rows, so return nothing on a retry. */
 export async function loadLines(
   env: Env,
   invoiceId: string,

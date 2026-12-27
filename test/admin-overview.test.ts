@@ -1,23 +1,17 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  accounts,
-  billingInvoices,
-  disputes,
-  failedPayments,
-  recoveredPayments,
-  stripeConnections,
-} from "~/db";
+import { accounts, billingInvoices, disputes, recoveredPayments, stripeConnections } from "~/db";
 import { getAdminOverview as adminOverview } from "~/lib/admin/overview.server";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addFailedPayment } from "./helpers/seed";
 
 const NOW = Date.UTC(2026, 9, 15, 12, 0, 0);
 const DAY = 24 * 60 * 60 * 1000;
 const at = (msAgo: number) => new Date(NOW - msAgo);
 
 async function seed() {
-  const { db } = createInMemoryDb();
+  const { db, sqlite } = createInMemoryDb();
   await db.insert(accounts).values([
     { id: "acct_north", name: "Northwind Coffee", createdAt: at(40 * DAY) },
     { id: "acct_lumen", name: "Lumen Studio", createdAt: at(3 * DAY), processingPaused: true },
@@ -136,43 +130,27 @@ async function seed() {
       lastChargeAttemptAt: at(1 * DAY),
     }),
     invoice("inv_paid", "acct_lumen", "paid"),
-    // The retry sweep stopped chasing it: the fee is owed and nobody will
-    // collect it unless a person does something.
     invoice("inv_gave_up", "acct_lumen", "gave_up", {
       chargeAttemptCount: 4,
       lastChargeAttemptAt: at(3 * DAY),
     }),
     invoice("inv_uncollectible", "acct_north", "uncollectible", { createdAt: at(5 * DAY) }),
-    // Voided on purpose, and an old write-off outside the 30-day window.
+    // Neither counts: voided, and a write-off outside the 30-day window.
     invoice("inv_void", "acct_north", "void"),
     invoice("inv_old", "acct_north", "uncollectible", { createdAt: at(40 * DAY) }),
     invoice("inv_demo", "demo_acct", "payment_failed"),
   ]);
 
-  const failed = (id: string, accountId: string, status = "recovered") => ({
-    id,
-    accountId,
-    stripeEventId: `evt_${id}`,
-    stripeInvoiceId: `in_${id}`,
-    stripeCustomerId: `cus_${id}`,
-    customerEmail: "customer@example.com",
-    amountCents: 5000,
-    currency: "usd",
-    declineCategory: "soft",
-    status,
-    detectedAt: at(20 * DAY),
-  });
-  await db
-    .insert(failedPayments)
-    .values([
-      failed("fp_1", "acct_north"),
-      failed("fp_2", "acct_lumen"),
-      failed("fp_3", "acct_north"),
-      failed("fp_4", "acct_north"),
-      failed("fp_5", "demo_acct"),
-      failed("fp_6", "acct_north"),
-      failed("fp_7", "acct_north"),
-    ]);
+  for (const [id, accountId] of [
+    ["fp_1", "acct_north"],
+    ["fp_2", "acct_lumen"],
+    ["fp_3", "acct_north"],
+    ["fp_4", "acct_north"],
+    ["fp_5", "demo_acct"],
+    ["fp_6", "acct_north"],
+    ["fp_7", "acct_north"],
+  ] as const)
+    addFailedPayment(sqlite, { id, accountId, status: "recovered", detectedAt: at(20 * DAY) });
   const recovered = (
     id: string,
     fp: string,
@@ -225,11 +203,7 @@ describe("the Overview's figures come from Foxhound's engine", () => {
     const overview = await adminOverview(await seed(), NOW);
     // d_stale_old, d_stale, d_stale_past, d_fresh, d_submitted are open; d_won is resolved.
     expect(overview.openDisputesCount).toBe(5);
-    // Counted, not the length of the capped list, so a group past the cap still
-    // says how many there are.
     expect(overview.staleDisputesCount).toBe(3);
-    // Soonest evidence deadline first among those still answerable, then the
-    // ones whose deadline has passed (or that have none), oldest first.
     expect(
       overview.attention.staleDisputes.map((d) => [
         d.id,

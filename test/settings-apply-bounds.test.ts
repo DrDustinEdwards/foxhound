@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { applyAlertCreate } from "~/lib/settings/apply-alerts.server";
 import { applyNotificationSettings } from "~/lib/settings/apply.server";
 
+import { addAccount } from "./helpers/seed";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 
 // The settings appliers refuse a non-single notification address and over-long free text, and read a money
@@ -25,11 +26,7 @@ describe("settings bounds", () => {
     "stores a %s money threshold of %s in the account currency's minor unit",
     async (currency, threshold, stored) => {
       const { db, sqlite } = createInMemoryDb();
-      sqlite
-        .prepare(
-          "INSERT INTO accounts (id, name, created_at, currency) VALUES ('acct_1', 'Acme', 1000, ?)",
-        )
-        .run(currency);
+      addAccount(sqlite, { currency });
       const result = await applyAlertCreate(
         db,
         "acct_1",

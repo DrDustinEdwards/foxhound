@@ -8,8 +8,6 @@ import { pageMeta } from "~/lib/seo/meta";
 
 import type { Route } from "./+types/about";
 
-// The company page with its Organization JSON-LD. Linked from the footer and the header nav.
-
 export function meta({ loaderData }: Route.MetaArgs) {
   return pageMeta(
     loaderData,
@@ -28,7 +26,7 @@ export const loader = siteUrlLoader;
 export default function AboutPage() {
   return (
     <div>
-      {/* div, not main: marketing.tsx already renders this page's one main landmark. */}
+      {/* div, not main: marketing.tsx renders the one main landmark. */}
       <MarketingPageHeader title="About Foxhound" />
       <div className="fh-mk-body">
         <div className="cap-stack fh-body fh-relaxed fh-soft" data-gap="6">

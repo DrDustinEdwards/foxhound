@@ -1,7 +1,8 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 
 // A customer with several failed payments to one merchant gets one email that lists them all. Each payment keeps its
 // own steps, and a click of that email is each payment's own billable signal.
@@ -23,7 +24,7 @@ vi.mock("~/lib/money/execute", async () => ({
     () => harness.seen,
   ),
 }));
-// No model in tests: every email is the step's own template.
+// No model: every email is the step's own template.
 vi.mock("~/lib/ai/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/lib/ai/client")>()),
   askStructured: async () => {
@@ -58,22 +59,20 @@ const env = {
 } as unknown as Env;
 
 let db: ReturnType<typeof createInMemoryDb>["db"];
+let sqlite: ReturnType<typeof createInMemoryDb>["sqlite"];
 
 beforeEach(async () => {
-  ({ db } = createInMemoryDb());
+  ({ db, sqlite } = createInMemoryDb());
   harness.db = db;
   harness.seen = new Set();
   harness.sent = [];
   harness.failSends = false;
-  await db.insert(schema.accounts).values({ id: ACCOUNT, name: "Acme", liveSendsEnabled: true });
-  await db.insert(schema.stripeConnections).values({
+  addAccount(sqlite, { id: ACCOUNT, liveSendsEnabled: true });
+  addConnection(sqlite, {
     id: "c1",
     accountId: ACCOUNT,
     stripeUserId: "acct_s",
-    stripeAccessToken: "cipher",
-    isPrimary: true,
     livemode: true,
-    createdAt: new Date(0),
   });
 });
 
@@ -84,18 +83,13 @@ async function owe(
   over: Partial<typeof schema.failedPayments.$inferInsert> = {},
 ) {
   const detectedAt = new Date(Date.now() - daysAgo * DAY);
-  await db.insert(schema.failedPayments).values({
+  addFailedPayment(sqlite, {
     id,
     accountId: ACCOUNT,
     stripeConnectionId: "c1",
-    stripeEventId: `evt_${id}`,
-    stripeInvoiceId: `in_${id}`,
-    stripeCustomerId: "cus_1",
     customerEmail: "jane@example.com",
     amountCents: 1000,
-    currency: "usd",
     declineCategory: "expired",
-    status: "active",
     detectedAt,
     planName: `Plan ${id}`,
     ...over,
@@ -114,7 +108,6 @@ async function owe(
 const tick = () =>
   runRecoveryTick(env, {
     checkGuards: async () => ({ tickEnabled: true, accountEligible: true }),
-    // Every payment here is still owed in Stripe.
     holdEmail: async () => false,
   });
 
@@ -253,11 +246,7 @@ describe("the click", () => {
     await db
       .update(schema.recoverySteps)
       .set({ executedAt: new Date(Date.now() - 60 * 60 * 1000) })
-      .where(eq(schema.recoverySteps.result, "email_covered"));
-    await db
-      .update(schema.recoverySteps)
-      .set({ executedAt: new Date(Date.now() - 60 * 60 * 1000) })
-      .where(eq(schema.recoverySteps.result, "email_sent"));
+      .where(inArray(schema.recoverySteps.result, ["email_covered", "email_sent"]));
     const [link] = await clickLinks(harness.sent[0].html);
     return link!;
   }

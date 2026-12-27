@@ -1,4 +1,4 @@
-/* The sign-in pages' own parts (the auth card, /connect, the OAuth consent, the card update and unsubscribe pages): one plain column, 42px fields and buttons, the provider list and the "or" rule. In the site layer (app.css). */
+/* The sign-in pages' own parts, including /connect, OAuth consent, card update and unsubscribe. In the site layer (app.css). */
 @layer site {
   .fh-connect-note {
     margin-top: var(--space-6);

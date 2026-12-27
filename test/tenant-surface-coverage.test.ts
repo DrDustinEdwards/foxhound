@@ -6,10 +6,8 @@ import { describe, expect, it } from "vitest";
 
 // Every merchant page and form is proven against a second merchant, by construction.
 //
-// One database serves every merchant, so isolation rests on each query naming its account. The
-// proof is two tests: multi-account-isolation renders every signed-in page with and without a
-// second merchant's rows, and cross-account-actions posts every form with the second merchant's
-// ids. This walk fails on any route module under app/routes/app that exports a loader or an
+// multi-account-isolation renders every signed-in page with and without a second merchant's rows, and
+// cross-account-actions posts every form with the second merchant's ids. This walk fails on any route module under app/routes/app that exports a loader or an
 // action one of them does not import AND call, so a new page or form cannot ship without that proof.
 
 const ROUTES_DIR = fileURLToPath(new URL("../app/routes/app", import.meta.url));

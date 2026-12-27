@@ -19,13 +19,8 @@ import {
   pageInfo,
 } from "./tool-input";
 
-/** A dispute on the wire is a PICK, not a row: the 60-column `disputes` table holds `customerIp`, `billingAddress`,
- *  model-written `aiResponseText` and `triageReasoning`, and JSON blobs of purchase history and sent mail.
- *  `customerIp` and `billingAddress` are redacted at the boundary too (defense in depth); the projection is the
- *  ONLY cover for the rest, since purchase history and Foxhound's own text are facts about the merchant's
- *  relationship with a customer and are deliberately not redacted. This is an allowlist: a new column reaches an
- *  agent when someone decides it should. `customerEmail` is listed and arrives masked, so a dispute can still be
- *  correlated to a customer seen elsewhere. */
+/** An allowlist PICK, not the row: the table holds customerIp, billingAddress, model-written text and purchase
+ *  history. Only the first two are also redacted at the boundary; this projection is the ONLY cover for the rest. */
 function disputeForAgent(row: DisputeRow) {
   return {
     id: row.id,
@@ -104,8 +99,7 @@ export const LIST_DISPUTES_TOOL: McpTool = {
       return {
         dispute: {
           ...disputeForAgent(dispute),
-          // The evidence is a PICK of its shape: the text can name the customer, so an agent sees which fields are filled and
-          // how long, and the merchant reads the words in the app.
+          // Field names and lengths only: the text can name the customer.
           evidence: evidence.map((e) => ({
             field: e.fieldName,
             characters: e.fieldValue.length,

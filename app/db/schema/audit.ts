@@ -72,9 +72,9 @@ export const auditRuns = sqliteTable(
   (t) => [index("audit_runs_account_idx").on(t.accountId)],
 );
 
-// The monthly audit digest's per-account-per-month record: both the idempotency claim and the comparison's memory.
-// IDEMPOTENCY IS THE DATABASE'S: the unique index on (account_id, period_month) refuses a second insert, so two concurrent monthly runs cannot both send one merchant the same month's digest (a read-then-write in application code can interleave, an index cannot).
-// THE COMPARISON reads the PRIOR month's row. `totals` is the CUMULATIVE attributed-recovery snapshot at run time, so a month-over-month change is the difference between two snapshots, per currency and never summed across currencies.
+// The monthly audit digest, one row per account per month: the idempotency claim (the unique index refuses
+// a second send, which a read-then-write cannot) and next month's comparison. `totals` is the CUMULATIVE
+// attributed recovery per currency at run time, so a month's change is the difference of two snapshots.
 export const auditDigestRuns = sqliteTable(
   "audit_digest_runs",
   {
@@ -82,7 +82,6 @@ export const auditDigestRuns = sqliteTable(
     accountId: accountRef(),
     /** The month the digest COVERS, "YYYY-MM" in UTC. The dedupe key's other half. */
     periodMonth: text("period_month").notNull(),
-    /** CurrencyCents[]: the cumulative attributed-recovery total per currency. */
     totals: json<CurrencyTotals>("totals"),
     /** "sent" | "no_recipient" | "failed" */
     status: text("status").notNull(),

@@ -26,16 +26,13 @@ import type { Route } from "./+types/notifications";
 import { noindexMeta } from "~/lib/seo/noindex";
 import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
-// /settings/notifications: the phone-only back link, the title and its line, one card holding the notification email, the Slack webhook URL, then four toggles (Slack notifications, Weekly digest, Payment recovered notification, Sequence complete notification), and under the card, right-aligned, Saved or the failure sentence beside Save changes. Each field is Capsomer's TextField, its help under the input. This page is the writer of the columns the digest, Slack and notice engines are gated on (the weekly digest cron mails NOBODY while `digest_enabled` is NULL-is-OFF and nothing sets it). The win-back and expiring-card toggles are on /settings/email.
-// THE NULL MAP: slack_notifications_enabled ?? false (NULL renders OFF); digest_enabled ?? false (OFF); recovery_notifications_enabled ?? true (ON); sequence_complete_notifications_enabled ?? true (ON). The digest cron selects `digest_enabled = true` and the Slack sender gates on a truthy `slack_notifications_enabled`.
-// A blank notification email box saves NULL: the payment recovered and sequence complete notices skip a NULL address as `no_recipient`, and the digest cron drops it. So a box with nothing saved shows empty. A new account has its owner's address saved from the start (lib/auth/account.ts newAccount).
-// The Slack webhook URL is validated to `https://hooks.slack.com`, and its refusal is said beside the field.
+// /settings/notifications. This is the writer of the columns the digest, Slack and notice engines are gated on. NULL renders OFF for Slack and the digest, ON for the recovered and sequence-complete notices.
+// A blank notification email saves NULL: those notices and the digest skip it.
 
 export const meta = noindexMeta("Notification Settings - Foxhound");
 
-/** A column nobody has touched means the merchant is notified, which is what every engine's reader already assumes. */
+/** The engines' readers assume NULL means notify. */
 const NULL_IS_ON = true;
-/** Explicit opt-in. */
 const NULL_IS_OFF = false;
 
 export async function loader({ context }: Route.LoaderArgs) {
@@ -62,19 +59,18 @@ export async function loader({ context }: Route.LoaderArgs) {
     digestEnabled: row?.digestEnabled ?? NULL_IS_OFF,
     recoveryNotificationsEnabled: row?.recoveryNotificationsEnabled ?? NULL_IS_ON,
     sequenceCompleteNotificationsEnabled: row?.sequenceCompleteNotificationsEnabled ?? NULL_IS_ON,
-    // The alerts sit under the delivery settings.
     alerts: await alertsSection,
   };
 }
 
 interface ActionResult {
   ok: boolean;
-  /** A refusal with a field of its own, said beside that field. */
+  /** A refusal said beside `field`. */
   error?: string;
   field?: "slackWebhookUrl";
 }
 
-/** A checkbox posts its name only when checked, so an absent key is OFF. */
+/** An unchecked checkbox posts nothing: absent is OFF. */
 function checked(form: FormData, name: string): boolean {
   return form.get(name) === "on";
 }
@@ -82,13 +78,13 @@ function checked(form: FormData, name: string): boolean {
 export async function action({ request, context }: Route.ActionArgs) {
   const { env, auth, db, form } = await accountPost(context, request);
 
-  // The alerts' own forms carry an intent; the delivery form carries none.
+  // Only the alerts' own forms carry an intent.
   const intent = String(form.get("_action") ?? "");
   if ((ALERT_INTENTS as readonly string[]).includes(intent)) {
     return answerAlertsAction(db, auth.membership.accountId, form, intent);
   }
 
-  // THE WEBHOOK RULE AND THE SIX COLUMNS live in apply.server.ts, shared with the MCP `set_notification_settings` tool, so an agent sees the same refusal sentence a person does.
+  // Shared with the MCP `set_notification_settings` tool.
   let result: Awaited<ReturnType<typeof applyNotificationSettings>>;
   let before:
     | {
@@ -115,7 +111,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       sequenceCompleteNotificationsEnabled: checked(form, "sequenceCompleteNotificationsEnabled"),
     });
   } catch (err) {
-    // A failed update answers with the SaveBar sentence, not an error page. The whole error is logged, stack included, so a D1 failure can be traced; it carries no form values.
+    // Logged with its stack so a D1 failure can be traced; it carries no form values.
     console.error("notification settings write failed:", scrubText(errorMessage(err)));
     return data<ActionResult>({ ok: false }, { status: 500 });
   }
@@ -129,7 +125,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       { status: 400 },
     );
   }
-  // Two-way sync with Stripe: a changed, non-empty notification email goes to the platform billing customer, when there is one. A failed push neither undoes nor fails the save.
+  // A changed notification email goes to the platform billing customer. A failed push does not fail the save.
   const newEmail = result.state.notificationEmail;
   if (
     newEmail &&
@@ -147,6 +143,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 export default function NotificationSettings({ loaderData, actionData }: Route.ComponentProps) {
   const navigation = useNavigation();
   // An alert's toggle or delete is not a save of this form.
+
   const busy = navigation.state !== "idle" && !navigation.formData?.has("_action");
   const posted = actionData as (ActionResult & { action?: string }) | undefined;
   const alertResult = posted?.action ? (posted as AlertActionResult) : undefined;
@@ -170,7 +167,6 @@ export default function NotificationSettings({ loaderData, actionData }: Route.C
             />
           </div>
 
-          {/* The rule under the webhook field stands above the first switch row. */}
           <div className="fh-notify-group">
             <TextField
               announce

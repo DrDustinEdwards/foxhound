@@ -12,18 +12,13 @@ import { sendDisputeFeeNotice } from "./notices.server";
 
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
-// The pricing retry for a won dispute whose fee could not be priced at resolution (the Stripe FX quote failed): a quote that works stores the fee as the resolution writer would, through the money DO, and re-sends the won notice with its fee sentence before the next run bills it.
+// Retries pricing a won dispute whose FX quote failed at resolution, stores the fee through the money DO, and
+// re-sends the won notice with its fee sentence before the next run bills it.
 
-/**
- * How many unpriced wins one run prices. Each is one Stripe call and one money
- * write; a backlog larger than this drains over the following days.
- */
+/** Each is a Stripe call and a money write; a backlog drains over following days. */
 const DISPUTE_FEE_PRICING_LIMIT = 50;
 
-/**
- * The stored fee for one unpriced win, conditioned on it still being unpriced,
- * so a second writer that got there first makes this touch zero rows.
- */
+/** Conditional on still unpriced, so a second writer touches zero rows. */
 function buildDisputeFeePricingUpdate(
   db: Db,
   input: {
@@ -72,10 +67,7 @@ export interface DisputeFeePricingResult {
 }
 
 /**
- * The self-check against what Stripe actually moved. A won dispute's fee is
- * priced on disputes.amount_cents; Stripe's charge.dispute.funds_withdrawn
- * balance transactions (dispute_balance_transactions, dispute-lifecycle.ts)
- * record the amount it really took from the merchant, and its own dispute fee.
+ * Checks the priced amount against what Stripe's funds_withdrawn balance transactions say it really took.
  */
 export async function checkPricedFeesAgainstStripe(env: Env, now: Date): Promise<number> {
   const since = new Date(now.getTime() - DAY_MS);
@@ -197,8 +189,7 @@ export async function priceUnpricedDisputeFees(
     if (notice.kind === "sent" && notice.result.status === "sent") result.notified += 1;
   }
 
-  // After pricing, so a fee this run just stored is checked too. A failed check
-  // must not fail the pricing it follows.
+  // After pricing, so this run's fees are checked too. A failed check must not fail the pricing.
   try {
     result.mismatched = await checkPricedFeesAgainstStripe(env, now);
   } catch (err) {

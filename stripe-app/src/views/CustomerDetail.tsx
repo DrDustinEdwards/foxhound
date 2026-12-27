@@ -5,7 +5,7 @@ import { DetailPanel, Disputes, Lines } from "../components/DetailPanel";
 import { RecoveryLine } from "../components/RecoveryLine";
 import { fetchCustomer } from "../lib/foxhound";
 
-/** stripe.dashboard.customer.detail: this customer's failed payments and disputes in Foxhound, newest first. */
+/** stripe.dashboard.customer.detail */
 const CustomerDetail = (context: ExtensionContextValue) => {
   const locale = context.userContext.locale;
   return (

@@ -11,10 +11,7 @@ import { errorMessage } from "@dustinedwards/site-runtime/log";
 export interface ResolvedDisputeCap {
   /** The cap to apply, in the DISPUTE's minor units. */
   capMinorUnits: number;
-  /**
-   * USD to the dispute currency. Null for a USD dispute, where none was
-   * fetched.
-   */
+  /** USD to the dispute currency. Null for a USD dispute. */
   rate: number | null;
   quoteId: string | null;
   quotedAt: Date | null;
@@ -33,12 +30,8 @@ interface FxQuoteResponse {
 }
 
 /**
- * The USD 500 cap expressed in one dispute's currency, at today's rate.
- *
- * A quote that cannot be fetched throws, the caller does not snapshot a fee,
- * and the dispute stays unresolved for billing with the error recorded. It
- * never falls back to the USD figure: the merchant would be invoiced a number
- * nobody chose.
+ * The USD 500 cap in one dispute's currency, at today's rate. A failed quote throws, leaving the fee unpriced: never
+ * fall back to the USD figure, which would invoice a number nobody chose.
  */
 export async function resolveDisputeCap(
   env: Env,
@@ -47,8 +40,7 @@ export async function resolveDisputeCap(
 ): Promise<ResolvedDisputeCap> {
   const code = currency.toLowerCase();
   if (code === "usd") {
-    // Nothing to convert and nothing to record. A USD dispute must not depend
-    // on an external call to resolve at all.
+    // A USD dispute must not depend on an external call to resolve.
     return {
       capMinorUnits: DISPUTE_FEE_CAP_CENTS,
       rate: null,
@@ -59,10 +51,8 @@ export async function resolveDisputeCap(
 
   let quote: FxQuoteResponse;
   try {
-    // Stripe's shape: ONE `to_currency` and a list of `from_currencies`, with
-    // `rates` keyed by the SOURCE currency, where rates[from].exchange_rate is
-    // units of to_currency per one unit of from. So USD is the source and the
-    // dispute's currency the target, and the rate is read at rates.usd.
+    // Stripe takes one to_currency and a list of from_currencies; rates are keyed by the source, so the rate is at
+    // rates.usd.
     quote = (await getStripe(env).rawRequest(
       "POST",
       "/v1/fx_quotes",
@@ -77,15 +67,12 @@ export async function resolveDisputeCap(
     throw new DisputeCapQuoteError(code, err);
   }
 
-  // Dispute-currency units per one USD.
   const rate = quote.rates?.usd?.exchange_rate;
   if (typeof rate !== "number" || !Number.isFinite(rate) || rate <= 0) {
     throw new DisputeCapQuoteError(code, new Error("quote carried no usable exchange rate"));
   }
 
-  // USD 500 in major units, converted, then expressed in the target's minor
-  // units. Going through major units is what keeps a zero-decimal currency from
-  // being capped a hundred times too high.
+  // Convert in major units, so a zero-decimal currency is not capped 100 times too high.
   const capMajor = (DISPUTE_FEE_CAP_CENTS / 100) * rate;
   return {
     capMinorUnits: fromMajorUnits(capMajor, code),

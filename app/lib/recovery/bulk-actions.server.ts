@@ -10,13 +10,9 @@ import {
   type BulkActionResult,
 } from "./bulk-results";
 
-// Bulk actions are fan-out and aggregation only: every per-payment rule belongs to dispatchManualAction, called
-// once per id, so ten payments are ten independent operations and one failure rolls back none of the others.
+// Fan-out and aggregation only: each id is an independent dispatchManualAction, so one failure rolls back no other.
 
-/**
- * Run `task` over `items` with at most `limit` in flight. The money-write DO serializes the commits anyway; the
- * limit bounds the reads and the subrequest burst inside one Worker invocation.
- */
+/** The limit bounds the reads and subrequest burst in one Worker invocation; the money-write DO serializes commits. */
 export async function mapWithConcurrency<T, R>(
   items: readonly T[],
   limit: number,
@@ -47,9 +43,8 @@ export interface RunBulkActionInput {
 }
 
 /**
- * Fan one intent out over many payments and report what happened to each. An unknown intent, an empty set and a
- * set over the ceiling are refused whole, here and not only in the browser, before any payment is touched; a set
- * is never trimmed, which would act on payments the merchant never chose.
+ * An unknown intent, an empty set or one over the ceiling is refused whole, on the server too. A set is never
+ * trimmed, which would act on payments the merchant never chose.
  */
 export async function runBulkAction(
   input: RunBulkActionInput,
