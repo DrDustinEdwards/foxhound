@@ -116,7 +116,7 @@ export function DeclineCodes() {
       <SearchField
         label="Decline code"
         value={query}
-        placeholder="insufficient_funds"
+        placeholder="e.g. insufficient_funds"
         onChange={setQuery}
       />
       <p role="status" className={query && !view ? "fx-quiet" : "cap-sr-only"}>

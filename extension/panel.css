@@ -36,6 +36,8 @@ ul {
 }
 .fx-head {
   display: flex;
+  /* The switch is not on every screen, and the name stays put without it. */
+  min-block-size: var(--control);
   align-items: center;
   gap: var(--space-3);
 

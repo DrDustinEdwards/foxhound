@@ -13,7 +13,7 @@ Public since 2026-12-27: https://chromewebstore.google.com/detail/bhinlaiepojpnp
 
 Capture the pages that support your side of a Stripe dispute or chargeback.
 
-Click the Foxhound icon on any page to take a picture of it. Crop it to the part that matters, draw a box around the important line, and cover private details. Say what it shows, and add a note.
+Click the Foxhound icon on any page to take a picture of it. Crop it to the part that matters, draw a box around the important line, and hide private details. Say what it shows, and add a note.
 
 Choose the dispute reason to see which files help. Keep your refund and cancellation policies for every dispute.
 
