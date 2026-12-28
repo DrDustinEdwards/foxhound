@@ -27,8 +27,8 @@ function CardLabel({ children }: { children: React.ReactNode }) {
   return <p className="fh-mk-kicker fh-tiny fh-medium fh-quiet">{children}</p>;
 }
 
-/** A phone drawing: it fills most of the panel at 412 px and scales down to fit at 320. */
-const NARROW_WIDTH = 240;
+/** A phone drawing, no wider than the panel at 320 px: a wider one scales down, which shrinks its text and moves the page. */
+const NARROW_WIDTH = 196;
 
 /** The plans chart in Capsomer's server frame, with its narrow drawing as Enarratio's redraw spec. */
 function planFrame(draw: (width: number) => string): string {
