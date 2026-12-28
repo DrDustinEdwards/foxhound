@@ -1,7 +1,13 @@
 import { DurableObject } from "cloudflare:workers";
 
 import {
+  refreshStoredTokens,
+  type AppCredential,
+  type RefreshedTokens,
+} from "~/lib/stripe-app/tokens.server";
+import {
   SerialMoneyCommitter,
+  serialQueue,
   type CommitRequest,
   type CommitResult,
 } from "~/lib/money/serializer";
@@ -9,6 +15,7 @@ import {
 // Addressed by idFromName(accountId): one account's money writes commit one at a time as atomic D1 batches; accounts run in parallel (docs/engine/money-writes.md). It takes compiled { sql, params }, so no closures cross the RPC boundary.
 export class MoneyWriteDurableObject extends DurableObject<Env> {
   private readonly committer: SerialMoneyCommitter;
+  private readonly refreshes = serialQueue();
 
   constructor(state: DurableObjectState, env: Env) {
     super(state, env);
@@ -32,6 +39,11 @@ export class MoneyWriteDurableObject extends DurableObject<Env> {
 
   commit(request: CommitRequest): Promise<CommitResult> {
     return this.committer.commit(request);
+  }
+
+  /** One Stripe App token refresh at a time: each rolls the refresh token, so two at once leave one with a dead one. */
+  refreshAppToken(c: AppCredential, now: number, early: boolean): Promise<RefreshedTokens> {
+    return this.refreshes(() => refreshStoredTokens(this.env, c, now, early));
   }
 }
 

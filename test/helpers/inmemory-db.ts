@@ -1,3 +1,4 @@
+import type { AppCredential } from "~/lib/stripe-app/tokens.server";
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -9,6 +10,7 @@ import type { Db } from "~/db";
 import * as schema from "~/db/schema";
 import {
   SerialMoneyCommitter,
+  serialQueue,
   type CommitRequest,
   type CommitResult,
 } from "~/lib/money/serializer";
@@ -108,10 +110,12 @@ export function moneyWriteOn(getDb: () => unknown, getSeen?: () => Set<string>) 
  *  runs each batch as one transaction on the in-memory SQLite the getter
  *  returns. The getter is read per commit, so a test that reseeds a fresh
  *  database per case keeps one binding. `commits` records every request in
- *  arrival order, partition included. */
-export function inMemoryMoneyWriter(sqlite: () => Database.Database) {
+ *  arrival order, partition included. `env` is for the app token refresh the
+ *  same object runs. */
+export function inMemoryMoneyWriter(sqlite: () => Database.Database, env?: () => Env) {
   const committers = new Map<string, SerialMoneyCommitter>();
   const commits: Array<{ partition: string } & CommitRequest> = [];
+  const refreshes = new Map<string, ReturnType<typeof serialQueue>>();
   const committerFor = (partition: string) => {
     let committer = committers.get(partition);
     if (!committer) {
@@ -138,6 +142,14 @@ export function inMemoryMoneyWriter(sqlite: () => Database.Database) {
       commit: (request: CommitRequest): Promise<CommitResult> => {
         commits.push({ partition, ...request });
         return committerFor(partition).commit(request);
+      },
+      refreshAppToken: (c: AppCredential, now: number, early: boolean) => {
+        const queue = refreshes.get(partition) ?? serialQueue();
+        refreshes.set(partition, queue);
+        return queue(async () => {
+          const tokens = await import("~/lib/stripe-app/tokens.server");
+          return tokens.refreshStoredTokens(env!(), c, now, early);
+        });
       },
     }),
   };

@@ -4,12 +4,14 @@
 // mode, or a sandbox (the managed sandbox's key), per "Exchange the authorization code" on that page.
 //
 // A connection keeps the set as one sealed JSON string in stripe_connections.stripe_access_token, so a refresh is one
-// compare-and-set write and key rotation re-seals it like any other token. Never log a token.
+// write and key rotation re-seals it like any other token. Refreshes run one at a time per install. Never log a token.
 
 import { and, eq } from "drizzle-orm";
+import { logEvent } from "@dustinedwards/site-runtime/log";
 import type Stripe from "stripe";
 
 import { getDb, stripeConnections } from "~/db";
+import { moneyWriterOf } from "~/lib/bindings.server";
 import { INSTALL_PLACES, isInstallPlace, type InstallPlace } from "./install";
 import { getKeyStripe } from "~/lib/stripe/client";
 import { activeStripeAccountWhere } from "~/lib/stripe/connections.server";
@@ -128,44 +130,31 @@ async function refreshTokens(env: Env, livemode: boolean, held: AppTokens, now: 
   return tokensFrom(token, now, kind, held);
 }
 
-/** `stripeAccessToken` is the sealed value as read, for the compare-and-set. */
-interface AppCredential {
+/** `stripeAccessToken` is the sealed value as read. */
+export interface AppCredential {
   stripeUserId: string;
   livemode: boolean;
   stripeAccessToken: string;
 }
 
+export interface RefreshedTokens {
+  access: string;
+  publishableKey: string | null;
+}
+
 const live = (c: AppCredential) => activeStripeAccountWhere(c.stripeUserId, c.livemode);
 
 /**
- * Refresh the held set and write it only where the row still holds the sealed value the caller read: a refresh rolls
- * the refresh token, so of two calls refreshing at once one holds a dead one. Null when Stripe refused or another
- * call wrote first.
+ * Run only inside the install's Durable Object, one call at a time. The row is read again here, so a call that waited
+ * behind another takes its result. `early` refreshes a set that has not lapsed and that no other call has rolled.
+ * The write holds only where the row is unchanged, so a reinstall in between is not overwritten.
  */
-async function rotateTokens(
+export async function refreshStoredTokens(
   env: Env,
   c: AppCredential,
-  held: AppTokens,
   now: number,
-): Promise<AppTokens | null> {
-  try {
-    const next = await refreshTokens(env, c.livemode, held, now);
-    const written = await getDb(env)
-      .update(stripeConnections)
-      .set({
-        stripeAccessToken: await sealTokens(env, next),
-        ...(next.publishableKey ? { stripePublishableKey: next.publishableKey } : {}),
-      })
-      .where(and(live(c), eq(stripeConnections.stripeAccessToken, c.stripeAccessToken)))
-      .returning({ id: stripeConnections.id });
-    return written.length > 0 ? next : null;
-  } catch {
-    // Another call may have refreshed first, which the row shows.
-    return null;
-  }
-}
-
-async function storedRow(env: Env, c: AppCredential) {
+  early: boolean,
+): Promise<RefreshedTokens> {
   const [row] = await getDb(env)
     .select({
       token: stripeConnections.stripeAccessToken,
@@ -174,10 +163,38 @@ async function storedRow(env: Env, c: AppCredential) {
     .from(stripeConnections)
     .where(live(c))
     .limit(1);
-  return row;
+  if (!row?.token) throw new Error("app token refresh failed: no connection");
+  const held = await openTokens(env, row.token);
+  if (held.expiresAt - REFRESH_MARGIN_MS > now && !(early && row.token === c.stripeAccessToken)) {
+    return { access: held.access, publishableKey: row.publishableKey };
+  }
+  const next = await refreshTokens(env, c.livemode, held, now).catch((cause: unknown) => {
+    // Stripe's error type and code only: its message can quote the token.
+    const { type, code } = (cause ?? {}) as { type?: string; code?: string };
+    logEvent("stripe_app_token_refresh_refused", { type, code }, { level: "warn" });
+    throw new Error("app token refresh failed", { cause });
+  });
+  const written = await getDb(env)
+    .update(stripeConnections)
+    .set({
+      stripeAccessToken: await sealTokens(env, next),
+      ...(next.publishableKey ? { stripePublishableKey: next.publishableKey } : {}),
+    })
+    .where(and(live(c), eq(stripeConnections.stripeAccessToken, row.token)))
+    .returning({ id: stripeConnections.id });
+  // A reinstall wrote its own grant meanwhile: act with that one, not with a set nobody holds.
+  if (written.length === 0) return refreshStoredTokens(env, c, now, false);
+  return { access: next.access, publishableKey: next.publishableKey ?? row.publishableKey };
 }
 
-/** A token past its margin is refreshed; a call that loses that race takes the winner's stored set instead. */
+function refreshOneAtATime(env: Env, c: AppCredential, now: number, early: boolean) {
+  const ns = moneyWriterOf(env);
+  if (!ns) throw new Error("Durable Object binding 'MONEY_WRITER' is not available");
+  const stub = ns.get(ns.idFromName(`app-token:${c.stripeUserId}:${c.livemode}`));
+  return stub.refreshAppToken(c, now, early);
+}
+
+/** A token past its margin is refreshed first. */
 export async function currentAccessToken(
   env: Env,
   c: AppCredential,
@@ -185,25 +202,21 @@ export async function currentAccessToken(
 ): Promise<string> {
   const tokens = await openTokens(env, c.stripeAccessToken);
   if (tokens.expiresAt - REFRESH_MARGIN_MS > now) return tokens.access;
-  const next = await rotateTokens(env, c, tokens, now);
-  if (next) return next.access;
-  const row = await storedRow(env, c);
-  if (!row?.token || row.token === c.stripeAccessToken) throw new Error("app token refresh failed");
-  const stored = await openTokens(env, row.token);
-  if (stored.expiresAt - REFRESH_MARGIN_MS <= now) throw new Error("app token refresh failed");
-  return stored.access;
+  return (await refreshOneAtATime(env, c, now, false)).access;
 }
 
 /**
  * The publishable key of an install made before the key was kept. It comes only with a token response, so this
- * refreshes now, expired or not; when another call refreshed first, its write is read. Null when Stripe sends none.
+ * refreshes now, expired or not. Null when Stripe sends none or refuses.
  */
 export async function refreshPublishableKey(
   env: Env,
   c: AppCredential,
   now = Date.now(),
 ): Promise<string | null> {
-  const next = await rotateTokens(env, c, await openTokens(env, c.stripeAccessToken), now);
-  if (next) return next.publishableKey ?? null;
-  return (await storedRow(env, c))?.publishableKey ?? null;
+  try {
+    return (await refreshOneAtATime(env, c, now, true)).publishableKey;
+  } catch {
+    return null;
+  }
 }

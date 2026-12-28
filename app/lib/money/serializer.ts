@@ -79,19 +79,26 @@ export function isConstraintOn(err: unknown, key: string): boolean {
   return isUniqueConstraintError(err) && constraintName(err) === key;
 }
 
-export class SerialMoneyCommitter {
-  // The tail survives failures, so one failed commit never blocks the next.
-  private tail: Promise<unknown> = Promise.resolve();
-
-  constructor(private readonly deps: CommitterDeps) {}
-
-  commit(request: CommitRequest): Promise<CommitResult> {
-    const run = this.tail.then(() => this.doCommit(request));
-    this.tail = run.then(
+/** Runs tasks one at a time, in call order. A failed task never blocks the next. */
+export function serialQueue(): <T>(task: () => Promise<T>) => Promise<T> {
+  let tail: Promise<unknown> = Promise.resolve();
+  return (task) => {
+    const run = tail.then(task);
+    tail = run.then(
       () => undefined,
       () => undefined,
     );
     return run;
+  };
+}
+
+export class SerialMoneyCommitter {
+  private readonly queue = serialQueue();
+
+  constructor(private readonly deps: CommitterDeps) {}
+
+  commit(request: CommitRequest): Promise<CommitResult> {
+    return this.queue(() => this.doCommit(request));
   }
 
   private async doCommit(request: CommitRequest): Promise<CommitResult> {
