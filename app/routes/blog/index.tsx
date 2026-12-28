@@ -7,6 +7,7 @@ import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { Picture } from "capsomer/react/picture";
 import "capsomer/picture.css";
 import { BlogPostRows } from "~/components/blog/blog-post-card";
+import { BlogRecoveryFork } from "~/components/blog/blog-recovery-fork";
 import { getDb } from "~/db";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { coverPicture } from "~/lib/blog/markdown.server";
@@ -150,6 +151,8 @@ function BlogHero({
           <Link to={`/blog/${post.slug}`} className="fh-blog-link-4 fh-line">
             <Picture attrs={cover.picture} alt={cover.alt} priority className="fh-mk-cover" />
           </Link>
+        ) : post.tags[0] === "payment-recovery" ? (
+          <BlogRecoveryFork />
         ) : (
           <div className="fh-blog-block-5">
             {/* On Capsomer's --ground and --accent-text, which follow the theme. */}

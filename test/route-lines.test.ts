@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import { BlogRecoveryFork } from "~/components/blog/blog-recovery-fork";
 import { PaymentLine, ScheduleChart } from "~/components/route-lines";
 import { isRetryStep, RECOVERY_SCHEDULES } from "~/lib/recovery/schedule";
 
@@ -27,5 +28,17 @@ describe("route lines", () => {
     expect(html).toContain("$149.00");
     expect(html).toContain("$29.80");
     expect(html).toContain("$119.20");
+  });
+});
+
+describe("the blog's recovery fork", () => {
+  it("draws one stop for every step of its three schedules", () => {
+    const html = renderToStaticMarkup(createElement(BlogRecoveryFork));
+    const { soft, network, expired } = RECOVERY_SCHEDULES;
+    const steps = [...soft, ...network, ...expired];
+    const retries = steps.filter((s) => isRetryStep(s.stepType)).length;
+    expect(count(html, 'data-step="retry"')).toBe(retries);
+    expect(count(html, 'data-step="email"')).toBe(steps.length - retries);
+    expect(count(html, "data-decline=")).toBe(3);
   });
 });
