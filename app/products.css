@@ -245,4 +245,16 @@
       }
     }
   }
+  /* A lazy picture that is not drawn is not fetched. */
+  .fh-extension-picture {
+    :root[data-theme="dark"] &[data-on="light"],
+    :root[data-theme="light"] &[data-on="dark"] {
+      display: none;
+    }
+    & img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+  }
 }

@@ -3,6 +3,9 @@
 /** Every link to the Stripe App listing reads this. */
 export const STRIPE_APP_LISTING_URL = "https://marketplace.stripe.com/apps/foxhound";
 
+export const CHROME_EXTENSION_URL =
+  "https://chromewebstore.google.com/detail/bhinlaiepojpnpdiloobgilmcmifiikj";
+
 export const SUPPORT_EMAIL = "support@foxhoundapp.com";
 
 /** Pay-on-lift: only Foxhound-attributed recoveries. */

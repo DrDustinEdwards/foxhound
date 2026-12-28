@@ -1,11 +1,9 @@
-// The public tools: footer, /tools, sitemap, and the page titles.
+// The public tools: /tools and the page titles.
 
 export interface PublicTool {
   path: string;
   /** Document title, without the " - Foxhound" suffix. */
   title: string;
-  /** Footer label. */
-  nav: string;
   /** Card heading on /tools. */
   heading: string;
   description: string;
@@ -17,7 +15,6 @@ export const PUBLIC_TOOLS: PublicTool[] = [
   {
     path: "/tools/statement-descriptor",
     title: "Stripe Statement Descriptor Checker",
-    nav: "Statement descriptor",
     heading: "Statement Descriptor Checker",
     description:
       "Check a statement descriptor against the Stripe rules. See the line a customer reads on a card statement.",
@@ -25,22 +22,26 @@ export const PUBLIC_TOOLS: PublicTool[] = [
   {
     path: "/tools/chargeback-rebuttal-letter",
     title: "Chargeback Rebuttal Letter Generator",
-    nav: "Rebuttal letter",
     heading: "Chargeback Rebuttal Letter",
     description:
       "Pick a Stripe dispute reason and fill in a few fields. Copy the letter and the list of evidence to attach.",
   },
   {
+    path: "/tools/dispute-evidence-extension",
+    title: "Stripe Dispute Evidence Extension for Chrome",
+    heading: "Dispute Evidence Extension",
+    description:
+      "Capture the pages that support your side of a dispute. Put them in one PDF for Stripe, or add them to the dispute in Foxhound.",
+  },
+  {
     path: "/tools/dunning-email-sequence",
     title: "Dunning Email Sequence Generator",
-    nav: "Dunning emails",
     heading: "Dunning Email Sequence",
     description: "Draft the emails for one kind of decline. The days match the Foxhound sequence.",
   },
   {
     path: "/decline-codes",
     title: "Stripe Decline Code Library",
-    nav: "Decline code search",
     heading: "Decline Code Search",
     description: "Search Stripe decline codes by the code or a phrase.",
   },
@@ -106,6 +107,10 @@ export const TOOL_READING: Record<string, { to: string; label: string }[]> = {
     {
       to: "/blog/answer-a-stripe-subscription-canceled-dispute",
       label: "How to answer a subscription_canceled dispute",
+    },
+    {
+      to: "/tools/dispute-evidence-extension",
+      label: "Put the letter and your evidence in one PDF with the Chrome extension",
     },
   ],
   "/tools/dunning-email-sequence": [
