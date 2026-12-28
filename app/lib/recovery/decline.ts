@@ -9,6 +9,8 @@ const SOFT_CODES = new Set([
   "generic_decline",
   "card_declined",
   "withdrawal_count_limit_exceeded",
+  // Stripe: attempt the payment again. Not "network", whose email blames the connection.
+  "approve_with_id",
 ]);
 
 const NETWORK_CODES = new Set([

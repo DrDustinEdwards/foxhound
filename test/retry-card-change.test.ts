@@ -16,6 +16,13 @@ describe("transaction_not_allowed is a hard decline", () => {
   });
 });
 
+describe("codes with their own advice from Stripe", () => {
+  it("retries approve_with_id, and leaves no_action_taken to the customer", () => {
+    expect(classifyDecline("approve_with_id")).toBe("soft");
+    expect(isRetryable(classifyDecline("no_action_taken"))).toBe(false);
+  });
+});
+
 describe("cardChangedSinceDecline", () => {
   const declined = { fingerprint: "fp_A", expMonth: 9, expYear: 2026 };
   it("changed for a new expiry (the card updater) or a new number; unchanged for the same card or when unreadable", () => {
