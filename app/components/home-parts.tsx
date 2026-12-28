@@ -187,8 +187,16 @@ export function HomeInsideStripe() {
   return (
     <section className="fh-mk-band-short">
       <div className="fh-mk-wrap">
-        <h2 className={`fh-mb-7 ${H2}`}>Inside Your Stripe Dashboard</h2>
-        <div className="fh-home-panels">
+        <h2 id="home-inside-stripe" className={`fh-mb-7 ${H2}`}>
+          Inside Your Stripe Dashboard
+        </h2>
+        {/* A phone swipes this row, so it takes focus and the arrow keys scroll it. */}
+        <div
+          className="fh-home-panels"
+          role="region"
+          aria-labelledby="home-inside-stripe"
+          tabIndex={0}
+        >
           <StripePanel title="Foxhound Failed Payments" caption="On the customer page">
             <PanelLine
               status="Dec 12, 2026: Active"
