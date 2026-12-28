@@ -250,6 +250,10 @@ export function HomeDisputes() {
             </ol>
           </div>
         </div>
+        <p className="fh-home-note fh-copy fh-soft">
+          Capture proof from your own pages with the{" "}
+          <Link to="/tools/dispute-evidence-extension">Foxhound Chrome extension</Link>.
+        </p>
       </div>
     </section>
   );
