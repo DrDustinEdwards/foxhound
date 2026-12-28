@@ -24,7 +24,10 @@ const UNRECOGNIZED: EvidenceNeed[] = [
   MESSAGES,
   DELIVERY,
   { kind: "customer_signature", hint: "A signed contract or delivery receipt." },
-  { kind: "uncategorized_file", hint: "Earlier payments the customer made and did not dispute." },
+  {
+    kind: "uncategorized_file",
+    hint: "For example, earlier payments the customer made and did not dispute.",
+  },
 ];
 
 const GENERAL: EvidenceNeed[] = [
@@ -42,7 +45,10 @@ const NEEDS: Partial<Record<string, EvidenceNeed[]>> = {
     { kind: "refund_policy", hint: "Your refund policy, and where checkout shows it." },
     { kind: "cancellation_policy", hint: "Your cancellation policy, and where checkout shows it." },
     MESSAGES,
-    { kind: "uncategorized_file", hint: "The refund in Stripe, if you already sent one." },
+    {
+      kind: "uncategorized_file",
+      hint: "For example, the refund in Stripe if you already sent one.",
+    },
   ],
   duplicate: [
     {
@@ -60,7 +66,7 @@ const NEEDS: Partial<Record<string, EvidenceNeed[]>> = {
     { kind: "customer_signature", hint: "The signature taken at delivery." },
   ],
   product_unacceptable: [
-    { kind: "uncategorized_file", hint: "The product page the customer bought from." },
+    { kind: "uncategorized_file", hint: "For example, the product page the customer bought from." },
     { kind: "refund_policy", hint: "Your refund policy, and where checkout shows it." },
     MESSAGES,
     USE,
@@ -69,7 +75,7 @@ const NEEDS: Partial<Record<string, EvidenceNeed[]>> = {
     { kind: "cancellation_policy", hint: "Your cancellation policy, and where checkout shows it." },
     { kind: "service_documentation", hint: "Use of the account after the charge." },
     MESSAGES,
-    { kind: "uncategorized_file", hint: "The page where a customer can cancel." },
+    { kind: "uncategorized_file", hint: "For example, the page where a customer can cancel." },
   ],
 };
 

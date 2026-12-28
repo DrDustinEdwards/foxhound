@@ -157,7 +157,7 @@ it("captures a page for a Foxhound dispute, keeps no covered detail, and hands o
   const policy = await context.newPage();
   await policy.goto(`${origin}/cancel`);
   await capture(policy, panel);
-  await panel.getByText("Cover", { exact: true }).click();
+  await panel.getByText("Hide", { exact: true }).click();
   await drag(panel, [0.1, 0.1], [0.5, 0.5]);
   await panel.getByLabel("What this shows").selectOption("cancellation_policy");
   await panel.getByRole("button", { name: "Save" }).click();
@@ -283,6 +283,22 @@ it("opens the dispute again when its page is closed, and shows why a file was re
   await expect
     .poll(async () => (await received(holding)).map((f) => f.kind), SLOWEST)
     .toEqual(["service_documentation"]);
+  await holding.close();
+
+  // The refusal goes with its picture.
+  const last = await context.newPage();
+  await last.goto(`${origin}/disputes/d1?refuse`);
+  await expect.poll(() => shown(panel, "In Foxhound"), SLOWEST).toBe(0);
+  await panel.bringToFront();
+  await panel.getByRole("button", { name: "Add to dispute" }).click();
+  await panel.getByRole("button", { name: "Try again" }).waitFor();
+  expect(await shown(panel, "Upload failed.")).toBe(2);
+  await panel
+    .getByRole("button", { name: /^Remove (?!dispute)/ })
+    .first()
+    .click();
+  await expect.poll(() => shown(panel, "Upload failed."), SLOWEST).toBe(1);
+  await last.close();
   await panel.close();
 }, 90_000);
 
@@ -308,7 +324,7 @@ it("makes one PDF for a dispute answered in Stripe, with a page kept for every d
   expect(await panel.locator('.fx-mark[data-tool="crop"]').count()).toBe(1);
 
   // The larger editor opens with the edits so far.
-  await panel.getByText("Cover", { exact: true }).click();
+  await panel.getByText("Hide", { exact: true }).click();
   await drag(panel, [0.1, 0.1], [0.5, 0.5]);
   await panel.getByLabel("Note (optional)").fill("Shown at checkout.");
   await panel.setViewportSize({ width: 400, height: 800 });
@@ -351,7 +367,7 @@ it("makes one PDF for a dispute answered in Stripe, with a page kept for every d
   await panel.getByLabel("Dispute", { exact: true }).selectOption({ label: "Choose one" });
   await expect.poll(() => chosen(panel), SLOWEST).toBe("Choose one");
   await capture(policy, panel, "Which dispute is this page for?");
-  await panel.getByLabel("Dispute", { exact: true }).selectOption({ label: "Ada" });
+  await panel.getByLabel("Which dispute is this page for?").selectOption({ label: "Ada" });
   await panel.getByLabel("What this shows").selectOption("customer_communication");
   await panel.getByRole("button", { name: "Save" }).click();
   await panel
@@ -426,15 +442,30 @@ it("makes no PDF while the cover letter has blanks", async () => {
 it("finds a decline code by either name, and never tells a customer that a card was reported stolen", async () => {
   const panel = await openPanel();
   await panel.getByText("Decline codes", { exact: true }).click();
-  await panel.getByText("Showing all 33 codes.").waitFor();
+  await panel.getByText("Showing all 44 codes.").waitFor();
+  // One opens in place of the list, and the list comes back.
+  const names = panel.locator(".fx-index button");
+  expect(await names.count()).toBe(44);
+  await names.getByText("Expired Card").click();
+  await panel.getByRole("heading", { name: "Expired Card" }).waitFor();
+  expect(await names.count()).toBe(0);
+  await panel.getByRole("button", { name: "All codes" }).click();
+  await expect.poll(() => names.count()).toBe(44);
   const search = panel.getByRole("searchbox");
   await search.fill("insufficient funds");
   await panel.getByRole("button", { name: "Copy reply" }).waitFor();
+  // Nothing found leaves the list to choose from.
+  await search.fill("zzzz");
+  await panel.getByText("No decline code matches that.").waitFor();
+  expect(await names.count()).toBe(44);
   await search.fill("stolen_card");
   await panel.getByText("Do not tell the customer the reason for this decline.").waitFor();
   const reply = await panel.locator(".fx-reply").innerText();
   expect(reply).toContain("did not go through");
   expect(reply).not.toMatch(/stolen|lost|fraud/i);
+  // A code with no page on the site.
+  await search.fill("authentication_required");
+  await expect.poll(() => panel.locator(".fx-reply").innerText()).toContain("confirm it");
   // The bank wants a call, which a new card does not fix.
   await search.fill("call_issuer");
   await expect.poll(() => panel.locator(".fx-reply").innerText()).toContain("asked you to call");

@@ -185,36 +185,30 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
 
   no_action_taken: {
     meaning:
-      "`no_action_taken` is the Stripe decline code for a card declined for an unknown reason. It typically means the bank did not act on the authorization request. Often the request was incomplete or the bank processing system had an issue at that moment.",
+      "`no_action_taken` means the bank declined the card and gave no reason. Stripe defines it as a card declined for an unknown reason. Stripe says the customer needs to contact the card issuer for more information.",
     whyItHappens:
-      "Recurring billing submits authorization requests automatically. A request can be malformed or incomplete. It can also arrive while systems at the bank have a processing issue. The bank may then not act on it at all. A healthy funded account can still produce a `no_action_taken` decline on a renewal.",
+      "Only the bank knows why. The code does not say whether the cause is the balance, a limit, or a hold on the account. You cannot see the cause in Stripe.",
     howToFix:
-      "Yes. The bank did not act on the request and a later resend can work. The card is usually fine. Follow up directly on the account if the pattern repeats.",
+      "No. The customer needs to contact the bank, or use a different card. Tell the customer that the bank gave no reason, and link to your payment update page.",
     faqs: [
       {
         question: "Does `no_action_taken` Mean the Bank Rejected the Payment?",
-        answer:
-          "Not exactly. The bank did not act on the authorization request at all. The cause is often an incomplete request or a processing issue at the bank.",
+        answer: "Yes. The bank declined the card. It did not say why.",
       },
       {
-        question: "Does the Foxhound Decline Classifier Name `no_action_taken`?",
+        question: "Does Foxhound Retry `no_action_taken`?",
         answer:
           "No. Foxhound treats it as unknown. It runs no automatic retry and sends a card update email.",
       },
       {
-        question: "Does Foxhound Treat a Code the Classifier Does Not Name as Risky?",
-        answer:
-          "Foxhound treats it with caution. It does not retry a code it does not recognize. The named network codes get retries.",
-      },
-      {
         question: "Should I Contact the Customer Right After a `no_action_taken` Decline?",
         answer:
-          "A retry is the better first step in general because the bank likely did not fully process the request. Foxhound treats the code as unknown and sends the card update email first.",
+          "Yes. Only the customer can ask the bank for the reason, and a different card can pay right away.",
       },
       {
-        question: "How Does `no_action_taken` Differ From a Hard Decline Like a Closed Account?",
+        question: "How Does `no_action_taken` Differ From `do_not_honor`?",
         answer:
-          "A hard decline reflects a definite state of the account or card that a retry cannot change. `no_action_taken` reflects a request the bank did not fully process. A retry can work.",
+          "Stripe describes both the same way, as a card declined for an unknown reason. Foxhound retries `do_not_honor` and does not retry `no_action_taken`.",
       },
     ],
   },
