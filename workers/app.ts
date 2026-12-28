@@ -31,6 +31,7 @@ import { handleMcpRequest } from "~/lib/mcp/handler.server";
 import { handleQueueBatch } from "~/lib/queue/consumer";
 import { FONT_PRELOADS } from "~/lib/preloads";
 import { THEME_COOKIE } from "~/lib/theme";
+import { rememberVia, VIA_COOKIE } from "~/lib/signup-source";
 
 // Durable Objects cloudflare.config.ts binds.
 export { MoneyWriteDurableObject } from "./money-writer";
@@ -100,17 +101,20 @@ const site = defineSite<Env>({
   steps: [limitPublicActions, carrel, operator, mcp, stripeApp],
   // Cross-site writes are refused, except Better Auth's endpoints and the Stripe App's backend, whose null-origin calls carry no cookie and are proved by Stripe's signature.
   crossSiteExempt: ["/api/auth/", "/api/stripe-app/"],
-  publicCookies: [THEME_COOKIE],
+  publicCookies: [THEME_COOKIE, VIA_COOKIE],
   preloads: [...FONT_PRELOADS],
   onNotFound: (response, request, env) =>
     tombstoned(response, new URL(request.url).pathname, d1SiteApiStore(env.DB)),
-  wrap: (handler) =>
-    markdownCopies(handler, {
+  wrap: (handler) => {
+    const copies = markdownCopies(handler, {
       origin: SITE_ORIGIN,
       llmsFull: false,
       siteMarkdown: false,
       skip: (path) => !(CODE_PAGES.has(path) || path.startsWith("/blog/")),
-    }),
+    });
+    // A link from an integration or a listing (?via=) is remembered for the signup it may become.
+    return async (request, env, ctx) => rememberVia(request, await copies(request, env, ctx));
+  },
   // Idle admins are signed out of Access after an hour.
   adminIdle: [{ secret: (env) => env.ADMIN_IDLE_SECRET }],
   // Each carries one person's token.

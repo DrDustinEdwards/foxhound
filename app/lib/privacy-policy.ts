@@ -11,6 +11,7 @@ import {
 } from "~/lib/constants";
 import { LEGAL_NAME } from "~/lib/seo/jsonld";
 import { SUBPROCESSORS, STRIPE_WRITES, STRIPE_WRITES_LIMITS } from "~/lib/marketing/trust-copy";
+import { VIA_COOKIE } from "~/lib/signup-source";
 import { THEME_COOKIE } from "~/lib/theme";
 import stripeApp from "../../stripe-app/stripe-app.json";
 
@@ -21,7 +22,7 @@ export const policy = privacyPolicy({
   site: "Foxhound",
   host: "foxhoundapp.com",
   email: SUPPORT_EMAIL,
-  updated: "2026-12-27",
+  updated: "2026-12-28",
   operator: LEGAL_NAME,
   address: BUSINESS_ADDRESS,
   // cloudflare.config.ts: logs on every request, traces one in ten.
@@ -91,6 +92,12 @@ export const policy = privacyPolicy({
       kind: "cookie",
       does: "your light or dark choice",
       lasts: "a year",
+    },
+    {
+      name: VIA_COOKIE,
+      kind: "cookie",
+      does: "which integration or listing brought you here, saved with your account if you sign up. If you ask for a sign-in email, it is also held for a day under a scrambled form of your address",
+      lasts: "30 days",
     },
     {
       name: ["__Secure-better-auth.session_token", "__Secure-better-auth.device"],

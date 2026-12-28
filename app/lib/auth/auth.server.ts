@@ -5,13 +5,14 @@ import { accountOptions } from "@dustinedwards/site-runtime/sign-in-form";
 import { betterAuth } from "better-auth/minimal";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 
-import { getDb } from "~/db/client";
+import { getDb, type Db } from "~/db/client";
+import { sourceAtSignup } from "~/lib/signup-source.server";
 import * as authSchema from "~/db/auth-schema";
 
 import { signInSessionHooks } from "./active-account";
 import { endDemoOnSignIn } from "./demo-sign-in.server";
 import { accountDeletionHooks } from "./delete-account.server";
-import { withSignIn } from "./options";
+import { authOptions, withSignIn } from "./options";
 import {
   mailSecurityNotice,
   sendEmailChange,
@@ -54,11 +55,17 @@ async function buildAuth(env: Env) {
   });
   return betterAuth({
     ...options,
-    databaseHooks: { ...options.databaseHooks, session: signInSessionHooks(db) },
+    databaseHooks: {
+      ...options.databaseHooks,
+      user: userHooks(db),
+      session: signInSessionHooks(db),
+    },
     plugins: [...options.plugins, endDemoOnSignIn],
     // Changing the address and deleting the account (site-runtime's accountOptions, with Foxhound's deletion in
     // its hooks). Its disabledPaths add /send-verification-email and /delete-user to the sign-in's own.
     ...account,
+    // accountOptions sets `user` too; both halves are kept.
+    user: { ...options.user, ...account.user },
     disabledPaths: [...options.disabledPaths, ...account.disabledPaths],
     baseURL: env.BETTER_AUTH_URL,
     secret: env.BETTER_AUTH_SECRET,
@@ -73,6 +80,21 @@ async function buildAuth(env: Env) {
         : {}),
     },
   });
+}
+
+/** options.ts's refusal of a disposable address, then the new user's signup source (signup-source.ts). */
+export function userHooks(db: Db) {
+  const refuse = authOptions.databaseHooks.user.create.before;
+  return {
+    create: {
+      before: async (user: { email: string }, context?: { request?: Request } | null) => {
+        await refuse(user as Parameters<typeof refuse>[0]);
+        if (!context?.request) return;
+        const signupSource = await sourceAtSignup(db, context.request, user.email);
+        return { data: { ...user, signupSource } };
+      },
+    },
+  };
 }
 
 type Auth = Awaited<ReturnType<typeof buildAuth>>;

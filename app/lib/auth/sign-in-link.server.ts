@@ -7,6 +7,7 @@ import {
 import { data, redirect } from "react-router";
 
 import { getBetterAuth } from "~/lib/auth";
+import { holdSignupSource } from "~/lib/signup-source.server";
 
 import { DEFAULT_NEXT_PATH } from "./next-path";
 
@@ -55,6 +56,8 @@ export function passkeyOfferURL(env: Env, next: string): string {
  * back to the confirm page, which says so.
  */
 export async function answerSignInForm(env: Env, request: Request, form: FormData) {
+  const email = form.get("email");
+  if (typeof email === "string") await holdSignupSource(env, request, email);
   const answer = await signInFormAction(await getBetterAuth(env), request, form, {
     landing: (next) => passkeyOfferURL(env, next),
     errorLanding: new URL(CONFIRM_PATH, env.BETTER_AUTH_URL).toString(),
