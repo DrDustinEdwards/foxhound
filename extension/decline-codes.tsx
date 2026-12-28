@@ -25,8 +25,8 @@ interface Code {
   page: string;
 }
 
-/** On the site, and not in the list from Stripe (docs.stripe.com/declines/codes). */
-const NOT_LISTED = ["card_error", "service_unavailable"];
+/** Site codes left out: two are not in the list from Stripe, and more-codes.ts has its own no_action_taken. */
+const NOT_LISTED = ["card_error", "no_action_taken", "service_unavailable"];
 
 const CODES: Code[] = [
   ...listDeclineCodeViews()
