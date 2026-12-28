@@ -1,4 +1,4 @@
-/** Stripe card codes in the words of docs.stripe.com/declines/codes: the ones with no page on foxhoundapp.com, and no_action_taken. The codes only a card reader returns are left out. */
+/** Stripe card codes with no page on foxhoundapp.com, from docs.stripe.com/declines/codes. The codes only a card reader returns are left out. */
 export const MORE_CODES: {
   code: string;
   displayName: string;
@@ -64,12 +64,6 @@ export const MORE_CODES: {
     displayName: "New Account Information Available",
     meaning: "The card, or the account it is connected to, is not valid.",
     howToFix: "No. Ask the customer for new card details, or to contact the bank.",
-  },
-  {
-    code: "no_action_taken",
-    displayName: "No Action Taken",
-    meaning: "The bank declined the card and gave no reason.",
-    howToFix: "No. The customer needs to contact the bank, or use a different card.",
   },
   {
     code: "not_permitted",
