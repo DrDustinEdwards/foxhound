@@ -24,6 +24,7 @@ export const user = sqliteTable("user", {
   image: text("image"),
   createdAt: createdAt(),
   updatedAt: updatedAt().default(NOW_MS),
+  signupSource: text("signup_source"),
 });
 
 export const session = sqliteTable(

@@ -245,3 +245,11 @@ export const aiCallsMonthly = sqliteTable(
 
 // site-runtime ./not-found's daily 404 count per path.
 export { page404Daily } from "@dustinedwards/site-runtime/drizzle";
+
+/** The signup source a browser held when it asked for a sign-in email, under a hash of the address, for a day
+ *  (app/lib/signup-source.server.ts). No account holds it, so it is not a tenant table. */
+export const signupSourceHolds = sqliteTable("signup_source_holds", {
+  emailHash: text("email_hash").primaryKey(),
+  source: text("source").notNull(),
+  createdAt: ts("created_at").notNull(),
+});

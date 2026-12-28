@@ -13,6 +13,12 @@ const SESSION_UPDATE_AGE_SECONDS = 60 * 60 * 24;
 export const authOptions = {
   appName: "Foxhound",
   // Foxhound's own hooks only; withSignIn merges them with the shared ones.
+  user: {
+    // `input: false`: only the server says where a signup came from.
+    additionalFields: {
+      signupSource: { type: "string", required: false, input: false, returned: false },
+    },
+  },
   databaseHooks: {
     user: {
       create: {

@@ -1,13 +1,14 @@
 // /admin/users data layer: platform users (Better Auth `user`), every business
 // account each one belongs to, and when each last signed in. READ only.
 
-import { asc, desc, eq, inArray, max } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, max, sql } from "drizzle-orm";
 
 import type { Db } from "~/db";
-import { accountMembers, accounts, session, user } from "~/db";
+import { accountMembers, accounts, session, stripeConnections, user } from "~/db";
 import { normalizeInviteEmail } from "~/lib/auth/invites";
 import { isAdminEmail } from "@dustinedwards/site-runtime/access";
-import { MEMBER_STATUS } from "~/lib/auth/roles";
+import { MEMBER_ROLE, MEMBER_STATUS } from "~/lib/auth/roles";
+import { isSignupSource, SIGNUP_SOURCES } from "~/lib/signup-source";
 
 export interface UserMembership {
   accountId: string;
@@ -23,6 +24,8 @@ export interface PlatformUserRow {
   email: string;
   emailVerified: boolean;
   createdAt: Date;
+  /** The integration or listing that sent them, in words; null when none did. */
+  cameFrom: string | null;
   isAdmin: boolean;
   /**
    * The newest session's start, or null when no session is on record. Better
@@ -47,6 +50,7 @@ export async function listPlatformUsers(
         email: user.email,
         emailVerified: user.emailVerified,
         createdAt: user.createdAt,
+        signupSource: user.signupSource,
       })
       .from(user)
       .orderBy(desc(user.createdAt)),
@@ -112,8 +116,9 @@ export async function listPlatformUsers(
     byUser.set(userId, accountsForUser);
   }
 
-  return users.map((u) => ({
+  return users.map(({ signupSource, ...u }) => ({
     ...u,
+    cameFrom: sourceWords(signupSource),
     isAdmin: isAdminEmail(env, u.email),
     lastSignInAt: lastByUser.get(u.id) ?? null,
     // Active first; within each, by account name (the query's order, kept by
@@ -123,6 +128,52 @@ export async function listPlatformUsers(
         Number(a.status !== MEMBER_STATUS.ACTIVE) - Number(b.status !== MEMBER_STATUS.ACTIVE),
     ),
   }));
+}
+
+export interface SourceCount {
+  /** Null for signups no integration or listing sent. */
+  source: string | null;
+  signedUp: number;
+  /** Own a business with live Stripe connected. */
+  connected: number;
+  /** Own a business that has had recovery on. */
+  recovering: number;
+}
+
+/** Signups by where they came from, and how far each group got. */
+export async function countSignupSources(db: Db): Promise<SourceCount[]> {
+  const rows = await db
+    .select({
+      source: user.signupSource,
+      signedUp: sql<number>`count(distinct ${user.id})`,
+      connected: sql<number>`count(distinct case when ${stripeConnections.id} is not null then ${user.id} end)`,
+      recovering: sql<number>`count(distinct case when ${accounts.recoveryStartedAt} is not null then ${user.id} end)`,
+    })
+    .from(user)
+    .leftJoin(
+      accountMembers,
+      and(
+        eq(accountMembers.userId, user.id),
+        eq(accountMembers.status, MEMBER_STATUS.ACTIVE),
+        eq(accountMembers.role, MEMBER_ROLE.OWNER),
+      ),
+    )
+    .leftJoin(accounts, eq(accounts.id, accountMembers.accountId))
+    .leftJoin(
+      stripeConnections,
+      and(
+        eq(stripeConnections.accountId, accounts.id),
+        eq(stripeConnections.livemode, true),
+        isNull(stripeConnections.disconnectedAt),
+      ),
+    )
+    .groupBy(user.signupSource)
+    .orderBy(sql`count(distinct ${user.id}) desc`);
+  return rows.map((row) => ({ ...row, source: sourceWords(row.source) }));
+}
+
+function sourceWords(source: string | null): string | null {
+  return isSignupSource(source) ? SIGNUP_SOURCES[source] : source;
 }
 
 /**

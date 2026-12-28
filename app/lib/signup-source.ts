@@ -1,0 +1,48 @@
+// Which integration or listing sent a signup. A link there carries ?via=<source>; the first one a browser follows is
+// kept in a first-party cookie and written on the user it signs up, and from the user onto each account they make.
+
+import { cookiePairs } from "@dustinedwards/site-runtime/headers";
+
+import { setHostCookie } from "~/lib/http/cookies";
+
+/** Every place a signup can be tagged with. A new integration adds its line here before its listing is submitted. */
+export const SIGNUP_SOURCES = {
+  "chrome-extension": "Chrome extension",
+  "chrome-store": "Chrome Web Store",
+  "edge-extension": "Edge extension",
+  "edge-store": "Edge Add-ons",
+  "firefox-extension": "Firefox extension",
+  "firefox-store": "Firefox Add-ons",
+  woocommerce: "WooCommerce plugin",
+  "wordpress-org": "WordPress.org",
+  zapier: "Zapier",
+  slack: "Slack",
+  "stripe-marketplace": "Stripe App Marketplace",
+} as const;
+
+export type SignupSource = keyof typeof SIGNUP_SOURCES;
+
+const VIA_PARAM = "via";
+export const VIA_COOKIE = "__Host-fh_via";
+const VIA_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
+
+export function isSignupSource(value: unknown): value is SignupSource {
+  return typeof value === "string" && Object.hasOwn(SIGNUP_SOURCES, value);
+}
+
+/** The source this browser arrived from, from the __Host- cookie only. */
+export function viaOf(request: Request): SignupSource | null {
+  const value = cookiePairs(request).find(([name]) => name === VIA_COOKIE)?.[1];
+  return isSignupSource(value) ? value : null;
+}
+
+/** The response with the cookie set, when this is a page read naming a source and the browser holds none yet. */
+export function rememberVia(request: Request, response: Response): Response {
+  if (request.method !== "GET") return response;
+  const via = new URL(request.url).searchParams.get(VIA_PARAM);
+  if (!isSignupSource(via) || viaOf(request)) return response;
+  const tagged = new Response(response.body, response);
+  tagged.headers.append("Set-Cookie", setHostCookie(VIA_COOKIE, via, VIA_MAX_AGE_SECONDS));
+  tagged.headers.set("Cache-Control", "private, no-store, no-transform");
+  return tagged;
+}
