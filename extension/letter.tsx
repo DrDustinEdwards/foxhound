@@ -51,7 +51,10 @@ export function Letter({ open }: { open: Case }) {
   const blanks = blanksIn(text);
   return (
     <li data-state={blanks ? "none" : "got"} className="cap-stack" data-gap="3">
-      <Field label="Cover letter" help="Replace each bracket with a fact, or delete it.">
+      <Field
+        label="Cover letter"
+        help={blanks ? "Replace each bracket with a fact, or delete it." : undefined}
+      >
         {(p) => (
           <textarea
             {...p}
