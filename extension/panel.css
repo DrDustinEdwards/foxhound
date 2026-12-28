@@ -3,6 +3,7 @@
 @import "capsomer/family-amber.css";
 @import "capsomer/site-foxhound.css";
 @import "capsomer/fonts-dm-sans.css";
+@import "capsomer/fonts-dm-mono.css";
 @import "capsomer/focus.css";
 @import "capsomer/utilities.css";
 @import "capsomer/layout.css";
@@ -10,7 +11,6 @@
 @import "capsomer/field.css";
 @import "capsomer/icons.css";
 @import "capsomer/copy.css";
-@import "capsomer/disclosure.css";
 @import "capsomer/panel.css";
 @import "capsomer/segmented.css";
 @import "capsomer/select.css";
@@ -21,6 +21,8 @@ body {
   padding: var(--space-4);
   background: var(--ground);
   color: var(--text);
+  /* A quiet button reaches past the text at the end of a row. */
+  overflow-x: clip;
   font: var(--fs-body) / var(--leading) var(--ui);
 }
 main {
@@ -34,6 +36,8 @@ ul {
 }
 .fx-head {
   display: flex;
+  /* The switch is not on every screen, and the name stays put without it. */
+  min-block-size: var(--control);
   align-items: center;
   gap: var(--space-3);
 
@@ -42,8 +46,13 @@ ul {
     fill: var(--accent-text);
   }
   & h1 {
+    flex: 1;
     margin: 0;
-    font-size: 1.125rem;
+    font: var(--weight-medium) 1.125rem var(--mono);
+    letter-spacing: -0.5px;
+  }
+  & span {
+    color: var(--accent-text);
   }
 }
 .fx-quiet {
@@ -71,24 +80,131 @@ ul {
   font: inherit;
   white-space: pre-wrap;
 }
-.fx-needs,
+.fx-title {
+  margin: 0;
+  font-size: 1.125rem;
+}
+.fx-codes:focus {
+  outline: none;
+}
+.fx-index {
+  inline-size: 100%;
+  border-collapse: collapse;
+
+  & th {
+    padding-block-end: var(--space-2);
+    font-weight: 600;
+    text-align: start;
+  }
+  & td {
+    padding: 0;
+    border-block-start: 1px solid var(--line);
+  }
+  & :is(th, td):last-child {
+    color: var(--muted);
+    text-align: end;
+    white-space: nowrap;
+  }
+  & [data-retry="Yes"] td:last-child {
+    color: var(--accent-text);
+  }
+  & button {
+    inline-size: 100%;
+    padding: var(--space-2) 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--accent-text);
+    }
+  }
+}
+.fx-link {
+  color: var(--accent-text);
+}
 .fx-captures {
   list-style: none;
 }
-.fx-needs > li {
-  padding-block: var(--space-3);
+/* Evidence as stops on a line: filled is in hand, hollow is still missing. */
+.fx-line {
+  list-style: none;
+
+  & > li {
+    --stop: var(--line-strong);
+    position: relative;
+    padding-block-end: var(--space-5);
+    padding-inline-start: 1.75rem;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset-block-start: calc((1lh - 0.625rem) / 2);
+      inset-inline-start: 0;
+      box-sizing: border-box;
+      inline-size: 0.625rem;
+      block-size: 0.625rem;
+      border: 2px solid var(--stop);
+      border-radius: 50%;
+    }
+    &:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      inset-block: calc((1lh + 0.625rem) / 2 + var(--space-1))
+        calc(var(--space-1) - (1lh - 0.625rem) / 2);
+      inset-inline-start: calc(0.3125rem - 1px);
+      inline-size: 2px;
+      background: var(--line);
+    }
+    &:last-child {
+      padding-block-end: 0;
+    }
+    &:is([data-state="got"], [data-state="held"])::before {
+      background: var(--stop);
+    }
+    &:is([data-state="got"], [data-state="held"], [data-state="adding"]) {
+      --stop: var(--accent);
+    }
+    &[data-state="refused"] {
+      --stop: var(--crit);
+    }
+  }
+}
+:is(.fx-line, .fx-steps) h2 {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: var(--weight-heading);
+}
+.fx-steps {
+  margin: 0;
+  list-style: decimal;
+  padding-inline-start: 1.25rem;
+
+  & ::marker {
+    color: var(--muted);
+  }
+}
+.fx-letter {
+  padding-block-start: var(--space-2);
+}
+/* A quiet button at the start of a row lines its text up with the page. */
+.cap-cluster > [data-variant="quiet"]:first-child {
+  margin-inline-start: calc(-1 * var(--pad-x) - 1px);
+}
+.fx-foot > :last-child {
+  margin-inline: auto calc(-1 * var(--pad-x));
+}
+.fx-foot {
+  padding-block-start: var(--space-3);
   border-block-start: 1px solid var(--line);
 }
 .fx-need {
   display: flex;
   justify-content: space-between;
   gap: var(--space-3);
-
-  & h2 {
-    margin: 0;
-    font-size: var(--fs-body);
-    font-weight: var(--weight-heading);
-  }
 }
 .fx-capture {
   display: flex;

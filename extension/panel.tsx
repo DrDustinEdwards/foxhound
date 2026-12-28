@@ -1,38 +1,19 @@
 /// <reference types="chrome" />
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { formatDate } from "capsomer/behavior/time";
 import { Button } from "capsomer/react/button";
 import { Field, TextField } from "capsomer/react/field";
 import { Panel } from "capsomer/react/panel";
 import { Segmented } from "capsomer/react/segmented";
 import { Select } from "capsomer/react/select";
-import { Status } from "capsomer/react/status";
-import { DISPUTE_EVIDENCE_MAX_TOTAL_BYTES } from "~/lib/constants";
 import { HOUND_MARK_PATH, HOUND_MARK_VIEWBOX } from "~/lib/brand/hound-mark";
-import {
-  EVIDENCE_FILE_KINDS,
-  evidenceKindLabel,
-  type EvidenceFileKind,
-} from "~/lib/disputes/evidence-files";
-import { EVIDENCE_REASONS, evidenceNeeds, type EvidenceNeed } from "~/lib/disputes/evidence-needs";
-import { DEADLINE_URGENT_DAYS, humanizeDisputeReason } from "~/lib/disputes/labels";
-import { daysLeft, dueText, showDaysLeft } from "./days-left";
+import { EVIDENCE_REASONS, evidenceNeeds } from "~/lib/disputes/evidence-needs";
+import { humanizeDisputeReason } from "~/lib/disputes/labels";
+import { showDaysLeft } from "./days-left";
 import { DeclineCodes } from "./decline-codes";
-import { Editor, useBlobImage } from "./editor";
-import { blanksIn, Letter } from "./letter";
-import { buildPdfs, MANY_PAGES } from "./pages";
-import {
-  list,
-  onChange,
-  read,
-  remove,
-  setState,
-  update,
-  type Capture,
-  type Case,
-  type Tables,
-} from "./store";
+import { Editor } from "./editor";
+import { CaptureList, HOW_TO_CAPTURE, OpenCase } from "./open-case";
+import { list, onChange, remove, setState, update, type Tables } from "./store";
 import "./panel.css";
 
 /** Null until the first read. */
@@ -50,67 +31,6 @@ function useRows<N extends keyof Tables>(name: N): Tables[N][] | null {
     return onChange(name, () => void load());
   }, [name]);
   return rows;
-}
-
-/** The reason's kinds, plus any other the merchant saved a page for. */
-function needsOf(open: Case, captures: Capture[]): EvidenceNeed[] {
-  const needs = evidenceNeeds(open.reason);
-  const extra = EVIDENCE_FILE_KINDS.filter(
-    ({ value }) =>
-      !needs.some((n) => n.kind === value) &&
-      (open.held.includes(value) ||
-        captures.some((c) => c.kind === value && (c.caseId === open.id || c.caseId === null))),
-  );
-  return [...needs, ...extra.map(({ value }) => ({ kind: value, hint: "" }))];
-}
-
-function download(pdf: Uint8Array<ArrayBuffer>, name: string) {
-  const url = URL.createObjectURL(new Blob([pdf], { type: "application/pdf" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
-
-function base64(bytes: Uint8Array): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(new Blob([bytes as Uint8Array<ArrayBuffer>]));
-  });
-}
-
-function Thumbnail({ capture, removable }: { capture: Capture; removable: boolean }) {
-  const picture = useBlobImage(capture.image);
-  return (
-    <li className="fx-capture">
-      <img ref={picture} alt="" />
-      <span className="fx-capture-title">{capture.title || capture.url}</span>
-      {removable ? (
-        <Button
-          size="sm"
-          variant="quiet"
-          aria-label={`Remove ${capture.title || capture.url}`}
-          onClick={() => void remove("captures", capture.id)}
-        >
-          Remove
-        </Button>
-      ) : null}
-    </li>
-  );
-}
-
-/** A page kept for every dispute is removed only from its own list. */
-function CaptureList({ captures, caseId }: { captures: Capture[]; caseId: string | null }) {
-  return captures.length ? (
-    <ul className="fx-captures">
-      {captures.map((c) => (
-        <Thumbnail key={c.id} capture={c} removable={c.caseId === caseId} />
-      ))}
-    </ul>
-  ) : null;
 }
 
 function NewDispute({ onDone }: { onDone: () => void }) {
@@ -151,6 +71,7 @@ function NewDispute({ onDone }: { onDone: () => void }) {
       <TextField
         label="Customer or amount"
         required
+        showRequired={false}
         pattern=".*\S.*"
         value={label}
         onChange={(e) => setLabel(e.currentTarget.value)}
@@ -164,192 +85,6 @@ function NewDispute({ onDone }: { onDone: () => void }) {
         </Button>
       </div>
     </form>
-  );
-}
-
-function OpenCase({ open, captures }: { open: Case; captures: Capture[] }) {
-  const [error, setError] = useState<string | null>(null);
-  const [building, setBuilding] = useState(false);
-  const [removing, setRemoving] = useState(false);
-  const usable = captures.filter((c) => c.caseId === open.id || c.caseId === null);
-  const needs = needsOf(open, captures);
-  const ofKind = (kind: EvidenceFileKind) => usable.filter((c) => c.kind === kind);
-  const waiting = new Set(open.outbox.map((f) => f.kind));
-  const groups = needs
-    .filter((n) => !open.held.includes(n.kind) && !waiting.has(n.kind))
-    .map((n) => ofKind(n.kind))
-    .filter((g) => g.length > 0);
-
-  async function build() {
-    setError(null);
-    setBuilding(true);
-    const sending = open.outbox.reduce((sum, f) => sum + f.base64.length * 0.75, 0);
-    const room = DISPUTE_EVIDENCE_MAX_TOTAL_BYTES - open.used - sending;
-    try {
-      if (!open.url) {
-        // Read again: the letter was saved by the same click that asked for the PDF.
-        const letter = (await read("cases", open.id))?.letter?.trim();
-        if (letter && blanksIn(letter))
-          throw new Error("The cover letter still has blanks. Fill in or delete each bracket.");
-        const [pdf] = await buildPdfs([groups.flat()], room, letter);
-        download(pdf!, `Dispute evidence ${open.label}.pdf`);
-        return;
-      }
-      const pdfs = await buildPdfs(groups, room);
-      const files = await Promise.all(
-        pdfs.map(async (pdf, i) => {
-          const kind = groups[i]![0]!.kind!;
-          return {
-            id: crypto.randomUUID(),
-            kind,
-            name: `${evidenceKindLabel(kind)}.pdf`,
-            base64: await base64(pdf),
-          };
-        }),
-      );
-      await update("cases", open.id, (row) =>
-        row ? { ...row, refused: [], outbox: [...row.outbox, ...files] } : undefined,
-      );
-      await chrome.runtime.sendMessage({ deliver: open.id });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "The PDF could not be made.");
-    } finally {
-      setBuilding(false);
-    }
-  }
-
-  /** Files the dispute page has not answered for. */
-  const stop = () => update("cases", open.id, (row) => (row ? { ...row, outbox: [] } : undefined));
-
-  async function removeCase() {
-    await setState({ activeCase: null });
-    for (const c of captures.filter((c) => c.caseId === open.id)) await remove("captures", c.id);
-    await remove("cases", open.id);
-  }
-
-  const edit = (change: Partial<Case>) =>
-    update("cases", open.id, (row) => row && { ...row, ...change });
-
-  const days = daysLeft(open);
-  const pages = groups.flat().length + (open.url || !open.letter?.trim() ? 0 : 1);
-  return (
-    <>
-      <p className="fx-quiet">
-        {[open.amount, humanizeDisputeReason(open.reason)].filter(Boolean).join(" · ")}
-        {open.url && open.deadline ? (
-          <>
-            <br />
-            Respond by {formatDate(open.deadline, { style: "medium", zone: "viewer" })}
-          </>
-        ) : null}
-      </p>
-      {open.url ? null : (
-        <TextField
-          label="Respond by"
-          type="date"
-          // Swedish dates are written the way a date field wants them.
-          defaultValue={open.deadline ? new Date(open.deadline).toLocaleDateString("sv-SE") : ""}
-          onChange={(e) => {
-            const day = e.currentTarget.value;
-            void edit({ deadline: day ? new Date(`${day}T23:59:59`).toISOString() : null });
-          }}
-        />
-      )}
-      {open.deadline ? (
-        <div className="cap-cluster" data-gap="3" data-align="center">
-          {open.done ? (
-            <Status tone="ok">Done</Status>
-          ) : (
-            <Status tone={days === null || days <= DEADLINE_URGENT_DAYS ? "crit" : "info"}>
-              {days === null ? "Deadline passed" : dueText(days)}
-            </Status>
-          )}
-          <Button size="sm" variant="quiet" onClick={() => void edit({ done: !open.done })}>
-            {open.done ? "Not done" : "Mark done"}
-          </Button>
-        </div>
-      ) : null}
-      <ul className="fx-needs">
-        {needs.map(({ kind, hint }) => {
-          const mine = ofKind(kind);
-          const held = open.held.includes(kind);
-          const refused = open.refused.find((r) => r.kind === kind);
-          return (
-            <li key={kind}>
-              <div className="fx-need">
-                <h2>{evidenceKindLabel(kind)}</h2>
-                {held ? (
-                  <Status tone="ok">In Foxhound</Status>
-                ) : waiting.has(kind) ? (
-                  <Status tone="info" running>
-                    Adding
-                  </Status>
-                ) : mine.length ? (
-                  <Status tone="ok">Captured</Status>
-                ) : null}
-              </div>
-              {refused ? <p className="fx-refused">{refused.message}</p> : null}
-              {!held && !mine.length && hint ? <p className="fx-quiet">{hint}</p> : null}
-              <CaptureList captures={mine} caseId={open.id} />
-            </li>
-          );
-        })}
-      </ul>
-      {open.url ? null : <Letter open={open} />}
-      {pages >= MANY_PAGES ? (
-        <p role="status">
-          This makes {pages} pages. Some disputes allow fewer pages than others. Keep the pages that
-          matter most.
-        </p>
-      ) : null}
-      {error ? (
-        <p role="alert" className="fx-refused">
-          {error}
-        </p>
-      ) : null}
-      <div className="cap-cluster" data-gap="3">
-        <Button
-          variant="primary"
-          pending={building}
-          disabledReason={groups.length ? undefined : "Capture a page first"}
-          onClick={() => void build()}
-        >
-          {open.url ? "Add to dispute" : "Download PDF"}
-        </Button>
-        {waiting.size ? (
-          <Button variant="quiet" onClick={() => void stop()}>
-            Stop adding
-          </Button>
-        ) : null}
-        <Button variant="quiet" aria-expanded={removing} onClick={() => setRemoving(!removing)}>
-          Remove dispute
-        </Button>
-      </div>
-      {removing ? (
-        <div role="group" aria-label="Remove dispute" className="cap-stack" data-gap="3">
-          <p>Remove this dispute and its pictures?</p>
-          <div className="cap-cluster" data-gap="3">
-            <Button size="sm" onClick={() => void removeCase()}>
-              Remove
-            </Button>
-            <Button size="sm" variant="quiet" onClick={() => setRemoving(false)}>
-              Keep
-            </Button>
-          </div>
-        </div>
-      ) : null}
-      {open.url ? null : (
-        <>
-          <p className="fx-quiet">Upload the PDF when you counter the dispute in Stripe.</p>
-          <p className="fx-quiet">
-            <a href="https://foxhoundapp.com/product/disputes" target="_blank" rel="noreferrer">
-              Foxhound
-            </a>{" "}
-            recovers failed payments and answers disputes.
-          </p>
-        </>
-      )}
-    </>
   );
 }
 
@@ -376,22 +111,24 @@ function App() {
         <svg viewBox={HOUND_MARK_VIEWBOX} aria-hidden="true">
           <path fillRule="evenodd" d={HOUND_MARK_PATH} />
         </svg>
-        <h1>Foxhound</h1>
+        <h1>
+          fo<span>x</span>hound
+        </h1>
+        {/* A new capture takes the panel. */}
+        {fresh ? null : (
+          <Segmented
+            legend="Show"
+            hideLegend
+            size="sm"
+            options={[
+              { value: "disputes", label: "Disputes" },
+              { value: "codes", label: "Decline codes" },
+            ]}
+            value={view}
+            onChange={setView}
+          />
+        )}
       </header>
-      {/* A new capture takes the panel. */}
-      {fresh ? null : (
-        <Segmented
-          legend="Show"
-          hideLegend
-          size="sm"
-          options={[
-            { value: "disputes", label: "Disputes" },
-            { value: "codes", label: "Decline codes" },
-          ]}
-          value={view}
-          onChange={setView}
-        />
-      )}
       {notice ? (
         <p role="alert" className="fx-refused">
           {notice}
@@ -428,13 +165,29 @@ function App() {
         <NewDispute onDone={() => setAdding(false)} />
       ) : (
         <>
-          <p className="fx-quiet">
-            {fresh
-              ? "Which dispute is this page for?"
-              : "Open the page that shows your evidence, then click the Foxhound icon in the Chrome toolbar."}
-          </p>
+          {fresh ? <CaptureList captures={[fresh]} caseId={fresh.caseId} /> : null}
+          {fresh || cases.length ? null : (
+            <ol className="fx-steps cap-stack" data-gap="4">
+              <li>
+                <h2>Choose the dispute</h2>
+                <p className="fx-quiet">
+                  Click Capture evidence on a dispute in Foxhound, or add a Stripe dispute here.
+                </p>
+              </li>
+              <li>
+                <h2>Capture the pages</h2>
+                <p className="fx-quiet">{HOW_TO_CAPTURE}</p>
+              </li>
+              <li>
+                <h2>Send the pages</h2>
+                <p className="fx-quiet">
+                  Add them to the dispute in Foxhound, or download one PDF for Stripe.
+                </p>
+              </li>
+            </ol>
+          )}
           {cases.length ? (
-            <Field label="Dispute">
+            <Field label={fresh ? "Which dispute is this page for?" : "Dispute"}>
               {(p) => (
                 <Select
                   {...p}
@@ -448,21 +201,24 @@ function App() {
               )}
             </Field>
           ) : null}
-          {open ? <OpenCase key={open.id} open={open} captures={captures} /> : null}
-          <div className="cap-cluster" data-gap="3">
-            {fresh ? (
-              <Button size="sm" onClick={() => setForEvery(true)}>
-                Every dispute
+          {open ? (
+            <OpenCase key={open.id} open={open} captures={captures} onAdd={() => setAdding(true)} />
+          ) : (
+            <div className="cap-cluster" data-gap="3">
+              {fresh ? (
+                <Button size="sm" onClick={() => setForEvery(true)}>
+                  Keep for every dispute
+                </Button>
+              ) : null}
+              <Button
+                size="sm"
+                variant={fresh ? "quiet" : undefined}
+                onClick={() => setAdding(true)}
+              >
+                Add a Stripe dispute
               </Button>
-            ) : null}
-            <Button
-              size="sm"
-              variant={open?.url ? "quiet" : undefined}
-              onClick={() => setAdding(true)}
-            >
-              Add a Stripe dispute
-            </Button>
-          </div>
+            </div>
+          )}
           {library.length ? (
             <Panel title="Kept for every dispute" size="sm">
               <CaptureList captures={library} caseId={null} />

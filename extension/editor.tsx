@@ -16,7 +16,7 @@ type Tool = Mark["tool"];
 const TOOLS: { value: Tool; label: string }[] = [
   { value: "crop", label: "Crop" },
   { value: "box", label: "Box" },
-  { value: "cover", label: "Cover" },
+  { value: "cover", label: "Hide" },
 ];
 
 /** 16 px page text prints at 12 pt when the picture is at most this many page pixels wide (pages.ts prints it 7.5 in). */
