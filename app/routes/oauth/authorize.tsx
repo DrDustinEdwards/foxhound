@@ -31,6 +31,7 @@ import { isSameOriginPost } from "~/lib/oauth/redirects";
 
 import type { Route } from "./+types/authorize";
 import { noindexMeta, noindexHeader } from "~/lib/seo/noindex";
+import { sourceOfMcpClient, VIA_PARAM, type SignupSource } from "~/lib/signup-source";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 import "~/auth.css";
@@ -71,11 +72,13 @@ type Consent = {
   email: string;
 };
 
-function loginRedirect(params: URLSearchParams): Response {
+/** `via` tags a person who signs up from here with the app that sent them (signup-source.ts). */
+function loginRedirect(params: URLSearchParams, via?: SignupSource): Response {
   const search = new URLSearchParams();
   for (const [k, v] of params) if (k !== "intent") search.append(k, v);
   const next = `/oauth/authorize?${search.toString()}`;
-  return redirect(`/login?next=${encodeURIComponent(next)}`);
+  const tag = via ? `&${VIA_PARAM}=${via}` : "";
+  return redirect(`/login?next=${encodeURIComponent(next)}${tag}`);
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -92,7 +95,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     );
 
   const session = await getSession(env, request);
-  if (!session) throw loginRedirect(params);
+  if (!session) {
+    const client = check.metadataDocument ? check.clientId : check.redirectUri;
+    throw loginRedirect(params, sourceOfMcpClient(client));
+  }
 
   const membership = await resolveActiveMembership(
     db,

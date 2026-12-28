@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
+import { siteLink } from "../extension/site-link";
 import { countSignupSources } from "~/lib/admin/users.server";
 import { userHooks } from "~/lib/auth/auth.server";
 import { holdSignupSource } from "~/lib/signup-source.server";
-import { rememberVia, VIA_COOKIE, viaOf } from "~/lib/signup-source";
+import { rememberVia, sourceOfMcpClient, VIA_COOKIE, viaOf } from "~/lib/signup-source";
 import { accountMembers, user } from "~/db";
 
 import { createInMemoryDb, d1Over } from "./helpers/inmemory-db";
@@ -83,5 +84,27 @@ describe("a signup", () => {
     expect(await countSignupSources(db)).toEqual([
       { source: "WooCommerce plugin", signedUp: 1, connected: 0, recovering: 0 },
     ]);
+  });
+});
+
+describe("a link from the extension", () => {
+  it("says Chrome or Edge, in words the site counts", () => {
+    for (const [agent, source] of [
+      ["Mozilla/5.0 Chrome/140.0 Safari/537.36", "chrome-extension"],
+      ["Mozilla/5.0 Chrome/140.0 Safari/537.36 Edg/140.0", "edge-extension"],
+    ]) {
+      vi.stubGlobal("navigator", { userAgent: agent });
+      const link = siteLink("/product/disputes");
+      expect(rememberVia(new Request(link), ok()).headers.get("Set-Cookie")).toContain(source);
+    }
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("an app connecting over MCP", () => {
+  it("is Claude only when its own host says so", () => {
+    expect(sourceOfMcpClient("https://claude.ai/api/mcp/auth_callback")).toBe("claude");
+    expect(sourceOfMcpClient("https://claude.ai.example.com/callback")).toBe("mcp");
+    expect(sourceOfMcpClient("http://localhost:8787/callback")).toBe("mcp");
   });
 });

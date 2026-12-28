@@ -17,6 +17,7 @@ import { useBlobImage } from "./editor";
 import { blanksIn, Letter } from "./letter";
 import { buildPdfs, MANY_PAGES } from "./pages";
 import { read, remove, setState, update, type Capture, type Case } from "./store";
+import { siteLink } from "./site-link";
 
 /** The reason's kinds, plus any other the merchant saved a page for. */
 function needsOf(open: Case, captures: Capture[]): EvidenceNeed[] {
@@ -260,7 +261,7 @@ export function OpenCase({
       {open.url ? null : (
         <p className="fx-quiet">
           Upload the PDF when you counter the dispute in Stripe.{" "}
-          <a href="https://foxhoundapp.com/product/disputes" target="_blank" rel="noreferrer">
+          <a href={siteLink("/product/disputes")} target="_blank" rel="noreferrer">
             Foxhound
           </a>{" "}
           recovers failed payments and answers disputes.

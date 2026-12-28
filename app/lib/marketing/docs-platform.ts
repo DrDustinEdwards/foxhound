@@ -310,6 +310,7 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
             " and give it the key as a bearer token. The endpoint speaks the Model Context Protocol over HTTP. A key reads only the account that issued it.",
           ],
         },
+        "Claude and other apps that sign in for you need no key. Add the same address as a custom connector, sign in to Foxhound, and approve it. It can only read unless the account owner also allows changes.",
         "Most of the tools read. An agent can list your audit runs and open one. It can read your recovery queue, disputes, billing ledger, invoices, recurring-revenue overview, churn, customers, and alerts. It can see which Stripe accounts are connected. It can read the brand voice and the merchant context before changing either.",
         "Two tools write. They change settings only. The settings are the audit lookback and monthly report, the win-back and expiring-card switches, the notification email, the Slack webhook, the notification switches, the sender name and brand voice on a connected Stripe account, the industry and customer type, and your alerts. An agent can create, switch off, and delete alerts. Each tool runs the same validation as the settings page. An agent is refused for the same reasons you would be and reads the same message. A field left out of the brand voice or the business context stays as it is. Only an empty value clears one. The notification settings are replaced as a whole. An agent sends all of them.",
         {

@@ -15,6 +15,7 @@ import {
 } from "~/lib/tools/decline-search";
 import { dunningSequence } from "~/lib/tools/dunning-sequence";
 import { MORE_CODES } from "./more-codes";
+import { siteLink } from "./site-link";
 
 interface Code {
   code: string;
@@ -34,7 +35,7 @@ const CODES: Code[] = [
     .map((view) => ({
       ...view,
       ...DECLINE_CONTENT[view.code]!,
-      page: `https://foxhoundapp.com${declineCodePath(view.code)}`,
+      page: siteLink(declineCodePath(view.code)),
     })),
   ...MORE_CODES.map((more) => ({
     ...more,

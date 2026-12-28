@@ -1,6 +1,6 @@
 # Chrome Web Store listing
 
-Public since 2026-12-27: https://chromewebstore.google.com/detail/bhinlaiepojpnpdiloobgilmcmifiikj. Every upload needs a higher `version` in `manifest.json`. Zip the contents of `extension/dist` after `npm run build:extension`.
+Public since 2026-12-27: https://chromewebstore.google.com/detail/bhinlaiepojpnpdiloobgilmcmifiikj. The website field is `https://foxhoundapp.com/?via=chrome-store`. Every upload needs a higher `version` in `manifest.json`. Zip the contents of `extension/dist` after `npm run build:extension`.
 
 ## Store listing
 
@@ -55,6 +55,10 @@ Foxhound is not made by Stripe.
 - **Who receives it:** no one, until the merchant adds files to a dispute in Foxhound.
 - **Not sold, not used for anything but the dispute, not used for credit decisions.**
 - **Policy URL:** https://foxhoundapp.com/privacy.
+
+## Microsoft Edge Add-ons
+
+The same zip. The listing text, permissions and privacy answers above apply. The website field is `https://foxhoundapp.com/?via=edge-store`, so signups from the listing are counted. It needs a Microsoft Partner Center developer account for Foxing LLC (no fee).
 
 ## Before the first submission
 

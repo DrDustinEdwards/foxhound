@@ -18,16 +18,25 @@ export const SIGNUP_SOURCES = {
   zapier: "Zapier",
   slack: "Slack",
   "stripe-marketplace": "Stripe App Marketplace",
+  claude: "Claude connector",
+  mcp: "Another MCP client",
 } as const;
 
 export type SignupSource = keyof typeof SIGNUP_SOURCES;
 
-const VIA_PARAM = "via";
+export const VIA_PARAM = "via";
 export const VIA_COOKIE = "__Host-fh_via";
 const VIA_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
 
 export function isSignupSource(value: unknown): value is SignupSource {
   return typeof value === "string" && Object.hasOwn(SIGNUP_SOURCES, value);
+}
+
+/** Which app is asking to connect over MCP, from the host of its metadata document or redirect: its own name is only
+ *  its claim. A Claude directory listing and a hand-added Claude connector look the same here. */
+export function sourceOfMcpClient(url: string): SignupSource {
+  const host = URL.parse(url)?.hostname ?? "";
+  return host === "claude.ai" || host === "claude.com" ? "claude" : "mcp";
 }
 
 /** The source this browser arrived from, from the __Host- cookie only. */

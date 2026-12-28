@@ -79,6 +79,13 @@ export const policy = privacyPolicy({
       ],
     },
     {
+      id: "connected-apps",
+      title: "Apps You Connect",
+      blocks: [
+        "When you connect an AI app such as Claude to Foxhound, or give it an API key, the app receives what it asks for from that account: payments, disputes, invoices, settings, and reports. Customer names are never sent, and customer email addresses are masked. What the app does with it is covered by its maker’s own privacy policy. You can revoke it under Settings and API keys.",
+      ],
+    },
+    {
       id: "ai",
       title: "AI Features",
       blocks: [
