@@ -145,13 +145,12 @@ export function drawPlans(
   currency: string,
   width: number,
   fit: ChartFit = {},
-  /** Null draws no source line. */
-  source: { name: string } | null = { name: "Stripe subscriptions" },
+  source: { name: string } = { name: "Stripe subscriptions" },
 ): string {
   const yLabel = `MRR (${unit(currency)})`;
   return barChart({
     title: "MRR by Plan",
-    ...(source ? { source } : {}),
+    source,
     data: rows.map((r) => ({ Plan: r.plan, mrr: whole(r.mrrCents, currency) })),
     x: "Plan",
     y: "mrr",

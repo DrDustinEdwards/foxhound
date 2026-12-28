@@ -97,9 +97,9 @@
       translate: 0 12px;
     }
   }
+  /* The figure moves but never fades: a faded one is below the contrast a reader needs. */
   @keyframes fh-tick {
     from {
-      opacity: 0.2;
       translate: 0 6px;
     }
   }
