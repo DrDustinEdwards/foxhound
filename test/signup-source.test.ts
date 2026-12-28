@@ -104,6 +104,7 @@ describe("a link from the extension", () => {
 describe("an app connecting over MCP", () => {
   it("is Claude only when its own host says so", () => {
     expect(sourceOfMcpClient("https://claude.ai/api/mcp/auth_callback")).toBe("claude");
+    expect(sourceOfMcpClient("https://claude.com/api/mcp/auth_callback")).toBe("claude");
     expect(sourceOfMcpClient("https://claude.ai.example.com/callback")).toBe("mcp");
     expect(sourceOfMcpClient("http://localhost:8787/callback")).toBe("mcp");
   });

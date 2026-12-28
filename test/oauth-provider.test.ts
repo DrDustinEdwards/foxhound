@@ -181,6 +181,8 @@ describe("the authorize request", () => {
     expect(res.status).toBe(302);
     const location = new URL(res.headers.get("Location")!, ORIGIN);
     expect(location.pathname).toBe("/login");
+    // A person who signs up from here is tagged with the app (signup-source.ts).
+    expect(location.searchParams.get("via")).toBe("claude");
     const next = new URL(location.searchParams.get("next")!, ORIGIN);
     expect(next.pathname).toBe("/oauth/authorize");
     for (const [k, v] of params) expect(next.searchParams.get(k), k).toBe(v);
