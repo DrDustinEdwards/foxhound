@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
+import { DEMO_BUSINESSES } from "~/lib/demo/constants";
+import { setActiveDemoAccountCookieHeader } from "~/lib/demo/session";
+
 import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
+import { findByFile, ROUTES, routePaths } from "./helpers/route-paths";
 import { addAccount, addConnection } from "./helpers/seed";
 
 // Multi-account: the switch action, its membership check, and the switcher.
@@ -23,6 +27,7 @@ vi.mock("~/lib/auth/session", () => ({
 }));
 
 const { action } = await import("~/routes/api/account-switch");
+const { action: switchDemo } = await import("~/routes/api/demo-switch-account");
 const { safeReturnPath, signInSessionHooks } = await import("~/lib/auth/active-account");
 const { listMemberships, resolveActiveMembershipFrom } = await import("~/lib/auth/account");
 const { listSwitcherAccounts } = await import("~/lib/nav/accounts.server");
@@ -106,6 +111,8 @@ const fakeContext = {
   },
 } as unknown as Parameters<typeof action>[0]["context"];
 
+const ORIGIN = "https://foxhoundapp.test";
+
 function request(opts: {
   method?: string;
   accountId?: string;
@@ -128,7 +135,7 @@ function request(opts: {
       body = form;
     }
   }
-  return new Request("https://foxhoundapp.test/api/account/switch", {
+  return new Request(`${ORIGIN}/api/account/switch`, {
     method: opts.method ?? "POST",
     headers,
     body,
@@ -191,17 +198,18 @@ describe("the switch action", () => {
     expect(markerOf("sess_1")).toBeNull();
   });
 
-  it("accepts a JSON body too, and answers a fetch with 204 instead of a redirect", async () => {
+  it("accepts a JSON body too, and answers a fetch with the page to land on instead of a redirect", async () => {
     seedTwoAccounts();
     signIn("sess_1");
-    const res = await run({ accountId: "acct_b", json: true });
-    expect(res.status).toBe(204);
+    const res = await run({ accountId: "acct_b", json: true, referer: `${ORIGIN}/disputes/a1` });
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe("/disputes/dashboard");
     expect(markerOf("sess_1")).toBe("acct_b");
   });
 });
 
-describe("safeReturnPath refuses an off-origin referer", () => {
-  const SELF = "https://foxhoundapp.test/api/account/switch";
+describe("safeReturnPath", () => {
+  const SELF = `${ORIGIN}/api/account/switch`;
 
   it("keeps a same-origin path with its query and hash, and sends everything else to /", () => {
     expect(safeReturnPath("https://foxhoundapp.test/billing?tab=invoices#x", SELF)).toBe(
@@ -212,6 +220,36 @@ describe("safeReturnPath refuses an off-origin referer", () => {
     expect(safeReturnPath(null, SELF)).toBe("/");
     expect(safeReturnPath("not a url", SELF)).toBe("/");
     expect(safeReturnPath(SELF, SELF)).toBe("/");
+  });
+
+  it("leaves every page about one record for its list, and stays on a list", () => {
+    const after = (path: string) => safeReturnPath(ORIGIN + path, SELF);
+    const records = [...routePaths([findByFile(ROUTES, "./layouts/app-shell.tsx")!])]
+      .filter((p) => p.endsWith("/:id"))
+      .map((p) => [p, after(p.replace(":id", "a1?tab=2"))]);
+    expect(Object.fromEntries(records)).toEqual({
+      "/audit/results/:id": "/audit/dashboard",
+      "/billing/invoices/:id": "/billing",
+      "/disputes/:id": "/disputes/dashboard",
+      "/intelligence/customers/:id": "/intelligence/customers",
+      "/recovery/payments/:id": "/recovery/payments",
+    });
+    expect(after("/disputes/dashboard?page=2")).toBe("/disputes/dashboard?page=2");
+    expect(after("/recovery/payments?status=open")).toBe("/recovery/payments?status=open");
+  });
+
+  it("answers the demo's switch too, with the cookie for the business picked", async () => {
+    const business = DEMO_BUSINESSES[1]!;
+    const headers = { "content-type": "application/json", referer: `${ORIGIN}/disputes/a1` };
+    const body = JSON.stringify({ accountId: business.accountId });
+    const request = new Request(`${ORIGIN}/api/demo/switch-account`, {
+      method: "POST",
+      headers,
+      body,
+    });
+    const res = (await switchDemo({ request } as never)) as Response;
+    expect(await res.text()).toBe("/disputes/dashboard");
+    expect(res.headers.get("set-cookie")).toBe(setActiveDemoAccountCookieHeader(business));
   });
 });
 

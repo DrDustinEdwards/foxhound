@@ -27,10 +27,11 @@ export async function action({ request, context }: Route.ActionArgs) {
 
   await setSessionActiveAccount(db, session.session.id, accountId);
 
-  // A fetch caller reloads the page itself.
+  const page = safeReturnPath(request.headers.get("referer"), request.url);
+  // A fetch caller loads the page itself.
   if (request.headers.get("content-type")?.includes("application/json")) {
-    return new Response(null, { status: 204 });
+    return new Response(page);
   }
 
-  return redirect(safeReturnPath(request.headers.get("referer"), request.url));
+  return redirect(page);
 }

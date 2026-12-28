@@ -57,9 +57,19 @@ export function signInSessionHooks(db: Db) {
   };
 }
 
+/** The list behind each page about one record, by the record page's parent path. */
+const RECORD_LISTS: Readonly<Record<string, string>> = {
+  "/audit/results": "/audit/dashboard",
+  "/billing/invoices": "/billing",
+  "/disputes": "/disputes/dashboard",
+  "/intelligence/customers": "/intelligence/customers",
+  "/recovery/payments": "/recovery/payments",
+};
+
 /**
  * Where to send the caller after a switch: the referer's path when the referer
- * is on THIS origin, otherwise "/".
+ * is on THIS origin, otherwise "/". A page about one record gives its list,
+ * because the other account does not have that record.
  *
  * An attacker-controlled Referer must not become a redirect target. Only
  * pathname, search and hash survive, so a same-origin referer cannot smuggle a
@@ -78,5 +88,7 @@ export function safeReturnPath(referer: string | null, requestUrl: string): stri
   if (target.origin !== self.origin) return "/";
   // Never bounce straight back into the switch endpoint itself.
   if (target.pathname === self.pathname) return "/";
+  const list = RECORD_LISTS[target.pathname.slice(0, target.pathname.lastIndexOf("/"))];
+  if (list && list !== target.pathname) return list;
   return `${target.pathname}${target.search}${target.hash}`;
 }
