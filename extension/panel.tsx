@@ -167,7 +167,21 @@ function NewDispute({ onDone }: { onDone: () => void }) {
   );
 }
 
-function OpenCase({ open, captures }: { open: Case; captures: Capture[] }) {
+const HOW_TO_CAPTURE =
+  "Open the page that shows your evidence, then click the Foxhound icon in the Chrome toolbar.";
+
+/** What a stop on the line says to a screen reader. "In Foxhound" also shows. */
+const STATE_TEXT = { held: "In Foxhound", got: "Captured", none: "Not added", adding: "Adding" };
+
+function OpenCase({
+  open,
+  captures,
+  onAdd,
+}: {
+  open: Case;
+  captures: Capture[];
+  onAdd: () => void;
+}) {
   const [error, setError] = useState<string | null>(null);
   const [building, setBuilding] = useState(false);
   const [removing, setRemoving] = useState(false);
@@ -236,12 +250,6 @@ function OpenCase({ open, captures }: { open: Case; captures: Capture[] }) {
     <>
       <p className="fx-quiet">
         {[open.amount, humanizeDisputeReason(open.reason)].filter(Boolean).join(" · ")}
-        {open.url && open.deadline ? (
-          <>
-            <br />
-            Respond by {formatDate(open.deadline, { style: "medium", zone: "viewer" })}
-          </>
-        ) : null}
       </p>
       {open.url ? null : (
         <TextField
@@ -264,29 +272,35 @@ function OpenCase({ open, captures }: { open: Case; captures: Capture[] }) {
               {days === null ? "Deadline passed" : dueText(days)}
             </Status>
           )}
+          {open.url ? (
+            <span className="fx-quiet">
+              Respond by {formatDate(open.deadline, { style: "medium", zone: "viewer" })}
+            </span>
+          ) : null}
           <Button size="sm" variant="quiet" onClick={() => void edit({ done: !open.done })}>
             {open.done ? "Not done" : "Mark done"}
           </Button>
         </div>
       ) : null}
-      <ul className="fx-needs">
+      {usable.length ? null : <p className="fx-quiet">{HOW_TO_CAPTURE}</p>}
+      <ul className="fx-line">
         {needs.map(({ kind, hint }) => {
           const mine = ofKind(kind);
           const held = open.held.includes(kind);
           const refused = open.refused.find((r) => r.kind === kind);
+          const adding = !held && waiting.has(kind);
+          const state = held ? "held" : adding ? "adding" : mine.length ? "got" : "none";
           return (
-            <li key={kind}>
+            <li key={kind} data-state={refused ? "refused" : state}>
               <div className="fx-need">
                 <h2>{evidenceKindLabel(kind)}</h2>
-                {held ? (
-                  <Status tone="ok">In Foxhound</Status>
-                ) : waiting.has(kind) ? (
+                {adding ? (
                   <Status tone="info" running>
                     Adding
                   </Status>
-                ) : mine.length ? (
-                  <Status tone="ok">Captured</Status>
-                ) : null}
+                ) : (
+                  <span className={held ? "fx-quiet" : "cap-sr-only"}>{STATE_TEXT[state]}</span>
+                )}
               </div>
               {refused ? <p className="fx-refused">{refused.message}</p> : null}
               {!held && !mine.length && hint ? <p className="fx-quiet">{hint}</p> : null}
@@ -294,8 +308,8 @@ function OpenCase({ open, captures }: { open: Case; captures: Capture[] }) {
             </li>
           );
         })}
+        {open.url ? null : <Letter open={open} />}
       </ul>
-      {open.url ? null : <Letter open={open} />}
       {pages >= MANY_PAGES ? (
         <p role="status">
           This makes {pages} pages. Some disputes allow fewer pages than others. Keep the pages that
@@ -308,20 +322,42 @@ function OpenCase({ open, captures }: { open: Case; captures: Capture[] }) {
         </p>
       ) : null}
       <div className="cap-cluster" data-gap="3">
-        <Button
-          variant="primary"
-          pending={building}
-          disabledReason={groups.length ? undefined : "Capture a page first"}
-          onClick={() => void build()}
-        >
-          {open.url ? "Add to dispute" : "Download PDF"}
-        </Button>
+        {/* While files are on their way there is nothing else to add. */}
+        {waiting.size && !groups.length ? null : (
+          <Button
+            variant="primary"
+            pending={building}
+            disabledReason={groups.length ? undefined : "Capture a page first"}
+            onClick={() => void build()}
+          >
+            {open.url ? "Add to dispute" : "Download PDF"}
+          </Button>
+        )}
         {waiting.size ? (
           <Button variant="quiet" onClick={() => void stop()}>
             Stop adding
           </Button>
         ) : null}
-        <Button variant="quiet" aria-expanded={removing} onClick={() => setRemoving(!removing)}>
+      </div>
+      {open.url ? null : (
+        <p className="fx-quiet">
+          Upload the PDF when you counter the dispute in Stripe.{" "}
+          <a href="https://foxhoundapp.com/product/disputes" target="_blank" rel="noreferrer">
+            Foxhound
+          </a>{" "}
+          recovers failed payments and answers disputes.
+        </p>
+      )}
+      <div className="fx-foot cap-cluster" data-gap="3">
+        <Button size="sm" variant="quiet" onClick={onAdd}>
+          Add a Stripe dispute
+        </Button>
+        <Button
+          size="sm"
+          variant="quiet"
+          aria-expanded={removing}
+          onClick={() => setRemoving(!removing)}
+        >
           Remove dispute
         </Button>
       </div>
@@ -338,17 +374,6 @@ function OpenCase({ open, captures }: { open: Case; captures: Capture[] }) {
           </div>
         </div>
       ) : null}
-      {open.url ? null : (
-        <>
-          <p className="fx-quiet">Upload the PDF when you counter the dispute in Stripe.</p>
-          <p className="fx-quiet">
-            <a href="https://foxhoundapp.com/product/disputes" target="_blank" rel="noreferrer">
-              Foxhound
-            </a>{" "}
-            recovers failed payments and answers disputes.
-          </p>
-        </>
-      )}
     </>
   );
 }
@@ -377,21 +402,21 @@ function App() {
           <path fillRule="evenodd" d={HOUND_MARK_PATH} />
         </svg>
         <h1>Foxhound</h1>
+        {/* A new capture takes the panel. */}
+        {fresh ? null : (
+          <Segmented
+            legend="Show"
+            hideLegend
+            size="sm"
+            options={[
+              { value: "disputes", label: "Disputes" },
+              { value: "codes", label: "Decline codes" },
+            ]}
+            value={view}
+            onChange={setView}
+          />
+        )}
       </header>
-      {/* A new capture takes the panel. */}
-      {fresh ? null : (
-        <Segmented
-          legend="Show"
-          hideLegend
-          size="sm"
-          options={[
-            { value: "disputes", label: "Disputes" },
-            { value: "codes", label: "Decline codes" },
-          ]}
-          value={view}
-          onChange={setView}
-        />
-      )}
       {notice ? (
         <p role="alert" className="fx-refused">
           {notice}
@@ -428,11 +453,32 @@ function App() {
         <NewDispute onDone={() => setAdding(false)} />
       ) : (
         <>
-          <p className="fx-quiet">
-            {fresh
-              ? "Which dispute is this page for?"
-              : "Open the page that shows your evidence, then click the Foxhound icon in the Chrome toolbar."}
-          </p>
+          {fresh ? (
+            <>
+              <CaptureList captures={[fresh]} caseId={fresh.caseId} />
+              <p>Which dispute is this page for?</p>
+            </>
+          ) : null}
+          {fresh || cases.length ? null : (
+            <ol className="fx-line">
+              <li>
+                <h2>Choose the dispute</h2>
+                <p className="fx-quiet">
+                  Click Capture evidence on a dispute in Foxhound, or add a Stripe dispute here.
+                </p>
+              </li>
+              <li>
+                <h2>Capture the pages</h2>
+                <p className="fx-quiet">{HOW_TO_CAPTURE}</p>
+              </li>
+              <li>
+                <h2>Send the pages</h2>
+                <p className="fx-quiet">
+                  Add them to the dispute in Foxhound, or download one PDF for Stripe.
+                </p>
+              </li>
+            </ol>
+          )}
           {cases.length ? (
             <Field label="Dispute">
               {(p) => (
@@ -448,21 +494,20 @@ function App() {
               )}
             </Field>
           ) : null}
-          {open ? <OpenCase key={open.id} open={open} captures={captures} /> : null}
-          <div className="cap-cluster" data-gap="3">
-            {fresh ? (
-              <Button size="sm" onClick={() => setForEvery(true)}>
-                Every dispute
+          {open ? (
+            <OpenCase key={open.id} open={open} captures={captures} onAdd={() => setAdding(true)} />
+          ) : (
+            <div className="cap-cluster" data-gap="3">
+              {fresh ? (
+                <Button size="sm" onClick={() => setForEvery(true)}>
+                  Every dispute
+                </Button>
+              ) : null}
+              <Button size="sm" onClick={() => setAdding(true)}>
+                Add a Stripe dispute
               </Button>
-            ) : null}
-            <Button
-              size="sm"
-              variant={open?.url ? "quiet" : undefined}
-              onClick={() => setAdding(true)}
-            >
-              Add a Stripe dispute
-            </Button>
-          </div>
+            </div>
+          )}
           {library.length ? (
             <Panel title="Kept for every dispute" size="sm">
               <CaptureList captures={library} caseId={null} />

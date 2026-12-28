@@ -10,7 +10,6 @@
 @import "capsomer/field.css";
 @import "capsomer/icons.css";
 @import "capsomer/copy.css";
-@import "capsomer/disclosure.css";
 @import "capsomer/panel.css";
 @import "capsomer/segmented.css";
 @import "capsomer/select.css";
@@ -42,6 +41,7 @@ ul {
     fill: var(--accent-text);
   }
   & h1 {
+    flex: 1;
     margin: 0;
     font-size: 1.125rem;
   }
@@ -71,24 +71,97 @@ ul {
   font: inherit;
   white-space: pre-wrap;
 }
-.fx-needs,
+.fx-title {
+  margin: 0;
+  font-size: 1.125rem;
+}
+.fx-codes:focus {
+  outline: none;
+}
+.fx-index {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  column-gap: var(--space-4);
+  list-style: none;
+
+  & button {
+    inline-size: 100%;
+    padding: var(--space-1) 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    &:hover {
+      color: var(--accent-text);
+    }
+  }
+}
 .fx-captures {
   list-style: none;
 }
-.fx-needs > li {
-  padding-block: var(--space-3);
+/* Evidence as stops on a line: filled is in hand, hollow is still missing. */
+.fx-line {
+  list-style: none;
+
+  & > li {
+    --stop: var(--line-strong);
+    position: relative;
+    padding-block-end: var(--space-5);
+    padding-inline-start: 1.75rem;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset-block-start: calc((1lh - 0.625rem) / 2);
+      inset-inline-start: 0;
+      box-sizing: border-box;
+      inline-size: 0.625rem;
+      block-size: 0.625rem;
+      border: 2px solid var(--stop);
+      border-radius: 50%;
+    }
+    &:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      inset-block: calc((1lh + 0.625rem) / 2 + var(--space-1))
+        calc(var(--space-1) - (1lh - 0.625rem) / 2);
+      inset-inline-start: calc(0.3125rem - 1px);
+      inline-size: 2px;
+      background: var(--line);
+    }
+    &:last-child {
+      padding-block-end: 0;
+    }
+    &:is([data-state="got"], [data-state="held"])::before {
+      background: var(--stop);
+    }
+    &:is([data-state="got"], [data-state="held"], [data-state="adding"]) {
+      --stop: var(--accent);
+    }
+    &[data-state="refused"] {
+      --stop: var(--crit);
+    }
+  }
+  & h2 {
+    margin: 0;
+    font-size: var(--fs-body);
+    font-weight: var(--weight-heading);
+  }
+}
+.fx-letter {
+  padding-block-start: var(--space-2);
+}
+.fx-foot {
+  padding-block-start: var(--space-3);
   border-block-start: 1px solid var(--line);
 }
 .fx-need {
   display: flex;
   justify-content: space-between;
   gap: var(--space-3);
-
-  & h2 {
-    margin: 0;
-    font-size: var(--fs-body);
-    font-weight: var(--weight-heading);
-  }
 }
 .fx-capture {
   display: flex;

@@ -9,7 +9,7 @@ const BLANK = /\[[^\]]*\]/g;
 
 export const blanksIn = (letter: string): number => letter.match(BLANK)?.length ?? 0;
 
-/** The optional first page of the PDF. */
+/** The optional first page of the PDF, the last stop of the evidence line. */
 export function Letter({ open }: { open: Case }) {
   /** What the merchant is typing. Otherwise the saved letter, which another window may have changed. */
   const [typing, setTyping] = useState<string>();
@@ -31,12 +31,12 @@ export function Letter({ open }: { open: Case }) {
 
   if (text === undefined)
     return (
-      <div className="cap-stack" data-gap="3">
+      <li data-state="none">
+        <h2>Cover letter</h2>
         <p className="fx-quiet">
-          A cover letter is optional. It is the first page of the PDF. Skip it if you type your
-          explanation in Stripe.
+          Optional. It is the first page of the PDF. Skip it if you type your explanation in Stripe.
         </p>
-        <div>
+        <div className="fx-letter">
           <Button
             size="sm"
             onClick={() =>
@@ -46,11 +46,11 @@ export function Letter({ open }: { open: Case }) {
             Add a cover letter
           </Button>
         </div>
-      </div>
+      </li>
     );
   const blanks = blanksIn(text);
   return (
-    <div className="cap-stack" data-gap="3">
+    <li data-state={blanks ? "none" : "got"} className="cap-stack" data-gap="3">
       <Field label="Cover letter" help="Replace each bracket with a fact, or delete it.">
         {(p) => (
           <textarea
@@ -77,6 +77,6 @@ export function Letter({ open }: { open: Case }) {
           Remove letter
         </Button>
       </div>
-    </div>
+    </li>
   );
 }
