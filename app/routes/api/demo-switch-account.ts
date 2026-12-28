@@ -1,3 +1,4 @@
+import { safeReturnPath } from "~/lib/auth/active-account";
 import { findDemoBusiness, setActiveDemoAccountCookieHeader } from "~/lib/demo/session";
 
 import type { Route } from "./+types/demo-switch-account";
@@ -11,8 +12,7 @@ export async function action({ request }: Route.ActionArgs) {
   if (!business) {
     return Response.json({ error: "Invalid demo account" }, { status: 400 });
   }
-  return Response.json(
-    { success: true },
-    { headers: { "Set-Cookie": setActiveDemoAccountCookieHeader(business) } },
-  );
+  return new Response(safeReturnPath(request.headers.get("referer"), request.url), {
+    headers: { "Set-Cookie": setActiveDemoAccountCookieHeader(business) },
+  });
 }

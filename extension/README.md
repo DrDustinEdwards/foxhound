@@ -19,4 +19,4 @@ It captures web pages as evidence for a Stripe dispute, writes the cover letter,
 
 ## Publish
 
-`CHROMEWEBSTORE.md` has the listing. The store assigns the id at the first upload. Set it as the default of `CAPTURE_EXTENSION_ID` in `cloudflare.config.ts` once the extension is public: until then the dispute page has no "Capture evidence".
+`CHROMEWEBSTORE.md` has the listing. The extension is public at https://chromewebstore.google.com/detail/bhinlaiepojpnpdiloobgilmcmifiikj, and its id is the default of `CAPTURE_EXTENSION_ID` in `cloudflare.config.ts`.
