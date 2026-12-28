@@ -208,6 +208,24 @@ describe("the mailed link opens /sign-in/confirm, and only its button signs in",
     expect(again.headers.getSetCookie().join(";")).not.toContain("session_token=");
   });
 
+  it("writes the source the browser followed on the user it signs up", async () => {
+    const env = makeEnv();
+    await ask(env);
+    const link = sent[0].html.match(/<a\b[^>]*href="([^"]*)"/)![1].replace(/&amp;/g, "&");
+    const { action } = await import("~/routes/auth/sign-in-confirm");
+    const context = { get: (key: unknown) => (key === cloudflareContext ? { env } : undefined) };
+    await action({
+      request: new Request(link, {
+        method: "POST",
+        headers: { cookie: "__Host-fh_via=woocommerce" },
+      }),
+      context,
+    } as unknown as Parameters<typeof action>[0]);
+    expect(sqlite.prepare("SELECT signup_source AS s FROM user").get()).toEqual({
+      s: "woocommerce",
+    });
+  });
+
   it("ends a read-only demo left in the browser, so it can't stand in for the account just signed in to", async () => {
     const env = makeEnv();
     await ask(env);
