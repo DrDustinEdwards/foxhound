@@ -81,7 +81,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
             title: "Free Stripe tools",
             url: `${url}/tools`,
             description:
-              "No signup. A statement descriptor checker, a chargeback rebuttal letter template, a dunning email sequence template, and decline code search.",
+              "No signup. A statement descriptor checker, a chargeback rebuttal letter template, a dunning email sequence template, decline code search, and a Chrome extension for dispute evidence.",
           },
           {
             title: "Stripe Statement Descriptor Checker",
@@ -94,6 +94,12 @@ export async function loader({ request, context }: Route.LoaderArgs) {
             url: `${url}/tools/chargeback-rebuttal-letter`,
             description:
               "A fill-in letter for a Stripe dispute reason, plus the evidence fields to fill. It does not call Foxhound's dispute drafter.",
+          },
+          {
+            title: "Stripe Dispute Evidence Extension for Chrome",
+            url: `${url}/tools/dispute-evidence-extension`,
+            description:
+              "Captures web pages as dispute evidence, builds one PDF for Stripe or adds the files to a dispute in Foxhound, and looks up decline codes.",
           },
           {
             title: "Dunning Email Sequence Generator",

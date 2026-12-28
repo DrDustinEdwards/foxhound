@@ -45,6 +45,12 @@ export const DISPUTES_BLOCKS = {
   },
 };
 
+/** Beside a picture of the extension, with a link to its page. */
+export const DISPUTES_EXTENSION = {
+  title: "Evidence From Your Own Pages",
+  body: "Your refund policy and your emails with the customer are not in Stripe. Capture them with the free Chrome extension, and add them to the dispute with one click.",
+};
+
 export const DISPUTES_PRICING = {
   price: pct,
   priceLabel: `of won disputes, capped at ${DISPUTE_FEE_CAP_LABEL} each`,

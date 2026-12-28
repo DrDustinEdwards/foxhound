@@ -1,12 +1,15 @@
 import { publicPageHeaders } from "@dustinedwards/site-runtime/edge-cache";
 
 import { DashboardPreview, DisputeTablePreview } from "~/components/disputes-previews";
+import { ExtensionPicture } from "~/components/extension-picture";
 import { DisputePanel } from "~/components/home-parts";
 import { INSTALL_CTA, ProductPage } from "~/components/product-sections-cap";
+import { Link } from "capsomer/react/link";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import {
   DISPUTES_BLOCKS,
   DISPUTES_BOTTOM_CTA,
+  DISPUTES_EXTENSION,
   DISPUTES_FAQS,
   DISPUTES_HERO,
   DISPUTES_META_DESCRIPTION,
@@ -53,6 +56,21 @@ export default function DisputesProductPage({ loaderData }: Route.ComponentProps
           body: evidence.body,
           ui: <DisputeTablePreview preview={preview} />,
           tallLabel: "Dispute table preview",
+        },
+        {
+          title: DISPUTES_EXTENSION.title,
+          body: (
+            <>
+              {DISPUTES_EXTENSION.body}{" "}
+              <Link to="/tools/dispute-evidence-extension">See the Chrome extension</Link>
+            </>
+          ),
+          ui: (
+            <ExtensionPicture
+              name="capture"
+              alt="A cancellation policy page in Chrome, with the extension beside it"
+            />
+          ),
         },
       ]}
       pricing={DISPUTES_PRICING}

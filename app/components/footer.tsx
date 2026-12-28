@@ -14,6 +14,7 @@ export const COLUMNS: { heading: string; links: { to: string; label: string }[] 
       { to: "/product/disputes", label: "Disputes" },
       { to: "/product/intelligence", label: "Intelligence" },
       { to: STRIPE_APP_LISTING_URL, label: "Stripe App" },
+      { to: "/tools/dispute-evidence-extension", label: "Chrome extension" },
     ],
   },
   {
