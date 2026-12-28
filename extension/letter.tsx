@@ -34,7 +34,7 @@ export function Letter({ open }: { open: Case }) {
       <li data-state="none">
         <h2>Cover letter</h2>
         <p className="fx-quiet">
-          Optional. It is the first page of the PDF. Skip it if you type your explanation in Stripe.
+          The optional first page of the PDF. Skip it if you write your reply in Stripe.
         </p>
         <div className="fx-letter">
           <Button

@@ -10,6 +10,7 @@ import {
   declineQueryMatches,
   declineSearchHaystack,
   declineSearchStatus,
+  exactDeclineCode,
 } from "~/lib/tools/decline-search";
 import { dunningSequence } from "~/lib/tools/dunning-sequence";
 
@@ -55,19 +56,19 @@ function DeclineCode({ view }: { view: DeclineCodeView }) {
       </p>
       {reply ? (
         <>
-          <h3 className="fx-subhead">Reply to the customer</h3>
-          {view.category === "fraud" && view.code !== "transaction_not_allowed" ? (
-            <p className="fx-quiet">Do not tell the customer the reason for this decline.</p>
-          ) : null}
-          {view.retryable ? (
-            <p className="fx-quiet">Send this only after the retries fail.</p>
-          ) : null}
-          <pre className="fx-reply">{reply}</pre>
-          <div>
+          <div className="fx-need">
+            <h3 className="fx-subhead">Reply to the customer</h3>
             <CopyButton size="sm" variant="default" text={reply}>
               Copy reply
             </CopyButton>
           </div>
+          {view.category === "fraud" && view.code !== "transaction_not_allowed" ? (
+            <p className="fx-quiet">Do not tell the customer the reason for this decline.</p>
+          ) : null}
+          {view.retryable && !howToFix.includes("before you email") ? (
+            <p className="fx-quiet">Send this only after the retries fail.</p>
+          ) : null}
+          <pre className="fx-reply">{reply}</pre>
         </>
       ) : null}
       <p className="fx-quiet">
@@ -85,7 +86,6 @@ function DeclineCode({ view }: { view: DeclineCodeView }) {
 
 export function DeclineCodes() {
   const [query, setQuery] = useState("");
-  const [picked, setPicked] = useState<DeclineCodeView | null>(null);
   const top = useRef<HTMLDivElement>(null);
   const found = CODES.filter((view) =>
     declineQueryMatches(
@@ -93,25 +93,31 @@ export function DeclineCodes() {
       query,
     ),
   );
-  const view = picked ?? (found.length === 1 ? found[0]! : null);
+  // A whole code opens even when it starts other names too.
+  const exact = exactDeclineCode(query, Object.keys(DECLINE_CONTENT));
+  const view = found.length === 1 ? found[0]! : (CODES.find((v) => v.code === exact) ?? null);
 
   /** The list and the code take each other's place, so the focus goes back to the top. */
-  function show(next: DeclineCodeView | null) {
-    setPicked(next);
-    setQuery("");
+  function show(code: string) {
+    setQuery(code);
     top.current?.focus();
     window.scrollTo(0, 0);
   }
 
   return (
-    <div ref={top} tabIndex={-1} className="fx-codes cap-stack" data-gap="4">
+    <div
+      ref={top}
+      role="group"
+      aria-label="Decline codes"
+      tabIndex={-1}
+      className="fx-codes cap-stack"
+      data-gap="4"
+    >
       <SearchField
         label="Decline code"
         value={query}
-        onChange={(value) => {
-          setPicked(null);
-          setQuery(value);
-        }}
+        placeholder="insufficient_funds"
+        onChange={setQuery}
       />
       <p role="status" className={query && !view ? "fx-quiet" : "cap-sr-only"}>
         {view ? view.displayName : declineSearchStatus(query, found.length, CODES.length)}
@@ -119,7 +125,7 @@ export function DeclineCodes() {
       {view ? (
         <>
           <div>
-            <Button size="sm" onClick={() => show(null)}>
+            <Button size="sm" onClick={() => show("")}>
               All codes
             </Button>
           </div>
@@ -127,14 +133,16 @@ export function DeclineCodes() {
         </>
       ) : (
         ANSWERS.map(([heading, answer]) => {
-          const group = found.filter((v) => answer.test(DECLINE_CONTENT[v.code]!.howToFix));
+          const group = (found.length ? found : CODES).filter((v) =>
+            answer.test(DECLINE_CONTENT[v.code]!.howToFix),
+          );
           return group.length ? (
             <section key={heading}>
               <h2 className="fx-subhead">{heading}</h2>
               <ul className="fx-index">
                 {group.map((v) => (
                   <li key={v.code}>
-                    <button type="button" onClick={() => show(v)}>
+                    <button type="button" onClick={() => show(v.code)}>
                       {v.displayName}
                     </button>
                   </li>

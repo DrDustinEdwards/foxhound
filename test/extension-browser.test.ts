@@ -157,7 +157,7 @@ it("captures a page for a Foxhound dispute, keeps no covered detail, and hands o
   const policy = await context.newPage();
   await policy.goto(`${origin}/cancel`);
   await capture(policy, panel);
-  await panel.getByText("Cover", { exact: true }).click();
+  await panel.getByText("Hide", { exact: true }).click();
   await drag(panel, [0.1, 0.1], [0.5, 0.5]);
   await panel.getByLabel("What this shows").selectOption("cancellation_policy");
   await panel.getByRole("button", { name: "Save" }).click();
@@ -308,7 +308,7 @@ it("makes one PDF for a dispute answered in Stripe, with a page kept for every d
   expect(await panel.locator('.fx-mark[data-tool="crop"]').count()).toBe(1);
 
   // The larger editor opens with the edits so far.
-  await panel.getByText("Cover", { exact: true }).click();
+  await panel.getByText("Hide", { exact: true }).click();
   await drag(panel, [0.1, 0.1], [0.5, 0.5]);
   await panel.getByLabel("Note (optional)").fill("Shown at checkout.");
   await panel.setViewportSize({ width: 400, height: 800 });
@@ -427,9 +427,21 @@ it("finds a decline code by either name, and never tells a customer that a card 
   const panel = await openPanel();
   await panel.getByText("Decline codes", { exact: true }).click();
   await panel.getByText("Showing all 33 codes.").waitFor();
+  // Every code sits under an answer. One opens in place of the list, and the list comes back.
+  const names = panel.locator(".fx-index button");
+  expect(await names.count()).toBe(33);
+  await names.getByText("Expired Card").click();
+  await panel.getByRole("heading", { name: "Expired Card" }).waitFor();
+  expect(await names.count()).toBe(0);
+  await panel.getByRole("button", { name: "All codes" }).click();
+  await expect.poll(() => names.count()).toBe(33);
   const search = panel.getByRole("searchbox");
   await search.fill("insufficient funds");
   await panel.getByRole("button", { name: "Copy reply" }).waitFor();
+  // Nothing found leaves the list to choose from.
+  await search.fill("zzzz");
+  await panel.getByText("No decline code matches that.").waitFor();
+  expect(await names.count()).toBe(33);
   await search.fill("stolen_card");
   await panel.getByText("Do not tell the customer the reason for this decline.").waitFor();
   const reply = await panel.locator(".fx-reply").innerText();

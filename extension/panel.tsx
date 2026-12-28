@@ -265,18 +265,18 @@ function OpenCase({
       )}
       {open.deadline ? (
         <div className="cap-cluster" data-gap="3" data-align="center">
-          {open.done ? (
-            <Status tone="ok">Done</Status>
-          ) : (
-            <Status tone={days === null || days <= DEADLINE_URGENT_DAYS ? "crit" : "info"}>
-              {days === null ? "Deadline passed" : dueText(days)}
-            </Status>
-          )}
           {open.url ? (
             <span className="fx-quiet">
               Respond by {formatDate(open.deadline, { style: "medium", zone: "viewer" })}
             </span>
           ) : null}
+          {open.done ? (
+            <Status tone="ok">Done</Status>
+          ) : days !== null && days > DEADLINE_URGENT_DAYS ? (
+            <span className="fx-quiet">{dueText(days)}</span>
+          ) : (
+            <Status tone="crit">{days === null ? "Deadline passed" : dueText(days)}</Status>
+          )}
           <Button size="sm" variant="quiet" onClick={() => void edit({ done: !open.done })}>
             {open.done ? "Not done" : "Mark done"}
           </Button>
@@ -453,14 +453,9 @@ function App() {
         <NewDispute onDone={() => setAdding(false)} />
       ) : (
         <>
-          {fresh ? (
-            <>
-              <CaptureList captures={[fresh]} caseId={fresh.caseId} />
-              <p>Which dispute is this page for?</p>
-            </>
-          ) : null}
+          {fresh ? <CaptureList captures={[fresh]} caseId={fresh.caseId} /> : null}
           {fresh || cases.length ? null : (
-            <ol className="fx-line">
+            <ol className="fx-steps cap-stack" data-gap="4">
               <li>
                 <h2>Choose the dispute</h2>
                 <p className="fx-quiet">
@@ -480,7 +475,7 @@ function App() {
             </ol>
           )}
           {cases.length ? (
-            <Field label="Dispute">
+            <Field label={fresh ? "Which dispute is this page for?" : "Dispute"}>
               {(p) => (
                 <Select
                   {...p}
@@ -500,10 +495,14 @@ function App() {
             <div className="cap-cluster" data-gap="3">
               {fresh ? (
                 <Button size="sm" onClick={() => setForEvery(true)}>
-                  Every dispute
+                  Keep for every dispute
                 </Button>
               ) : null}
-              <Button size="sm" onClick={() => setAdding(true)}>
+              <Button
+                size="sm"
+                variant={fresh ? "quiet" : undefined}
+                onClick={() => setAdding(true)}
+              >
                 Add a Stripe dispute
               </Button>
             </div>

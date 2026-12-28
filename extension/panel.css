@@ -145,14 +145,30 @@ ul {
       --stop: var(--crit);
     }
   }
-  & h2 {
-    margin: 0;
-    font-size: var(--fs-body);
-    font-weight: var(--weight-heading);
+}
+:is(.fx-line, .fx-steps) h2 {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: var(--weight-heading);
+}
+.fx-steps {
+  margin: 0;
+  list-style: decimal;
+  padding-inline-start: 1.25rem;
+
+  & ::marker {
+    color: var(--muted);
   }
 }
 .fx-letter {
   padding-block-start: var(--space-2);
+}
+/* A quiet button at the start of a row lines its text up with the page. */
+.cap-cluster > [data-variant="quiet"]:first-child {
+  margin-inline-start: calc(-1 * var(--pad-x) - 1px);
+}
+.fx-foot > :last-child {
+  margin-inline: auto calc(-1 * var(--pad-x));
 }
 .fx-foot {
   padding-block-start: var(--space-3);
