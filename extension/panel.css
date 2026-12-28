@@ -3,6 +3,7 @@
 @import "capsomer/family-amber.css";
 @import "capsomer/site-foxhound.css";
 @import "capsomer/fonts-dm-sans.css";
+@import "capsomer/fonts-dm-mono.css";
 @import "capsomer/focus.css";
 @import "capsomer/utilities.css";
 @import "capsomer/layout.css";
@@ -20,6 +21,8 @@ body {
   padding: var(--space-4);
   background: var(--ground);
   color: var(--text);
+  /* A quiet button reaches past the text at the end of a row. */
+  overflow-x: clip;
   font: var(--fs-body) / var(--leading) var(--ui);
 }
 main {
@@ -43,7 +46,11 @@ ul {
   & h1 {
     flex: 1;
     margin: 0;
-    font-size: 1.125rem;
+    font: var(--weight-medium) 1.125rem var(--mono);
+    letter-spacing: -0.5px;
+  }
+  & span {
+    color: var(--accent-text);
   }
 }
 .fx-quiet {

@@ -44,7 +44,7 @@ function DeclineCode({ view }: { view: DeclineCodeView }) {
     <section className="cap-stack" data-gap="3" aria-label={view.displayName}>
       <div>
         <h2 className="fx-title">{view.displayName}</h2>
-        <code className="fx-quiet">{view.code}</code>
+        {meaning.includes(view.code) ? null : <code className="fx-quiet">{view.code}</code>}
       </div>
       <h3 className="fx-subhead">Can a retry fix it?</h3>
       <p className="fx-lines">

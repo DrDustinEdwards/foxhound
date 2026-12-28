@@ -351,7 +351,7 @@ it("makes one PDF for a dispute answered in Stripe, with a page kept for every d
   await panel.getByLabel("Dispute", { exact: true }).selectOption({ label: "Choose one" });
   await expect.poll(() => chosen(panel), SLOWEST).toBe("Choose one");
   await capture(policy, panel, "Which dispute is this page for?");
-  await panel.getByLabel("Dispute", { exact: true }).selectOption({ label: "Ada" });
+  await panel.getByLabel("Which dispute is this page for?").selectOption({ label: "Ada" });
   await panel.getByLabel("What this shows").selectOption("customer_communication");
   await panel.getByRole("button", { name: "Save" }).click();
   await panel

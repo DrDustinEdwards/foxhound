@@ -151,6 +151,7 @@ function NewDispute({ onDone }: { onDone: () => void }) {
       <TextField
         label="Customer or amount"
         required
+        showRequired={false}
         pattern=".*\S.*"
         value={label}
         onChange={(e) => setLabel(e.currentTarget.value)}
@@ -193,6 +194,9 @@ function OpenCase({
     .filter((n) => !open.held.includes(n.kind) && !waiting.has(n.kind))
     .map((n) => ofKind(n.kind))
     .filter((g) => g.length > 0);
+
+  const refusedOnly =
+    groups.length > 0 && groups.every(([c]) => open.refused.some((r) => r.kind === c!.kind));
 
   async function build() {
     setError(null);
@@ -295,7 +299,7 @@ function OpenCase({
               <div className="fx-need">
                 <h2>{evidenceKindLabel(kind)}</h2>
                 {adding ? (
-                  <Status tone="info" running>
+                  <Status tone="muted" running>
                     Adding
                   </Status>
                 ) : (
@@ -330,7 +334,7 @@ function OpenCase({
             disabledReason={groups.length ? undefined : "Capture a page first"}
             onClick={() => void build()}
           >
-            {open.url ? "Add to dispute" : "Download PDF"}
+            {open.url ? (refusedOnly ? "Try again" : "Add to dispute") : "Download PDF"}
           </Button>
         )}
         {waiting.size ? (
@@ -401,7 +405,9 @@ function App() {
         <svg viewBox={HOUND_MARK_VIEWBOX} aria-hidden="true">
           <path fillRule="evenodd" d={HOUND_MARK_PATH} />
         </svg>
-        <h1>Foxhound</h1>
+        <h1>
+          fo<span>x</span>hound
+        </h1>
         {/* A new capture takes the panel. */}
         {fresh ? null : (
           <Segmented
