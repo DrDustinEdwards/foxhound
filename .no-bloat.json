@@ -3,7 +3,7 @@
     "jscpd": "jscpd@5.4.1"
   },
   "baseline": {
-    "measured_at": "edb97b18",
+    "measured_at": "ef856ec4",
     "knip": {},
     "jscpd": {
       "clones": 0,
@@ -22,9 +22,9 @@
       "cases": 1940
     },
     "comments": {
-      "lines": 9902,
-      "code": 150438,
-      "percentage": 6.18
+      "lines": 9907,
+      "code": 150601,
+      "percentage": 6.17
     }
   }
 }

@@ -88,14 +88,29 @@ ul {
   outline: none;
 }
 .fx-index {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
-  column-gap: var(--space-4);
-  list-style: none;
+  inline-size: 100%;
+  border-collapse: collapse;
 
+  & th {
+    padding-block-end: var(--space-2);
+    font-weight: 600;
+    text-align: start;
+  }
+  & td {
+    padding: 0;
+    border-block-start: 1px solid var(--line);
+  }
+  & :is(th, td):last-child {
+    color: var(--muted);
+    text-align: end;
+    white-space: nowrap;
+  }
+  & [data-retry="Yes"] td:last-child {
+    color: var(--accent-text);
+  }
   & button {
     inline-size: 100%;
-    padding: var(--space-1) 0;
+    padding: var(--space-2) 0;
     border: 0;
     background: none;
     color: var(--text);
@@ -107,6 +122,9 @@ ul {
       color: var(--accent-text);
     }
   }
+}
+.fx-link {
+  color: var(--accent-text);
 }
 .fx-captures {
   list-style: none;

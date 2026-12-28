@@ -170,6 +170,8 @@ export function OpenCase({
         <TextField
           label="Respond by"
           type="date"
+          // Keeps the year to four digits.
+          max="9999-12-31"
           // Swedish dates are written the way a date field wants them.
           defaultValue={open.deadline ? new Date(open.deadline).toLocaleDateString("sv-SE") : ""}
           onChange={(e) => {
@@ -202,7 +204,8 @@ export function OpenCase({
         {needs.map(({ kind, hint }) => {
           const mine = ofKind(kind);
           const held = open.held.includes(kind);
-          const refused = open.refused.find((r) => r.kind === kind);
+          // With the picture gone there is nothing left to try again.
+          const refused = mine.length ? open.refused.find((r) => r.kind === kind) : undefined;
           const adding = !held && waiting.has(kind);
           const state = held ? "held" : adding ? "adding" : mine.length ? "got" : "none";
           return (
