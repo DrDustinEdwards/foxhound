@@ -16,15 +16,14 @@ export const MORE_CODES: {
     code: "authentication_not_handled",
     displayName: "Authentication Not Handled",
     meaning:
-      "The bank asked the customer to confirm the payment, for example with 3D Secure. The payment was tried again without that step, so the bank declined it again.",
-    howToFix:
-      "No. The bank declines every attempt until the customer confirms the payment. Send the customer to a page where they can confirm it.",
+      "The bank asked the customer to confirm the payment, for example with 3D Secure. The customer went on without that step, so the bank declined it again.",
+    howToFix: "No. Send the customer to a page where they can confirm the payment.",
   },
   {
     code: "authentication_required",
     displayName: "Authentication Required",
     meaning:
-      "The bank wants the customer to confirm the payment, for example with 3D Secure. This is common on renewals, when the customer is not there to confirm.",
+      "The bank wants the customer to confirm the payment, for example with 3D Secure. On a renewal the customer is not there to confirm it.",
     howToFix:
       "No. Stripe does not retry this code by itself. The customer has to confirm the payment or use a different card. If the customer confirmed it and the bank still declined it, the customer needs to contact the bank.",
   },
@@ -58,8 +57,7 @@ export const MORE_CODES: {
     code: "merchant_blacklist",
     displayName: "Merchant Blacklist",
     meaning: "The payment matches a value on the block list in your own Stripe account.",
-    howToFix:
-      "No. Stripe blocks every attempt while the value is on the list. Check your block list in Stripe Radar if this customer should be able to pay.",
+    howToFix: "No. Check your block list in Stripe Radar if this customer should be able to pay.",
   },
   {
     code: "new_account_information_available",

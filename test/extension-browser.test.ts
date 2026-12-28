@@ -442,22 +442,22 @@ it("makes no PDF while the cover letter has blanks", async () => {
 it("finds a decline code by either name, and never tells a customer that a card was reported stolen", async () => {
   const panel = await openPanel();
   await panel.getByText("Decline codes", { exact: true }).click();
-  await panel.getByText("Showing all 46 codes.").waitFor();
+  await panel.getByText("Showing all 44 codes.").waitFor();
   // One opens in place of the list, and the list comes back.
   const names = panel.locator(".fx-index button");
-  expect(await names.count()).toBe(46);
+  expect(await names.count()).toBe(44);
   await names.getByText("Expired Card").click();
   await panel.getByRole("heading", { name: "Expired Card" }).waitFor();
   expect(await names.count()).toBe(0);
   await panel.getByRole("button", { name: "All codes" }).click();
-  await expect.poll(() => names.count()).toBe(46);
+  await expect.poll(() => names.count()).toBe(44);
   const search = panel.getByRole("searchbox");
   await search.fill("insufficient funds");
   await panel.getByRole("button", { name: "Copy reply" }).waitFor();
   // Nothing found leaves the list to choose from.
   await search.fill("zzzz");
   await panel.getByText("No decline code matches that.").waitFor();
-  expect(await names.count()).toBe(46);
+  expect(await names.count()).toBe(44);
   await search.fill("stolen_card");
   await panel.getByText("Do not tell the customer the reason for this decline.").waitFor();
   const reply = await panel.locator(".fx-reply").innerText();

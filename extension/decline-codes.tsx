@@ -25,12 +25,17 @@ interface Code {
   page: string;
 }
 
+/** On the site, and not in the list from Stripe (docs.stripe.com/declines/codes). */
+const NOT_LISTED = ["card_error", "service_unavailable"];
+
 const CODES: Code[] = [
-  ...listDeclineCodeViews().map((view) => ({
-    ...view,
-    ...DECLINE_CONTENT[view.code]!,
-    page: `https://foxhoundapp.com${declineCodePath(view.code)}`,
-  })),
+  ...listDeclineCodeViews()
+    .filter((view) => !NOT_LISTED.includes(view.code))
+    .map((view) => ({
+      ...view,
+      ...DECLINE_CONTENT[view.code]!,
+      page: `https://foxhoundapp.com${declineCodePath(view.code)}`,
+    })),
   ...MORE_CODES.map((more) => ({
     ...more,
     category: classifyDecline(more.code),
