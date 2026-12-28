@@ -144,6 +144,28 @@
   .fh-blog-link-4 {
     background-color: var(--ground);
   }
+  /* The recovery fork (components/blog/blog-recovery-fork.tsx) lies on the band with no frame. The colors by
+     decline type are in marketing-looks.css. */
+  .fh-blog-fork {
+    inline-size: 100%;
+    block-size: auto;
+    & path {
+      fill: none;
+      stroke: var(--decline);
+      stroke-width: 10;
+    }
+    & [data-step="retry"] {
+      fill: var(--decline);
+    }
+    & [data-step="email"] {
+      fill: var(--surface);
+      stroke: var(--decline);
+      stroke-width: 6.5;
+    }
+  }
+  .fh-blog-fork-origin {
+    fill: var(--text);
+  }
   .fh-blog-band-2 {
     border-bottom: var(--line-w) solid var(--border-sub);
     background-color: var(--ground);
