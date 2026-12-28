@@ -46,8 +46,7 @@ function planFrame(draw: (width: number) => string): string {
 export function DashboardPreview({ preview }: { preview: IntelligencePreview }) {
   const { dashboard } = preview;
   const draw = (width: number) =>
-    // No source line: the page says the figures are a sample account's.
-    drawPlans(dashboard.plans, dashboard.currency, width, {}, null);
+    drawPlans(dashboard.plans, dashboard.currency, width, {}, { name: "Foxhound demo account" });
   const chart = dashboard.plans.length > 0 ? planFrame(draw) : "";
   return (
     <div className="fh-intelprev-col">
