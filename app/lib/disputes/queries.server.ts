@@ -456,18 +456,9 @@ export async function readDisputeAutoSubmit(
   };
 }
 
-/**
- * The Disputes on/off switch, as dispute intake reads it. A read failure counts
- * as ON, so a database hiccup never drops a chargeback the merchant needs to
- * answer.
- */
+/** The Disputes on/off switch, as dispute intake reads it. A read failure throws, so Stripe sends the event again. */
 export async function readDisputesEnabled(db: Db, accountId: string): Promise<boolean> {
-  try {
-    return (await readDisputeSettings(db, accountId)).enabled;
-  } catch (err) {
-    console.error("disputes_enabled read failed; treating Disputes as on", err);
-    return true;
-  }
+  return (await readDisputeSettings(db, accountId)).enabled;
 }
 
 /**

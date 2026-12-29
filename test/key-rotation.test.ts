@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { stripeConnections, accounts, integrations } from "~/db/schema";
 import { decryptToken, encryptToken, keyIdOf } from "~/lib/stripe/encryption";
@@ -71,6 +71,20 @@ describe("key rotation re-encrypts stored secrets", () => {
     const second = await reencryptConnectionTokens(envRotated, db);
     expect(second.rewritten).toBe(0);
     expect(second.alreadyActive).toBe(2);
+  });
+
+  it("leaves a token replaced while the rotation ran", async () => {
+    const { sqlite, db } = createInMemoryDb();
+    seed(sqlite, "conn_old", await encryptToken(envA, "tok-old"));
+    const fresh = await encryptToken(envRotated, "tok-new");
+    const update = db.update.bind(db);
+    vi.spyOn(db, "update").mockImplementation(((table: never) => {
+      sqlite.prepare("UPDATE stripe_connections SET stripe_access_token = ?").run(fresh);
+      return update(table);
+    }) as never);
+    await reencryptConnectionTokens(envRotated, db);
+    const [row] = await db.select().from(stripeConnections);
+    expect(row!.stripeAccessToken).toBe(fresh);
   });
 
   it("a row it cannot read is REPORTED, not thrown past, and carries no token material", async () => {

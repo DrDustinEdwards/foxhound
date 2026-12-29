@@ -210,11 +210,15 @@ export async function handleOneTimePaid(
     });
   }
   // THE PREFILTER IS A COST GUARD: no Stripe read unless a failed one-time payment of this exact amount is waiting.
-  const candidates = await findSameAmountOneTimes(env, accountId, {
-    amountCents: intent.amountCents,
-    currency: intent.currency,
-    paidAt: recoveredAt,
-  });
+  const candidates = await findSameAmountOneTimes(
+    env,
+    { accountId, connectionId },
+    {
+      amountCents: intent.amountCents,
+      currency: intent.currency,
+      paidAt: recoveredAt,
+    },
+  );
   // Throws on a Stripe failure: claiming it unread could leave a paid customer in an email sequence.
   const readPayment = () => readOneTimePayment(env, connectionId, intent.paymentIntentId);
   // A store names no email on the payment itself unless it has Stripe send receipts, and a guest's next order is a new
@@ -240,10 +244,11 @@ export async function handleOneTimePaid(
   const orders = order ? await readFailedOrders(env, connectionId, ofPayer) : [];
   const failedPaymentId =
     orders.find((row) => order && isSameOrder(row.order, order))?.id ??
-    pickSamePurchase(candidates, {
-      customerId: intent.customerId,
-      email: intent.customerEmail ?? payment.email,
-    });
+    // A failure known to be for another order is not this purchase, whatever its amount.
+    pickSamePurchase(
+      candidates.filter((c) => !orders.some((row) => row.id === c.id)),
+      { customerId: intent.customerId, email: intent.customerEmail ?? payment.email },
+    );
   if (!failedPaymentId) {
     // Bought another way, for another total: nothing was recovered, but a reminder could have them buy it twice.
     const startedOver = orders.filter(

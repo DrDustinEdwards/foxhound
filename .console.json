@@ -1,7 +1,7 @@
 {
   "baseline": {
-    "measured_at": "e4572337",
-    "calls": 123,
+    "measured_at": "da4fbe74",
+    "calls": 122,
     "files": {
       "app/lib/admin-api/handler.server.ts": 2,
       "app/lib/admin/brake.server.ts": 1,
@@ -29,7 +29,7 @@
       "app/lib/disputes/fraud-warnings.server.ts": 3,
       "app/lib/disputes/manual-import.server.ts": 1,
       "app/lib/disputes/notices.server.ts": 1,
-      "app/lib/disputes/queries.server.ts": 2,
+      "app/lib/disputes/queries.server.ts": 1,
       "app/lib/disputes/submission.ts": 1,
       "app/lib/engine/card-change.ts": 1,
       "app/lib/engine/retry-step.ts": 1,

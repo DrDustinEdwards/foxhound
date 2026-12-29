@@ -1,4 +1,4 @@
-import { eq, isNotNull } from "drizzle-orm";
+import { and, eq, isNotNull } from "drizzle-orm";
 
 import type { Db } from "~/db/client";
 import { accounts, integrations, stripeConnections } from "~/db/schema";
@@ -27,11 +27,11 @@ export async function reencryptConnectionTokens(env: Env, db: Db): Promise<Rotat
     .select({ id: stripeConnections.id, token: stripeConnections.stripeAccessToken })
     .from(stripeConnections)
     .where(isNotNull(stripeConnections.stripeAccessToken));
-  return reencryptRows(env, keyring.activeId, rows, async (id, next) => {
+  return reencryptRows(env, keyring.activeId, rows, async (id, current, next) => {
     await db
       .update(stripeConnections)
       .set({ stripeAccessToken: next })
-      .where(eq(stripeConnections.id, id));
+      .where(and(eq(stripeConnections.id, id), eq(stripeConnections.stripeAccessToken, current)));
   });
 }
 
@@ -42,11 +42,13 @@ export async function reencryptDkimKeys(env: Env, db: Db): Promise<RotationRepor
     .select({ id: stripeConnections.id, token: stripeConnections.senderDkimPrivateKey })
     .from(stripeConnections)
     .where(isNotNull(stripeConnections.senderDkimPrivateKey));
-  return reencryptRows(env, keyring.activeId, rows, async (id, next) => {
+  return reencryptRows(env, keyring.activeId, rows, async (id, current, next) => {
     await db
       .update(stripeConnections)
       .set({ senderDkimPrivateKey: next })
-      .where(eq(stripeConnections.id, id));
+      .where(
+        and(eq(stripeConnections.id, id), eq(stripeConnections.senderDkimPrivateKey, current)),
+      );
   });
 }
 
@@ -58,8 +60,11 @@ export async function reencryptSlackWebhooks(env: Env, db: Db): Promise<Rotation
     .select({ id: accounts.id, token: accounts.slackWebhookUrl })
     .from(accounts)
     .where(isNotNull(accounts.slackWebhookUrl));
-  return reencryptRows(env, keyring.activeId, rows, async (id, next) => {
-    await db.update(accounts).set({ slackWebhookUrl: next }).where(eq(accounts.id, id));
+  return reencryptRows(env, keyring.activeId, rows, async (id, current, next) => {
+    await db
+      .update(accounts)
+      .set({ slackWebhookUrl: next })
+      .where(and(eq(accounts.id, id), eq(accounts.slackWebhookUrl, current)));
   });
 }
 
@@ -69,8 +74,11 @@ export async function reencryptIntegrations(env: Env, db: Db): Promise<RotationR
   const rows = await db
     .select({ id: integrations.id, token: integrations.sealedConfig })
     .from(integrations);
-  return reencryptRows(env, keyring.activeId, rows, async (id, next) => {
-    await db.update(integrations).set({ sealedConfig: next }).where(eq(integrations.id, id));
+  return reencryptRows(env, keyring.activeId, rows, async (id, current, next) => {
+    await db
+      .update(integrations)
+      .set({ sealedConfig: next })
+      .where(and(eq(integrations.id, id), eq(integrations.sealedConfig, current)));
   });
 }
 
@@ -78,7 +86,8 @@ async function reencryptRows(
   env: Env,
   activeKeyId: string,
   rows: { id: string; token: string | null }[],
-  write: (id: string, next: string) => Promise<void>,
+  // Writes only where the value is still the one read: a token replaced meanwhile is already on the active key.
+  write: (id: string, current: string, next: string) => Promise<void>,
 ): Promise<RotationReport> {
   const report: RotationReport = {
     scanned: rows.length,
@@ -103,7 +112,7 @@ async function reencryptRows(
         report.alreadyActive += 1;
         continue;
       }
-      await write(row.id, next);
+      await write(row.id, current, next);
       report.rewritten += 1;
     } catch (err) {
       // The message is the failure reason, never the value that failed.

@@ -50,10 +50,10 @@ interface OneTimeCandidate {
   customerEmail: string;
 }
 
-/** Newest first. Whose they are is pickSamePurchase's question. */
+/** On the paying connection, newest first. Whose they are is pickSamePurchase's question. */
 export async function findSameAmountOneTimes(
   env: Env,
-  accountId: string,
+  where: { accountId: string; connectionId: string },
   paid: { amountCents: number; currency: string; paidAt: Date },
 ): Promise<OneTimeCandidate[]> {
   return getDb(env)
@@ -65,7 +65,8 @@ export async function findSameAmountOneTimes(
     .from(failedPayments)
     .where(
       oneTimeOf(
-        accountId,
+        where.accountId,
+        eq(failedPayments.stripeConnectionId, where.connectionId),
         stillOwed,
         eq(failedPayments.amountCents, paid.amountCents),
         eq(failedPayments.currency, paid.currency),
