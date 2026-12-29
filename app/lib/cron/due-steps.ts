@@ -341,7 +341,7 @@ export async function queryDueRecoverySteps(env: Env, now: Date): Promise<DueSte
         accountProcessingEligibleCondition(),
       ),
     )
-    .orderBy(asc(recoverySteps.scheduledAt))
+    .orderBy(asc(sql`coalesce(${recoverySteps.nextRetryAt}, ${recoverySteps.scheduledAt})`))
     .limit(RECOVERY_TICK_LIMIT);
 }
 

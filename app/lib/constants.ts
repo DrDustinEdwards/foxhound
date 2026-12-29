@@ -211,6 +211,8 @@ export const CRON_SCHEDULE_MINUTE = "* * * * *";
 export const CRON_TICKER_INSTANCE_NAME = "five-minute-ticker";
 /** A step spends ~4-5 subrequests of the Worker's ~1000. Also limits queryExhaustedSequences. */
 export const RECOVERY_TICK_LIMIT = 100;
+/** How long a retry held because the connection's charges are off waits before the tick reads it again. */
+export const CHARGES_OFF_RECHECK_MS = 60 * 60 * 1000;
 
 /** Above this many payments, a bulk money action asks for confirmation. */
 export const BULK_ACTION_CONFIRM_THRESHOLD = 25;
@@ -241,6 +243,8 @@ export const RETENTION_PAGE_404_DAILY_DAYS = 90;
 export const RETENTION_DISPUTE_FILES_DAYS = 90;
 /** Raw rows per table per tick. */
 export const RETENTION_SWEEP_LIMIT = 5_000;
+/** Pages of RETENTION_SWEEP_LIMIT one table gets in one run. */
+export const RETENTION_SWEEP_MAX_PASSES = 20;
 
 /** The free audit's window, and an account's until it picks another (settings/audit-settings.ts). */
 export const AUDIT_LOOKBACK_DAYS = 90;

@@ -18,6 +18,7 @@ const RUN_MS = new Date("2026-08-01T04:00:00.000Z").getTime();
 const harness = vi.hoisted(() => ({
   db: null as unknown,
   calls: [] as Array<{ method: string; args: unknown[] }>,
+  failCharge: false,
 }));
 
 vi.mock("~/db", async (importOriginal) => ({
@@ -56,7 +57,11 @@ vi.mock("~/lib/stripe/client", () => {
         update: record("customers.update", {}),
       },
       invoices: {
-        create: record("invoices.create", { id: "in_new" }),
+        create: async (...args: unknown[]) => {
+          harness.calls.push({ method: "invoices.create", args });
+          if (harness.failCharge) throw new Error("stripe is down");
+          return { id: "in_new" };
+        },
         finalizeInvoice: record("invoices.finalizeInvoice", {
           id: "in_new",
           hosted_invoice_url: "https://pay/new",
@@ -68,6 +73,7 @@ vi.mock("~/lib/stripe/client", () => {
 });
 
 const { runAccountBilling } = await import("~/lib/billing/run");
+const { billingFailureError } = await import("~/lib/cron/alerts.server");
 const schema = await import("~/db/schema");
 const { user } = await import("~/db/auth-schema");
 
@@ -75,6 +81,7 @@ async function seed() {
   const { db, sqlite } = createInMemoryDb();
   harness.db = db;
   harness.calls = [];
+  harness.failCharge = false;
   addAccount(sqlite, { id: ACCOUNT_ID, platformStripeCustomerId: null });
   await db.insert(user).values({ id: "user_1", name: "Owner", email: "login@example.com" });
   await db.insert(schema.accountMembers).values({
@@ -122,5 +129,19 @@ describe("an account with billable lines and no platform customer", () => {
     expect((invoice!.args[0] as Record<string, unknown>).customer).toBe("cus_created");
     expect((invoice!.args[0] as Record<string, unknown>).collection_method).toBe("send_invoice");
     expect(result.invoices[0].charged).toBe(true);
+    expect(result.invoices[0].chargeFailed).toBe(false);
+  });
+
+  it("an invoice Stripe would not take is reported as owed and not charged, and the alert names the account", async () => {
+    await seed();
+    harness.failCharge = true;
+
+    const result = await runAccountBilling({} as Env, { accountId: ACCOUNT_ID, nowMs: RUN_MS });
+
+    expect(result.invoices[0]).toMatchObject({ applied: true, charged: false, chargeFailed: true });
+    expect(billingFailureError([], new Date(RUN_MS), [ACCOUNT_ID])).toContain(
+      `1 account(s) were invoiced for`,
+    );
+    expect(billingFailureError([], new Date(RUN_MS), [])).toBeNull();
   });
 });

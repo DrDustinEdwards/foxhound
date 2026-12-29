@@ -1,8 +1,12 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { inList } from "@dustinedwards/site-runtime/d1";
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
-import { type Db, failedPayments, getDb } from "~/db";
-import { FAILED_PAYMENT_STATUS_UNRECOVERED, RECOVERY_TICK_LIMIT } from "~/lib/constants";
+import { type Db, failedPayments, getDb, recoverySteps } from "~/db";
+import {
+  CHARGES_OFF_RECHECK_MS,
+  FAILED_PAYMENT_STATUS_UNRECOVERED,
+  RECOVERY_TICK_LIMIT,
+} from "~/lib/constants";
 import { executeEmailStep, type EmailStepContext } from "~/lib/engine/execute-step";
 import { executeRetryStep, type RetryStepContext } from "~/lib/engine/retry-step";
 import { stepAction } from "~/lib/engine/step-runner";
@@ -73,6 +77,8 @@ export interface RecoveryTickDeps {
     now: Date,
   ) => Promise<string | null>;
   checkGuards: (env: Env, accountId: string) => Promise<TickGuards>;
+  /** Put a retry held by charges being off back an hour. */
+  holdChargesOff: (env: Env, stepId: string, now: Date) => Promise<void>;
   stoppingDispute: (
     env: Env,
     accountId: string,
@@ -86,6 +92,14 @@ export interface RecoveryTickDeps {
     dispute: StoppingDispute,
     now: Date,
   ) => Promise<void>;
+}
+
+/** Or one merchant's held retries stay due and fill every tick's limit. */
+async function postponeChargesOffRetry(env: Env, stepId: string, now: Date): Promise<void> {
+  await getDb(env)
+    .update(recoverySteps)
+    .set({ nextRetryAt: new Date(now.getTime() + CHARGES_OFF_RECHECK_MS) })
+    .where(and(eq(recoverySteps.id, stepId), isNull(recoverySteps.executedAt)));
 }
 
 type GuardedRetryIo = Pick<RecoveryTickDeps, "runRetry" | "stoppingDispute" | "suppressRetry">;
@@ -174,6 +188,7 @@ export async function runRecoveryTick(
   const postponeHeld = deps.postponeHeld ?? postponeHeldSequences;
   const recordMissingToken = deps.recordMissingToken ?? recordMissingTokenAttempt;
   const checkGuards = deps.checkGuards ?? checkTickGuards;
+  const holdChargesOff = deps.holdChargesOff ?? postponeChargesOffRetry;
   const retryIo = { ...GUARDED_RETRY_IO, ...deps };
 
   const now = new Date();
@@ -237,6 +252,7 @@ export async function runRecoveryTick(
         }
         const result = await runGuardedRetry(env, fresh, now, retryIo);
         if (result === "charges_off") {
+          await holdChargesOff(env, row.stepId, now);
           tally.heldChargesDisabled += 1;
           continue;
         }

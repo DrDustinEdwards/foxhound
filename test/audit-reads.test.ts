@@ -152,6 +152,22 @@ describe("paging and narrowing", () => {
     const subscriptions = [
       fullSubscription({}),
       fullSubscription({ status: "past_due", customer: "cus_8" }),
+      // Two items, one with a quantity: the narrowed row must carry both, or the audit's MRR is short.
+      fullSubscription({
+        id: "sub_seats",
+        items: {
+          data: [
+            {
+              quantity: 3,
+              price: { unit_amount: 2_000, recurring: { interval: "month", interval_count: 1 } },
+            },
+            {
+              quantity: 1,
+              price: { unit_amount: 500, recurring: { interval: "year", interval_count: 1 } },
+            },
+          ],
+        },
+      }),
       fullSubscription({
         status: "canceled",
         canceled_at: Math.floor(RAN_AT.getTime() / 1000) - 10,
@@ -188,6 +204,9 @@ describe("paging and narrowing", () => {
       });
     const a = run(full);
     expect(run(narrowed)).toEqual(a);
+    expect(
+      narrowed.subscriptions.ok && narrowed.subscriptions.data.map((s) => s.items.data.length),
+    ).toEqual([1, 1, 2, 1]);
     expect(a.failedInvoices.ok && a.failedInvoices.data.byCategory.expired).toBeGreaterThan(0);
     expect(a.expiringCards.ok && a.expiringCards.data.count).toBe(1);
     expect(a.health.ok && a.health.data.voluntaryChurnRateBps).toBeGreaterThan(0);

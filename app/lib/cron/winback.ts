@@ -5,7 +5,7 @@ import {
   senderNameOrAccountName,
   verifiedSender,
 } from "~/lib/stripe/connections.server";
-import { and, eq, isNull, lte, or } from "drizzle-orm";
+import { and, asc, eq, isNull, lte, or } from "drizzle-orm";
 
 import type { Db } from "~/db";
 import { accounts, getDb, stripeConnections, winBackSequences, winBackSteps } from "~/db";
@@ -122,8 +122,15 @@ async function queryDueWinbackSteps(
         accountProcessingEligibleCondition(),
       ),
     )
+    .orderBy(asc(winBackSteps.scheduledAt), asc(winBackSteps.stepNumber))
     .limit(limit);
   return rows.filter((r): r is DueWinbackStep => r.accountId !== null);
+}
+
+/** A step skipped for good. Skipping the last one closes the sequence, or it stays active with nothing left to send. */
+async function skipStep(db: Db, step: DueWinbackStep, reason: string, now: Date): Promise<void> {
+  await stampStep(db, step.stepId, `skipped_${reason}`, now);
+  if (isLastWinbackStep(step.stepNumber)) await claimSequenceExhausted(db, step.sequenceId, now);
 }
 
 async function stampStep(db: Db, stepId: string, result: string, now: Date): Promise<void> {
@@ -289,11 +296,16 @@ export async function runWinbackSends(env: Env, now: Date): Promise<WinbackSendR
     due.map((step) => ({ to: step.customerEmail, accountId: step.accountId })),
   );
 
+  // One step per sequence per run, earliest first: after a pause every overdue step is due at once, and the customer
+  // would get the whole sequence in one minute.
+  const sequencesSeen = new Set<string>();
   for (const step of due) {
+    if (sequencesSeen.has(step.sequenceId)) continue;
+    sequencesSeen.add(step.sequenceId);
     // Skipped, not held: a switch turned on later never mails those who left while it was off. NULL is ON.
     if (step.notificationsEnabled === false || !step.liveSendsEnabled) {
       const off = step.liveSendsEnabled ? "notifications_disabled" : "recovery_off";
-      await stampStep(db, step.stepId, `skipped_${off}`, now);
+      await skipStep(db, step, off, now);
       result.skipped += 1;
       continue;
     }
@@ -336,14 +348,14 @@ export async function runWinbackSends(env: Env, now: Date): Promise<WinbackSendR
       );
 
       if (outcome.status === "suppressed") {
-        await stampStep(db, step.stepId, "skipped_unsubscribed", now);
+        await skipStep(db, step, "unsubscribed", now);
         result.skipped += 1;
         continue;
       }
       // A duplicate is an earlier run's claim (it may have sent), so stamp it, or it blocks the sequence. Blocked is a
       // sandbox account, which never mails.
       if (outcome.status === "blocked") {
-        await stampStep(db, step.stepId, "skipped_sends_blocked", now);
+        await skipStep(db, step, "sends_blocked", now);
         result.skipped += 1;
         continue;
       }
