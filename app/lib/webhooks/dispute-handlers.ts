@@ -15,7 +15,12 @@ import { executeMoneyWrite } from "~/lib/money/execute";
 import { importDisputeFromStripe } from "~/lib/disputes/manual-import.server";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
-import { buildDisputeIntakeBatch, buildDisputeResolutionBatch } from "./dispute-batches";
+import { buildWebhookClaim } from "./batches";
+import {
+  buildDisputedAtStamp,
+  buildDisputeIntakeBatch,
+  buildDisputeResolutionBatch,
+} from "./dispute-batches";
 import {
   claimOnly,
   commitBatch,
@@ -24,7 +29,7 @@ import {
   type WebhookOutcome,
   writeOutcome,
 } from "./handler-context";
-import { findDisputeByStripeId } from "./lookups";
+import { findDisputeByStripeId, resolveDisputedRecovery } from "./lookups";
 
 /** The stamp is written once, guarded on the column being empty. Never throws. */
 async function notifyDisputeOutcome(env: Env, accountId: string, disputeId: string): Promise<void> {
@@ -55,17 +60,43 @@ async function notifyDisputeOutcome(env: Env, accountId: string, disputeId: stri
   }
 }
 
+/**
+ * A CHARGEBACK ON A RECOVERED PAYMENT credits an already-invoiced fee, keyed on the fee line as a refund is, so the
+ * two credit it once. A failure is picked up by the daily credit-note-retry sweep.
+ */
+async function creditChargebackFees(env: Env, failedPaymentId: string, now: Date): Promise<void> {
+  for (const recoveredPaymentId of await disputedRecoveryIdsFor(env, failedPaymentId)) {
+    await issueCreditNoteForEvidence(
+      env,
+      { recoveredPaymentId },
+      { now, description: CHARGEBACK_CREDIT_DESCRIPTION },
+    );
+  }
+}
+
 export async function handleStampDispute(
   ctx: WebhookContext,
   intent: IntentOf<"stamp_dispute">,
 ): Promise<WebhookOutcome> {
   const { env, accountId, connectionId, claim } = ctx;
-  // The claim still commits, so a redelivery stays a duplicate.
+  // Disputes off creates no dispute, but a chargeback on a recovered payment still stops its recovery fee.
   if (!(await readDisputesEnabled(getDb(env), accountId))) {
     console.log(
       `dispute ${intent.stripeDisputeId}: Disputes is off for account ${accountId}; not created`,
     );
-    return claimOnly(ctx, "disputes_disabled");
+    const linked = await resolveDisputedRecovery(
+      env,
+      accountId,
+      connectionId,
+      intent.paymentIntentId,
+    );
+    if (!linked) return claimOnly(ctx, "disputes_disabled");
+    const applied = await commitBatch(ctx, (db) => [
+      buildWebhookClaim(db, claim),
+      ...buildDisputedAtStamp(db, accountId, linked.failedPayment.id, intent.createdAt),
+    ]);
+    if (applied) await creditChargebackFees(env, linked.failedPayment.id, intent.createdAt);
+    return applied ? { status: "ignored", reason: "disputes_disabled" } : { status: "duplicate" };
   }
   const intake = await readDisputeIntake(env, {
     accountId,
@@ -111,19 +142,8 @@ export async function handleStampDispute(
   if (noticeFor) {
     await sendDisputeCreatedNotice(env, { accountId, disputeId: noticeFor });
   }
-  // A CHARGEBACK ON A RECOVERED PAYMENT credits an already-invoiced fee, keyed on the fee line as a refund is, so the
-  // two credit it once. A failure is picked up by the daily credit-note-retry sweep.
   if (applied && intake.linkedFailedPaymentId) {
-    for (const recoveredPaymentId of await disputedRecoveryIdsFor(
-      env,
-      intake.linkedFailedPaymentId,
-    )) {
-      await issueCreditNoteForEvidence(
-        env,
-        { recoveredPaymentId },
-        { now: intent.createdAt, description: CHARGEBACK_CREDIT_DESCRIPTION },
-      );
-    }
+    await creditChargebackFees(env, intake.linkedFailedPaymentId, intent.createdAt);
   }
   return writeOutcome(applied);
 }
