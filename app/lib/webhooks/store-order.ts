@@ -14,6 +14,14 @@ export function storeOrderOf(paymentIntent: Stripe.PaymentIntent): StoreOrder | 
   return siteUrl && orderId ? { siteUrl, orderId, since: paymentIntent.created } : null;
 }
 
+/** WooCommerce's gateway marks every payment for a subscription "recurring", the renewals it charges itself included.
+ *  Only the store can put a new card on the subscription, so paying here would leave the old one to fail again. */
+export function isStoreSubscription(paymentIntent: Stripe.PaymentIntent): boolean {
+  return (
+    storeOrderOf(paymentIntent) !== null && paymentIntent.metadata?.payment_type === "recurring"
+  );
+}
+
 export function isSameOrder(a: StoreOrder, b: StoreOrder): boolean {
   return a.orderId === b.orderId && a.siteUrl === b.siteUrl;
 }

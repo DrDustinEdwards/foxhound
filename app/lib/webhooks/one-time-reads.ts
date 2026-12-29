@@ -19,7 +19,7 @@ import {
 import { paidCents } from "./events";
 import { amountKey, pickSamePurchase, SAME_PURCHASE_WINDOW_MS } from "./one-time-lookups";
 import type { PaidPayment } from "./recovery-write";
-import { isSameOrder, storeOrderOf, type StoreOrder } from "./store-order";
+import { isSameOrder, isStoreSubscription, storeOrderOf, type StoreOrder } from "./store-order";
 
 // UNLIKE the invoice reads these THROW on any failure: taking an invoice's payment in as one-time would run two
 // recoveries for one debt. A throw leaves the event unclaimed, so Stripe delivers it again.
@@ -48,6 +48,7 @@ type OneTimeFailure =
       blocked: boolean;
       /** The store order the payment is for, when the store says. */
       order: StoreOrder | null;
+      storeSubscription: boolean;
     };
 
 /** Only a merchant's own cancel call sets these (docs.stripe.com/api/payment_intents/cancel). On a Checkout payment
@@ -133,6 +134,7 @@ export async function readOneTimeFailure(
     decline: charge ? declineFactsOf(paymentIntent, charge) : null,
     blocked: charge?.outcome?.type === "blocked",
     order: storeOrderOf(paymentIntent),
+    storeSubscription: isStoreSubscription(paymentIntent),
   };
 }
 

@@ -89,6 +89,8 @@ export const EMAIL_SKIPPED_RECIPIENT_LIMIT = "email_skipped_recipient_limit";
 export const EMAIL_SKIPPED_ACCOUNT_LIMIT = "email_skipped_account_limit";
 /** The merchant's Foxhound bill was overdue when the payment failed (billing/overdue.ts). */
 export const EMAIL_SKIPPED_BILL_OVERDUE = "email_skipped_bill_overdue";
+/** A store subscription's payment: the store takes the new card, so Foxhound sends no link of its own. */
+export const EMAIL_SKIPPED_STORE_SUBSCRIPTION = "email_skipped_store_subscription";
 /** The payment was already too old to chase when recovery was first turned on (settings/start-recovery.server.ts). */
 export const SKIPPED_TOO_OLD = "skipped_too_old";
 /** The recovery was canceled, or a newer card replaced the one this step charges. */
@@ -99,6 +101,7 @@ export const NOT_STARTED_RESULTS: string[] = [
   EMAIL_SKIPPED_RECIPIENT_LIMIT,
   EMAIL_SKIPPED_ACCOUNT_LIMIT,
   EMAIL_SKIPPED_BILL_OVERDUE,
+  EMAIL_SKIPPED_STORE_SUBSCRIPTION,
   SKIPPED_TOO_OLD,
 ];
 

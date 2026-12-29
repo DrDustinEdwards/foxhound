@@ -17,6 +17,7 @@ import {
   EMAIL_SKIPPED_BILL_OVERDUE,
   EMAIL_SKIPPED_BLOCKED,
   EMAIL_SKIPPED_FRAUD_DECLINE,
+  EMAIL_SKIPPED_STORE_SUBSCRIPTION,
 } from "~/lib/recovery/step-state";
 import { stripeDate } from "~/lib/stripe/time";
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
@@ -117,6 +118,7 @@ export async function handleOneTimeFailed(
   const notEmailed = silent
     ? undefined
     : (refusedReason(failure.blocked, decline.declineCategory) ??
+      (failure.storeSubscription ? EMAIL_SKIPPED_STORE_SUBSCRIPTION : undefined) ??
       // Not held until the bill is paid, as an invoice is: a purchase is given up on within days.
       ((await readOverdueInvoice(getDb(env), accountId, failedAt))
         ? EMAIL_SKIPPED_BILL_OVERDUE
