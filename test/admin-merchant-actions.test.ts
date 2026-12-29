@@ -67,6 +67,33 @@ describe("cancelMerchant against the real schema", () => {
   });
 });
 
+describe("cancelMerchant disconnects by account", () => {
+  it("every live connection of the account, and no other account's", async () => {
+    const { sqlite, db } = createInMemoryDb();
+    harness.db = db;
+    for (const id of ["acc_real", "acc_other"]) addAccount(sqlite, { id });
+    addConnection(sqlite, { accountId: "acc_real", id: "c1", stripeUserId: "acct_1" });
+    addConnection(sqlite, {
+      accountId: "acc_real",
+      id: "c2",
+      stripeUserId: "acct_2",
+      isPrimary: false,
+    });
+    addConnection(sqlite, { accountId: "acc_other", id: "c3", stripeUserId: "acct_3" });
+    const deauthorize = vi.fn(async () => ({ ok: true }));
+
+    const result = await cancelMerchant({} as Env, "acc_real", { deauthorize });
+
+    expect(result.connectionsDisconnected).toBe(2);
+    expect(
+      sqlite
+        .prepare("SELECT id FROM stripe_connections WHERE disconnected_at IS NULL")
+        .pluck()
+        .all(),
+    ).toEqual(["c3"]);
+  });
+});
+
 describe("the merchant page's pause and exempt toggles", () => {
   async function post(fields: Record<string, string>) {
     const { sqlite, db } = createInMemoryDb();

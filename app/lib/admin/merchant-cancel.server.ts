@@ -22,12 +22,7 @@ interface CancelledConnection {
  * disconnect every given connection. A plain batch, not a money write: a
  * cancel is an account-state write, not outcome recording or billing.
  */
-function buildCancelMerchantBatch(
-  db: Db,
-  accountId: string,
-  connections: CancelledConnection[],
-  now: Date,
-) {
+function buildCancelMerchantBatch(db: Db, accountId: string, now: Date) {
   // Each disconnect fires only where the account row now carries THIS cancel's stamp, so an unknown
   // account id disconnects nothing (D1 runs the rest of a batch after a zero-row UPDATE).
   const cancelledNow = exists(
@@ -42,18 +37,12 @@ function buildCancelMerchantBatch(
       .set({ cancelledAt: now })
       .where(eq(accounts.id, accountId))
       .returning({ id: accounts.id }),
-    disconnects: connections.map((c) =>
-      db
-        .update(stripeConnections)
-        .set(disconnectedColumns(now))
-        .where(
-          and(
-            eq(stripeConnections.id, c.id),
-            eq(stripeConnections.accountId, accountId),
-            cancelledNow,
-          ),
-        ),
-    ),
+    // By account, not by the connections read beforehand: one attached since that read goes too.
+    disconnect: db
+      .update(stripeConnections)
+      .set(disconnectedColumns(now))
+      .where(and(activeConnectionWhere(accountId), cancelledNow))
+      .returning({ id: stripeConnections.id, stripeUserId: stripeConnections.stripeUserId }),
   };
 }
 
@@ -85,14 +74,14 @@ async function cancelMerchantLocal(
         }).statement,
       ]
     : [];
-  const { stamp, disconnects } = buildCancelMerchantBatch(db, accountId, activeConnections, now);
-  const [stamped] = await db.batch([stamp, ...disconnects, ...auditInsert]);
+  const { stamp, disconnect } = buildCancelMerchantBatch(db, accountId, now);
+  const [stamped, disconnected] = await db.batch([stamp, disconnect, ...auditInsert]);
   // A zero-row account UPDATE is a failure, not a cancel: no such account.
   if (stamped.length === 0) {
     throw new Error(`cancelMerchant: no account ${accountId} to cancel`);
   }
 
-  return activeConnections;
+  return disconnected;
 }
 
 export interface CancelMerchantResult {
