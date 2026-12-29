@@ -70,9 +70,11 @@ function readSignedFields(body: unknown): StripeAppCaller | null {
   return { userId: user_id, stripeAccountId: account_id, livemode };
 }
 
-/** What a call is about, from its body: the Stripe object a panel is open on, or Foxhound's dispute id. */
-function objectOf(body: unknown): string {
+/** What a call is about, from its body: the Stripe object a panel is open on, or Foxhound's dispute id. Null when it
+ *  names both: only one is signed, and a handler would read the other. */
+function objectOf(body: unknown): string | null {
   const { object_id, dispute_id } = body as Record<string, unknown>;
+  if (object_id !== undefined && dispute_id !== undefined) return null;
   const id = object_id ?? dispute_id ?? "";
   return typeof id === "string" ? id : "";
 }
@@ -324,7 +326,9 @@ export async function stripeAppReply(
   const caller = readSignedFields(body);
   if (!caller) return refuse("bad_request", 400);
   const signature = request.headers.get("stripe-signature") ?? "";
-  const payload = signedPayload(caller, route, objectOf(body));
+  const object = objectOf(body);
+  if (object === null) return refuse("bad_request", 400);
+  const payload = signedPayload(caller, route, object);
   if (!(await verifyStripeAppSignature(payload, signature, secret))) {
     return refuse("invalid_signature", 401);
   }

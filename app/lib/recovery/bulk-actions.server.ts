@@ -8,7 +8,9 @@ import {
   toItemResult,
   type BulkActionRefusal,
   type BulkActionResult,
+  type BulkItemResult,
 } from "./bulk-results";
+import { logEvent } from "@dustinedwards/site-runtime/log";
 
 // Fan-out and aggregation only: each id is an independent dispatchManualAction, so one failure rolls back no other.
 
@@ -68,8 +70,9 @@ export async function runBulkAction(
     };
   }
 
-  const results = await mapWithConcurrency(ids, BULK_ACTION_CONCURRENCY, async (id) => {
-    const outcome = await dispatchManualAction({
+  // One payment that throws is its own failed row: the others' results, some already acted on, are still reported.
+  const results = await mapWithConcurrency(ids, BULK_ACTION_CONCURRENCY, (id) =>
+    dispatchManualAction({
       db: input.db,
       accountId: input.accountId,
       failedPaymentId: id,
@@ -78,9 +81,14 @@ export async function runBulkAction(
       trigger: input.trigger,
       resend: input.resend,
       now: input.now,
-    });
-    return toItemResult(id, outcome);
-  });
+    }).then(
+      (outcome) => toItemResult(id, outcome),
+      (error: unknown): BulkItemResult => {
+        logEvent("bulk_action_threw", { intent: input.intent, id, error }, { level: "error" });
+        return { id, ok: false, reason: "unexpected", detail: null };
+      },
+    ),
+  );
 
   return { intent: input.intent, results };
 }

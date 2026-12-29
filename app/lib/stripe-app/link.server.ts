@@ -152,6 +152,15 @@ async function linkInstall(
   const { userId } = claim;
   const plan = await planLink(env, userId, claim.activeAccountId, install);
   if (plan.kind !== "join" && plan.kind !== "create") return { ok: false, plan };
+  // Asked for one account and no longer in it: the person's first account is not what they approved.
+  if (
+    install.livemode &&
+    plan.kind === "join" &&
+    claim.activeAccountId &&
+    plan.accountId !== claim.activeAccountId
+  ) {
+    return { ok: false, plan };
+  }
   // An owner's claim on a linked install (requestOwnerClaim) has no tokens to attach once that link is gone.
   if (!claim.stripeToken) return { ok: false, plan };
 
