@@ -81,7 +81,7 @@ export function CaptureList({ captures, caseId }: { captures: Capture[]; caseId:
 }
 
 export const HOW_TO_CAPTURE =
-  "Open the page that shows your evidence, then click the Foxhound icon in the Chrome toolbar.";
+  "Open the page that shows your evidence, then click the Foxhound icon in the toolbar.";
 
 /** What a stop on the line says to a screen reader. "In Foxhound" also shows. */
 const STATE_TEXT = { held: "In Foxhound", got: "Captured", none: "Not added", adding: "Adding" };

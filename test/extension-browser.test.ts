@@ -151,7 +151,7 @@ it("captures a page for a Foxhound dispute, keeps no covered detail, and hands o
   // The notice about a page Chrome does not allow goes once the merchant moves on.
   const settings = await context.newPage();
   await settings.goto("chrome://version");
-  await capture(settings, panel, "Chrome does not allow a picture of this page.", true);
+  await capture(settings, panel, "Your browser does not allow a picture of this page.", true);
   await dispute.getByRole("button").click();
   await panel.getByRole("alert").waitFor({ state: "detached" });
   const policy = await context.newPage();

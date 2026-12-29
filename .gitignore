@@ -106,6 +106,8 @@ out
 
 .nuxt
 dist
+dist-firefox
+integrations/zapier/build
 
 # Gatsby files
 

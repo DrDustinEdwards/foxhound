@@ -60,6 +60,17 @@ Foxhound is not made by Stripe.
 
 The same zip. The listing text, permissions and privacy answers above apply. The website field is `https://foxhoundapp.com/?via=edge-store`, so signups from the listing are counted. It needs a Microsoft Partner Center developer account for Foxing LLC (no fee).
 
+## Firefox Add-ons
+
+Not submitted. It needs a Mozilla account for Foxing LLC, and signing in to submit needs two-step authentication.
+
+- **File:** zip the contents of `extension/dist-firefox` after `npm run build:extension -- --firefox`. It takes the same `version` rule.
+- **Source code:** Mozilla asks for it, because the build is bundled. Upload `git archive --format=zip HEAD`, and paste the build steps: "Node (the version in .nvmrc) and npm on Linux or macOS. Run `npm ci`, then `npm run build:extension -- --firefox`. The result is in extension/dist-firefox."
+- **Name, summary, description, and privacy policy:** as above.
+- **Categories:** Other. **Website:** `https://foxhoundapp.com/?via=firefox-store`. **Support email:** support@foxhoundapp.com.
+- **Data in the install prompt:** website content, for the pictures a merchant adds to a dispute in Foxhound.
+- **Notes for the reviewer:** "Click the Foxhound icon on any web page. The sidebar opens with a picture of the page. Crop it, choose what it shows, and press Save. Press Add a Stripe dispute, choose a reason, and press Add dispute, then Download PDF. No account is needed. The content script runs only on foxhoundapp.com, where it passes messages between a signed-in merchant's dispute page and the extension. The innerHTML warnings are React's own code. sidePanel is Chrome's name for the sidebar and is not called in Firefox."
+
 ## Before the first submission
 
 - A developer account for Foxing LLC, with its contact email verified and 2-Step Verification on.

@@ -3,8 +3,17 @@ import { CAPTURE_PORT, type PageMessage } from "~/lib/disputes/capture-link";
 import { showDaysLeft } from "./days-left";
 import { onChange, read, setState, update } from "./store";
 
-const NO_PICTURE = "Chrome does not allow a picture of this page.";
+const NO_PICTURE = "Your browser does not allow a picture of this page.";
 const NOT_DRAWN = "This page is still loading. Once you can see it, click the Foxhound icon again.";
+
+/** Beside the page: Chrome's side panel, or Firefox's sidebar, which only the toolbar icon's click may open. */
+async function openPanel(where: { windowId: number } | { tabId: number }) {
+  if (chrome.sidePanel) await chrome.sidePanel.open(where);
+  else
+    await (
+      chrome as unknown as { sidebarAction: { open: () => Promise<void> } }
+    ).sidebarAction.open();
+}
 
 /** The open dispute pages, by dispute. A page opens a new port whenever Chrome stops this worker. */
 const pages = new Map<string, chrome.runtime.Port>();
@@ -23,7 +32,7 @@ chrome.action.onClicked.addListener((tab) => {
   // Both calls spend the click, so neither waits: the picture first, before the panel narrows the page.
   const picture =
     web && !onFoxhound ? chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" }) : null;
-  void chrome.sidePanel.open({ windowId: tab.windowId });
+  void openPanel({ windowId: tab.windowId });
   if (picture) void keep(tab, picture);
   // A click on a page that shows nothing yet gives no access to it, not even its address, and only another click can.
   else void setState({ notice: web ? null : tab.status === "loading" ? NOT_DRAWN : NO_PICTURE });
@@ -81,7 +90,10 @@ async function deliver(caseId: string) {
   for (const file of waiting?.outbox ?? []) pages.get(caseId)?.postMessage({ file });
 }
 
-chrome.runtime.onConnectExternal.addListener((port) => {
+// Chrome's page connects itself. Firefox's comes through page-link.ts, the extension's own script in that page: only
+// other extensions reach its onConnectExternal.
+const { onConnect, onConnectExternal } = chrome.runtime;
+(chrome.sidePanel ? onConnectExternal : onConnect).addListener((port) => {
   if (port.name !== CAPTURE_PORT) return port.disconnect();
   let caseId = "";
   port.onDisconnect.addListener(() => {
@@ -94,8 +106,7 @@ chrome.runtime.onConnectExternal.addListener((port) => {
         caseId = dispute.id;
         pages.set(caseId, port);
         // Chrome passes the button's press along, and only this call can spend it.
-        if (start && port.sender?.tab?.id)
-          chrome.sidePanel.open({ tabId: port.sender.tab.id }).catch(() => {});
+        if (start && port.sender?.tab?.id) openPanel({ tabId: port.sender.tab.id }).catch(() => {});
         await update("cases", caseId, (row) =>
           row || start
             ? {
@@ -107,7 +118,7 @@ chrome.runtime.onConnectExternal.addListener((port) => {
                 // A file that landed before the page could say so.
                 outbox: (row?.outbox ?? []).filter((f) => !held.includes(f.kind)),
                 // The port's own address is the one the tab first loaded, which may be another page.
-                url: `${port.sender?.origin}/disputes/${encodeURIComponent(dispute.id)}`,
+                url: `${new URL(port.sender!.url!).origin}/disputes/${encodeURIComponent(dispute.id)}`,
               }
             : undefined,
         );
