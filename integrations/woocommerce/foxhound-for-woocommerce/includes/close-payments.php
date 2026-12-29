@@ -11,6 +11,9 @@ defined( 'ABSPATH' ) || exit;
 const FOXHOUND_WC_CLOSE_HOOK = 'foxhound_wc_close_payments';
 const FOXHOUND_WC_ATTEMPTS   = 5;
 
+/** Paid, awaiting a bank transfer or cheque, or given up: no card is owed. */
+const FOXHOUND_WC_SETTLED = array( 'processing', 'completed', 'on-hold', 'refunded', 'cancelled', 'trash' );
+
 /** @return array<string,true> Which of the supported Stripe plugins are active. */
 function foxhound_wc_gateways() {
 	$found = array();
@@ -49,9 +52,8 @@ add_action(
 			foxhound_wc_close_later( $order_id, 5 * MINUTE_IN_SECONDS );
 			return;
 		}
-		// Paid, or awaiting a bank transfer or cheque. An hour on, so a card payment that settled the order has
-		// reached Foxhound before an older one is canceled.
-		if ( in_array( $to, array( 'processing', 'completed', 'on-hold' ), true ) ) {
+		// An hour on, so a card payment that settled the order has reached Foxhound before an older one is canceled.
+		if ( in_array( $to, FOXHOUND_WC_SETTLED, true ) ) {
 			foxhound_wc_close_later( $order_id, HOUR_IN_SECONDS );
 		}
 	},
@@ -92,7 +94,8 @@ add_filter(
  */
 function foxhound_wc_close_payments( $order_id, $attempt = 1 ) {
 	$order = wc_get_order( $order_id );
-	if ( ! $order ) {
+	// Reopened since this was scheduled: the shopper can pay it again.
+	if ( ! $order || ! in_array( $order->get_status(), FOXHOUND_WC_SETTLED, true ) ) {
 		return;
 	}
 	$ok = true;

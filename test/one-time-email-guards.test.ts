@@ -443,9 +443,9 @@ describe("the check before a one-time payment email is sent", () => {
       metadata: { ...store, foxhound_pay_url: "https://shop.example.com/checkout/order-pay/1001/" },
     };
     await failed("pi_1", { receipt_email: "buyer@example.com" });
-    expect((await steps(db)).map((s) => s.result)).not.toContain(
-      "email_skipped_store_subscription",
-    );
+    const made = await steps(db);
+    expect(made.length).toBeGreaterThan(0);
+    expect(made.map((s) => s.result)).toEqual(made.map(() => null));
   });
 
   it("adds no second row for a store's retry of an order already being written about", async () => {

@@ -1,0 +1,30 @@
+{
+  "preferredVersions": { "php": "8.3", "wp": "latest" },
+  "features": { "networking": true },
+  "steps": [
+    {
+      "step": "installPlugin",
+      "pluginData": { "resource": "wordpress.org/plugins", "slug": "woocommerce" }
+    },
+    {
+      "step": "installPlugin",
+      "pluginData": { "resource": "wordpress.org/plugins", "slug": "woocommerce-gateway-stripe" }
+    },
+    {
+      "step": "installPlugin",
+      "pluginData": { "resource": "wordpress.org/plugins", "slug": "woo-stripe-payment" }
+    },
+    {
+      "step": "installPlugin",
+      "pluginData": {
+        "resource": "wordpress.org/plugins",
+        "slug": "funnelkit-stripe-woo-payment-gateway"
+      }
+    },
+    {
+      "step": "activatePlugin",
+      "pluginPath": "foxhound-for-woocommerce/foxhound-for-woocommerce.php"
+    },
+    { "step": "runPHP", "code": "<?php require '/foxhound-test/plugin-test.php';" }
+  ]
+}
