@@ -79,7 +79,7 @@ add_filter(
 		if ( ! $cancel || ! $order->get_meta( FOXHOUND_WC_PAYMENT_META ) || ! foxhound_wc_by_card( $order ) ) {
 			return $cancel;
 		}
-		$order->update_status( 'failed', __( 'Card payment not completed. Marked failed instead of cancelled, so it can still be paid.', 'foxhound-for-woocommerce' ) );
+		$order->update_status( 'failed', __( 'Card payment not completed. Marked failed instead of canceled, so it can still be paid.', 'foxhound-for-woocommerce' ) );
 		return false;
 	},
 	20,
