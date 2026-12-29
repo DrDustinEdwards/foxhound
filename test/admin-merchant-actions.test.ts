@@ -85,6 +85,11 @@ describe("cancelMerchant disconnects by account", () => {
     const result = await cancelMerchant({} as Env, "acc_real", { deauthorize });
 
     expect(result.connectionsDisconnected).toBe(2);
+    // Stripe is told about exactly the rows the batch disconnected.
+    expect(deauthorize.mock.calls.map((call) => (call as unknown[])[1]).sort()).toEqual([
+      "acct_1",
+      "acct_2",
+    ]);
     expect(
       sqlite
         .prepare("SELECT id FROM stripe_connections WHERE disconnected_at IS NULL")
