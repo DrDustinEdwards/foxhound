@@ -130,7 +130,7 @@ export const stripeConnections = sqliteTable(
     /** When the account's last 30 days of failed payments and disputes had all been read (webhooks/missed-events.server.ts readHistory). NULL while some are still to come. */
     historyReadAt: ts("history_read_at"),
     disconnectedAt: ts("disconnected_at"),
-    // Set when the Stripe oauth.deauthorize after a disconnect failed; the daily stripe-catch-up cron retries it and clears it.
+    // Set by the disconnect and cleared once Stripe accepts the oauth.deauthorize; the daily stripe-catch-up cron retries one still set.
     deauthorizeFailedAt: ts("deauthorize_failed_at"),
     lastWebhookAt: ts("last_webhook_at"),
     webhookEndpointId: text("webhook_endpoint_id"),
