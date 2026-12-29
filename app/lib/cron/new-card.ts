@@ -152,7 +152,7 @@ export async function chargeNewCard(
         ]);
         // Another run made this step and owns its charge.
         if (made.length === 0 || !tickEnabled) continue;
-        // Still pending: a later card may have cancelled this step since the batch made it.
+        // Still pending: a later card may have canceled this step since the batch made it.
         const row = await queryRunnableStep(
           db,
           accountId,
