@@ -154,7 +154,8 @@ export const DISPUTE_PRODUCT_DESCRIPTION_ERROR = `Keep the product description u
 export async function applyDisputeSettings(
   db: Db,
   accountId: string,
-  input: { productDescription: unknown; shipsPhysical: unknown; autoSubmit: unknown },
+  /** `autoSubmit` absent leaves auto-submit and its approver as they are: a member's save, which may not change them. */
+  input: { productDescription: unknown; shipsPhysical: unknown; autoSubmit?: unknown },
   actor: DisputeSettingsActor,
   trace?: WriteTrace,
 ): Promise<ApplyResult<DisputeSettingsState>> {
@@ -162,26 +163,37 @@ export async function applyDisputeSettings(
   if (productDescription && productDescription.length > DISPUTE_PRODUCT_DESCRIPTION_MAX_LENGTH) {
     return { ok: false, error: DISPUTE_PRODUCT_DESCRIPTION_ERROR };
   }
-  const state: DisputeSettingsState = {
-    productDescription,
-    shipsPhysical: asBoolean(input.shipsPhysical),
-    autoSubmit: asBoolean(input.autoSubmit),
-  };
   const [current] = await db
     .select({ autoSubmit: accounts.disputeAutoSubmit, at: accounts.disputeAutoSubmitAt })
     .from(accounts)
     .where(eq(accounts.id, accountId))
     .limit(1);
+  const keepsAutoSubmit = input.autoSubmit === undefined;
+  const state: DisputeSettingsState = {
+    productDescription,
+    shipsPhysical: asBoolean(input.shipsPhysical),
+    autoSubmit: keepsAutoSubmit ? current?.autoSubmit === true : asBoolean(input.autoSubmit),
+  };
   const alreadyOptedIn = current?.autoSubmit === true && current.at != null;
   const fields = ["dispute_product_description", "dispute_ships_physical", "dispute_auto_submit"];
-  const optIn = !state.autoSubmit
-    ? { disputeAutoSubmitByUserId: null, disputeAutoSubmitByEmail: null, disputeAutoSubmitAt: null }
-    : alreadyOptedIn
-      ? {}
+  const optIn = keepsAutoSubmit
+    ? {}
+    : !state.autoSubmit
+      ? {
+          disputeAutoSubmit: false,
+          disputeAutoSubmitByUserId: null,
+          disputeAutoSubmitByEmail: null,
+          disputeAutoSubmitAt: null,
+        }
       : {
-          disputeAutoSubmitByUserId: actor.userId,
-          disputeAutoSubmitByEmail: actor.email,
-          disputeAutoSubmitAt: actor.now,
+          disputeAutoSubmit: true,
+          ...(alreadyOptedIn
+            ? {}
+            : {
+                disputeAutoSubmitByUserId: actor.userId,
+                disputeAutoSubmitByEmail: actor.email,
+                disputeAutoSubmitAt: actor.now,
+              }),
         };
   await commit(
     db,
@@ -192,7 +204,6 @@ export async function applyDisputeSettings(
       .set({
         disputeProductDescription: state.productDescription,
         disputeShipsPhysical: state.shipsPhysical,
-        disputeAutoSubmit: state.autoSubmit,
         ...optIn,
       })
       .where(eq(accounts.id, accountId)),

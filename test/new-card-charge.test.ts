@@ -76,6 +76,7 @@ const { processConnectedWebhook } = await import("~/lib/webhooks/process");
 const { chargeNewCard } = await import("~/lib/cron/new-card");
 const { runRecoveryTick } = await import("~/lib/cron/recovery-tick");
 const schema = await import("~/db/schema");
+const { STEP_CANCELLED } = await import("~/lib/recovery/step-state");
 
 const ACCOUNT = "acc_1";
 const CUSTOMER = "cus_1";
@@ -277,6 +278,19 @@ describe("exactly once", () => {
 });
 
 describe("a card that is not charged", () => {
+  it("one a later card replaced before its charge began", async () => {
+    const db = await seed();
+    const batch = db.batch.bind(db);
+    vi.spyOn(db, "batch").mockImplementation((async (statements: never) => {
+      const made = await batch(statements);
+      await db.update(schema.recoverySteps).set({ result: STEP_CANCELLED });
+      return made;
+    }) as never);
+    const change = { customerId: CUSTOMER, paymentMethodId: "pm_new", subscriptionId: null };
+    expect(await chargeNewCard({} as Env, ACCOUNT, change)).toBe(0);
+    expect(stripe.paid).toHaveLength(0);
+  });
+
   it.each([
     ["a paid invoice", { status: "paid" }, {}],
     ["an invoice the customer pays by hand", { collection_method: "send_invoice" }, {}],

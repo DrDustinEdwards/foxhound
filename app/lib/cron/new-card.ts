@@ -152,7 +152,13 @@ export async function chargeNewCard(
         ]);
         // Another run made this step and owns its charge.
         if (made.length === 0 || !tickEnabled) continue;
-        const row = await queryRunnableStep(db, accountId, stepId, not(neverStartedCondition()));
+        // Still pending: a later card may have canceled this step since the batch made it.
+        const row = await queryRunnableStep(
+          db,
+          accountId,
+          stepId,
+          and(not(neverStartedCondition()), stepPendingCondition()),
+        );
         if (row && typeof (await runGuardedRetry(env, row, now)) === "object") attempted += 1;
       } catch (err) {
         console.error("new card charge failed:", payment.id, errorMessage(err));

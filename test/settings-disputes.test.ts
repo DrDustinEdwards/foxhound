@@ -99,6 +99,24 @@ describe("dispute settings: the writer", () => {
     expect(optIn("a1")).toEqual({ u: null, e: null, t: null });
   });
 
+  it("a member's save, which names no auto-submit, leaves it and its approver as they are", async () => {
+    await applyDisputeSettings(
+      db,
+      "a1",
+      { productDescription: "", shipsPhysical: false, autoSubmit: true },
+      ACTOR,
+    );
+    const result = await applyDisputeSettings(
+      db,
+      "a1",
+      { productDescription: "Candles", shipsPhysical: true },
+      { userId: "u2", email: "member@a1.test", now: new Date(9000) },
+    );
+    expect(result).toMatchObject({ ok: true, state: { autoSubmit: true } });
+    expect(columns("a1")).toEqual({ d: "Candles", s: 1, a: 1 });
+    expect(optIn("a1")).toEqual({ u: "u1", e: "owner@a1.test", t: 5000 });
+  });
+
   it("a description past Stripe's evidence limit is refused and nothing is written", async () => {
     const result = await applyDisputeSettings(
       db,

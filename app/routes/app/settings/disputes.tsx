@@ -52,8 +52,9 @@ export async function action({ request, context }: Route.ActionArgs) {
     return data<ActionResult>({ ok: true, toggled: true });
   }
   const autoSubmit = form.get("dispute_auto_submit") === "on";
-  // Auto-submit sends responses to Stripe with nobody pressing Approve, so only the owner changes it. A member may still save the other fields.
-  if (!isOwner(auth.membership)) {
+  // Auto-submit sends responses to Stripe with nobody pressing Approve, so only the owner changes it. A member may still save the other fields, and a member's save never writes it.
+  const owner = isOwner(auth.membership);
+  if (!owner) {
     const current = await readDisputeSettings(db, accountId);
     if (current.autoSubmit !== autoSubmit) {
       return data<ActionResult>(
@@ -70,7 +71,7 @@ export async function action({ request, context }: Route.ActionArgs) {
         productDescription: form.get("dispute_product_description"),
         // An unchecked checkbox posts nothing: absent is OFF.
         shipsPhysical: form.get("dispute_ships_physical") === "on",
-        autoSubmit,
+        autoSubmit: owner ? autoSubmit : undefined,
       },
       // Turning auto-submit on is this user's standing approval.
       { userId: auth.userId, email: auth.email, now: new Date() },
