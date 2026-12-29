@@ -2,6 +2,8 @@ import type { DeclineCodeContent } from "./content";
 
 export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   card_velocity_exceeded: {
+    metaDescription:
+      "card_velocity_exceeded means the card hit a balance, credit, or transaction limit. Retry later, or ask your customer to call the bank or use another card.",
     guide: "stripe-card-velocity-exceeded",
     meaning:
       "`card_velocity_exceeded` means the customer went over a limit on the card. The limit can be the balance or the credit limit. It can also be the transaction amount limit. Stripe says the customer needs to contact the card issuer for more information.",
@@ -39,6 +41,8 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   incorrect_cvc: {
+    metaDescription:
+      "incorrect_cvc means the security code does not match the bank's records, so a retry fails the same way. Ask your customer to confirm the card details.",
     guide: "stripe-incorrect-cvc",
     meaning:
       '`incorrect_cvc` means the CVC or CVV security code submitted with the charge does not match the code the issuing bank has on file. Stripe defines it as "The CVC number is incorrect." The card is fine. The account is in good standing.',
@@ -77,6 +81,8 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   invalid_cvc: {
+    metaDescription:
+      "invalid_cvc means the security code on the card did not check out. Waiting will not fix it, so ask your customer to enter the card details again.",
     meaning:
       '`invalid_cvc` means the security code on the card did not check out. Stripe defines it as "The CVC number is incorrect." Stripe applies this code and `incorrect_cvc` in slightly different contexts. For recovery they mean the same thing. The code the customer entered did not check out.',
     whyItHappens:
@@ -113,6 +119,8 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   incorrect_number: {
+    metaDescription:
+      "incorrect_number means the card number is wrong, almost always a typo. Retries fail the same way, so ask your customer to enter the number again.",
     meaning:
       '`incorrect_number` means the card number submitted with the charge does not pass validation or does not match a real card. Stripe defines it as "The card number is incorrect." The cause is almost always a typo.',
     whyItHappens:
@@ -149,6 +157,8 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   invalid_number: {
+    metaDescription:
+      "invalid_number means the card number failed Stripe's format check. Retries will fail, so send your customer to your payment update page to re-enter it.",
     meaning:
       '`invalid_number` means the card number submitted with the charge failed basic format or checksum validation. Stripe defines it as "The card number is incorrect." In practice it means the same as `incorrect_number`. Stripe may show one or the other depending on where validation rejects the number.',
     whyItHappens:
@@ -184,6 +194,8 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   no_action_taken: {
+    metaDescription:
+      "no_action_taken means the bank declined the card and gave no reason. Ask your customer to call the bank or use a different card instead of retrying.",
     meaning:
       "`no_action_taken` means the bank declined the card and gave no reason. Stripe defines it as a card declined for an unknown reason. Stripe says the customer needs to contact the card issuer for more information.",
     whyItHappens:
@@ -214,6 +226,8 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   currency_not_supported: {
+    metaDescription:
+      "currency_not_supported means the card can't be charged in your currency. Offer a currency it supports, or ask your customer for a different card.",
     meaning:
       'Stripe declined this payment because the card cannot be charged in the currency of the transaction. Stripe defines it as "the card doesn\'t support the specified currency." Some cards process only specific currencies. Often that is only the home currency of the cardholder. The balance and the standing of the card do not matter.',
     whyItHappens:
@@ -250,6 +264,8 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   call_issuer: {
+    metaDescription:
+      "call_issuer means your customer has to call their bank before the charge can go through. A new card may hit the same hold, so ask them to call first.",
     guide: "stripe-call-issuer",
     meaning:
       'Stripe declined this payment and the cardholder must call the bank before the charge can go through. Stripe defines the code as "the card was declined for an unknown reason." In practice the issuing bank usually wants to speak with the cardholder first. The cause is often a security hold or a verification step. You cannot see what triggered the hold and cannot resolve it yourself.',
@@ -287,6 +303,8 @@ export const OTHER_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   duplicate_transaction: {
+    metaDescription:
+      "duplicate_transaction means the same amount and card were just submitted. Check your integration, then retry once after the detection window passes.",
     meaning:
       'Stripe declined this payment because it looks like a duplicate. Stripe defines it as "a transaction with identical amount and card information was submitted very recently." Card networks and issuing banks use duplicate detection to prevent accidental double charges. The cause is most often in your integration and not the card.',
     whyItHappens:

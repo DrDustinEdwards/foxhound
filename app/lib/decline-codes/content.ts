@@ -10,6 +10,8 @@ interface DeclineFaq {
 }
 
 export interface DeclineCodeContent {
+  /** The search snippet. */
+  metaDescription: string;
   meaning: string;
   whyItHappens: string;
   howToFix: string;

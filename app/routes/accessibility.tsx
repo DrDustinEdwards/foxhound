@@ -30,7 +30,8 @@ const statement = accessibilityStatement({
 export function meta({ loaderData }: Route.MetaArgs) {
   return pageMeta(loaderData, {
     title: statement.title,
-    description: statement.description,
+    description:
+      "How Foxhound is built to be accessible, how it is tested with screen readers and keyboards, what is still open, and how to report a problem.",
     path: ACCESSIBILITY_PATH,
   });
 }

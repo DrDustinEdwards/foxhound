@@ -46,12 +46,12 @@ export function loader({ params, context }: Route.LoaderArgs) {
 
 export function meta({ loaderData }: Route.MetaArgs) {
   if (!loaderData) return [{ title: "Decline Code - Foxhound" }];
-  const { view } = loaderData;
+  const { view, content } = loaderData;
   const named = `${view.displayName} (${view.code}) Decline Code`;
   return pageMeta(loaderData, {
     // The longest names do not fit with the code beside them, and the code is what people search for.
     title: serpWidth(named, SERP_TITLE.font) <= SERP_TITLE.px ? named : `${view.code} Decline Code`,
-    description: `What the Stripe decline code ${view.code} means, why it happens, and how to fix the payment.`,
+    description: content.metaDescription,
     path: declineCodePath(view.code),
   });
 }

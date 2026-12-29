@@ -23,7 +23,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     {
       title: "User Guides: Setup, Recovery, and Disputes",
       description:
-        "User guides for Foxhound: platform setup, recovery, disputes, and intelligence.",
+        "User guides for Foxhound that cover connecting Stripe, recovering failed payments, answering disputes, running the free audit, and reading churn risk.",
       path: "/docs",
       pageType: "CollectionPage",
     },

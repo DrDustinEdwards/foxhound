@@ -13,7 +13,8 @@ import type { Route } from "./+types/privacy";
 export function meta({ loaderData }: Route.MetaArgs) {
   return pageMeta(loaderData, {
     title: "Privacy Policy",
-    description: "Privacy policy for Foxhound, the payment recovery platform for Stripe merchants.",
+    description:
+      "Read what Foxhound collects from your Stripe account and your customers, how it uses that data, who processes it, and how to have it deleted.",
     path: "/privacy",
   });
 }

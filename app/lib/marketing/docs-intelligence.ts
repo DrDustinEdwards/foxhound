@@ -14,6 +14,8 @@ export const INTELLIGENCE_GUIDE: Omit<DocGuide, "datePublished"> = {
   title: "Intelligence",
   description:
     "Customer health scores, churn risk, and MRR trends. Intelligence is free on every account.",
+  metaDescription:
+    "Read how Foxhound scores customer health and churn risk and charts your MRR trends from Stripe. Intelligence is free on every account.",
   heading: "Intelligence",
   sections: [
     {

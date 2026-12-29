@@ -27,7 +27,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     suffix: " - Foxhound Blog",
     description: label
       ? `Every Foxhound blog article on ${label}, with practical steps for Stripe merchants who want to keep more of their revenue.`
-      : "Every published guide on Stripe payment recovery, dispute handling, and subscription intelligence.",
+      : "Every published Foxhound guide on Stripe failed payment recovery, disputes and chargebacks, decline codes, and subscription churn, in one list.",
     path: loaderData?.activeTag ? `/blog/archive?tag=${loaderData.activeTag}` : "/blog/archive",
     pageType: "CollectionPage",
     noindex: Boolean(loaderData?.activeTag),

@@ -2,6 +2,8 @@ import type { DeclineCodeContent } from "./content";
 
 export const EXPIRED_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   expired_card: {
+    metaDescription:
+      "expired_card means the card on file is past its expiration date, so retrying it won't work. Ask your customer for the new date or a different card.",
     guide: "stripe-expired-card",
     meaning:
       '`expired_card` means the expiration date on file for the card has passed. Stripe defines it as "The card has expired." The decline is not about fraud or insufficient funds.',
@@ -40,6 +42,8 @@ export const EXPIRED_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   invalid_expiry_month: {
+    metaDescription:
+      "invalid_expiry_month means the expiration month sent with the card is not valid. Ask your customer to enter the correct month, because retries fail.",
     meaning:
       '`invalid_expiry_month` means the expiration month sent with the card is not valid. The value is not a month between 01 and 12 or it is in the wrong format. Stripe defines it as "The expiration month is invalid." This is usually an entry problem and not proof that the card is bad.',
     whyItHappens:
@@ -76,6 +80,8 @@ export const EXPIRED_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   invalid_expiry_year: {
+    metaDescription:
+      "invalid_expiry_year means the expiration year sent with the card is past or badly formatted. Ask your customer for the correct year, because retries fail.",
     meaning:
       '`invalid_expiry_year` means the expiration year sent with the card is not valid. The year may be in the past or badly formatted. Stripe defines it as "The expiration year is invalid." This points to a data problem and not to a dead card.',
     whyItHappens:

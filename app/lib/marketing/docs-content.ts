@@ -32,7 +32,10 @@ export type DocBlock =
 export interface DocGuide {
   slug: string;
   title: string;
+  /** The line under the title on the docs index. */
   description: string;
+  /** The search snippet. */
+  metaDescription: string;
   /** The page's h1. */
   heading: string;
   /** For TechArticle JSON-LD. No `dateModified`: nothing tracks per-guide revisions. */

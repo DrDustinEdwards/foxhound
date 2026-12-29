@@ -33,6 +33,8 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
   title: "Platform",
   description:
     "How to connect Stripe to Foxhound, choose your settings, add your team, and read your bill.",
+  metaDescription:
+    "How to connect Stripe to Foxhound, choose your recovery settings, add people to your team, and read your monthly bill.",
   heading: "Platform Setup",
   sections: [
     {
