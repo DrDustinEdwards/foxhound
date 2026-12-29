@@ -41,7 +41,7 @@ export const FAQS: HomeFaq[] = [
   {
     question: "What Counts as a Recovery?",
     answer:
-      "A payment counts when the work Foxhound did came before it: a retry it scheduled went through, the customer clicked or otherwise acted on an email, or the customer updated their card on a Foxhound page. An email that was only opened does not count. A payment Stripe recovers on its own is shown to you and never billed. So is one the customer makes on their own.",
+      "A payment counts when the work Foxhound did came before it: a retry it scheduled went through, the customer clicked a link in an email, or the customer updated their card on a Foxhound page. An email that was only opened does not count. A payment Stripe recovers on its own is shown to you and never billed. So is one the customer makes on their own.",
   },
   {
     question: BILLING_FAQ_QUESTION,

@@ -111,7 +111,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                 Foxhound retries the card and emails your customer based on why the payment failed.
                 It drafts your chargeback responses too. You pay{" "}
                 <span className="fh-mono fh-text">{RECOVERY_FEE}</span> of what it recovers or wins.
-                If nothing comes back, you pay nothing.
+                If nothing comes back, you pay Foxhound nothing.
               </>
             }
             actions={

@@ -80,7 +80,7 @@ export const TEAMFLOW_DISPUTE_SPECS: DisputeSpec[] = [
     triageRecommendation: "fight",
     triageConfidence: 71,
     triageReasoning:
-      "3 prior charges and Smart Disputes eligible. Recovery email history added as supplemental evidence.",
+      "3 prior charges and Smart Disputes eligible. Recovery email history added to the evidence.",
     priorChargesCount: 3,
     priorChargesTotal: 89700,
     avsResult: "pass",
@@ -127,7 +127,7 @@ export const TEAMFLOW_DISPUTE_SPECS: DisputeSpec[] = [
     foxhoundSubmitted: false,
     triageRecommendation: "fight",
     triageConfidence: 85,
-    triageReasoning: "5 prior charges. Evidence added to the Smart Disputes packet.",
+    triageReasoning: "5 prior charges and a low Radar risk score.",
     priorChargesCount: 5,
     priorChargesTotal: 74500,
     avsResult: "pass",
