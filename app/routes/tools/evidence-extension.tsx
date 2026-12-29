@@ -36,6 +36,7 @@ const BLOCKS = [
     ui: (
       <ExtensionPicture
         name="capture"
+        priority
         alt="A cancellation policy page in Chrome. Beside it, the extension shows the captured page cropped, with a box around one line and an email address hidden."
       />
     ),
