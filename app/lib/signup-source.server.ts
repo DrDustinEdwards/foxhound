@@ -3,7 +3,7 @@
 // a day, goes when its signup reads it, and the nightly sweep deletes the rest. Attribution never blocks a sign-in.
 
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
-import { errorMessage } from "@dustinedwards/site-runtime/log";
+import { logEvent } from "@dustinedwards/site-runtime/log";
 import { eq, lte } from "drizzle-orm";
 
 import { getDb, signupSourceHolds, type Db } from "~/db";
@@ -40,7 +40,7 @@ export async function holdSignupSource(
         set: { source, createdAt: held.createdAt },
       });
   } catch (error) {
-    console.warn("signup source not held:", errorMessage(error));
+    logEvent("signup_source_hold_failed", { error }, { level: "warn" });
   }
 }
 
@@ -60,7 +60,7 @@ export async function sourceAtSignup(
     const fresh = row && row.createdAt.getTime() > now - HOLD_MS;
     return fresh && isSignupSource(row.source) ? row.source : null;
   } catch (error) {
-    console.warn("signup source not read:", errorMessage(error));
+    logEvent("signup_source_read_failed", { error }, { level: "warn" });
     return here;
   }
 }
