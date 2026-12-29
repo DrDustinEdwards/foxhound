@@ -8,7 +8,12 @@ import { addAccount, addConnection } from "./helpers/seed";
 
 // The audit grant revoke runs through the queue consumer, and never while a Foxhound account holds the Stripe account live.
 
-const harness = vi.hoisted(() => ({ db: null as unknown, deauthorized: [] as string[], ok: true }));
+const harness = vi.hoisted(() => ({
+  db: null as unknown,
+  deauthorized: [] as string[],
+  ok: true,
+  queued: [] as { body: unknown; options: unknown }[],
+}));
 vi.mock("~/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/db")>()),
   getDb: () => harness.db,
@@ -21,7 +26,11 @@ vi.mock("~/lib/stripe/connect", async (importOriginal) => ({
   },
 }));
 
-const ENV = {} as Env;
+const ENV = {
+  AUDIT_QUEUE: {
+    send: async (body: unknown, options: unknown) => void harness.queued.push({ body, options }),
+  },
+} as unknown as Env;
 const STRIPE = "acct_1Audited";
 
 let sqlite: ReturnType<typeof createInMemoryDb>["sqlite"];
@@ -31,12 +40,13 @@ beforeEach(() => {
   harness.db = made.db;
   harness.deauthorized = [];
   harness.ok = true;
+  harness.queued = [];
   addAccount(sqlite);
   vi.spyOn(console, "info").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
-async function deliver(attempts = 1): Promise<"ack" | "retry"> {
+async function deliver(attempts = 1, round?: number): Promise<"ack" | "retry"> {
   let verdict: "ack" | "retry" | null = null;
   await handleQueueBatch(
     {
@@ -45,7 +55,7 @@ async function deliver(attempts = 1): Promise<"ack" | "retry"> {
         {
           id: "m1",
           attempts,
-          body: { kind: "audit-grant-revoke", stripeAccountId: STRIPE },
+          body: { kind: "audit-grant-revoke", stripeAccountId: STRIPE, round },
           ack: () => (verdict = "ack"),
           retry: () => (verdict = "retry"),
         },
@@ -69,10 +79,19 @@ describe("revoking the anonymous audit's Stripe grant", () => {
     expect(harness.deauthorized).toEqual([]);
   });
 
-  it("retries a failed revoke once, then gives up", async () => {
+  it("retries a failed revoke once, then queues it again for a week before giving up", async () => {
     harness.ok = false;
     expect(await deliver(1)).toBe("retry");
+    expect(harness.queued).toEqual([]);
     expect(await deliver(2)).toBe("ack");
-    expect(harness.deauthorized).toEqual([STRIPE, STRIPE]);
+    expect(harness.queued).toEqual([
+      {
+        body: { kind: "audit-grant-revoke", stripeAccountId: STRIPE, round: 1 },
+        options: { delaySeconds: 43200 },
+      },
+    ]);
+    expect(await deliver(2, 14)).toBe("ack");
+    expect(harness.queued).toHaveLength(1);
+    expect(harness.deauthorized).toEqual([STRIPE, STRIPE, STRIPE]);
   });
 });
