@@ -487,8 +487,9 @@ describe("a failure whose customer has already paid another way", () => {
     expect(recovery.attributionKind).toBe("stripe_baseline");
   });
 
-  it("still opens a sequence when the other payment is someone else's, another amount, or an invoice's", async () => {
+  it("still opens a sequence when the other payment is someone else's, another amount, an invoice's, or refunded", async () => {
     const db = await seed();
+    pis.pi_back = { status: "succeeded", billingEmail: "buyer@example.com", refunded: true };
     pis.pi_other = { status: "succeeded", billingEmail: "someone.else@example.com" };
     pis.pi_more = { status: "succeeded", billingEmail: "buyer@example.com", amount: 2500 };
     pis.pi_sub = { status: "succeeded", billingEmail: "buyer@example.com", invoice: "in_9" };
