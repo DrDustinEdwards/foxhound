@@ -21,6 +21,7 @@ import {
   user,
 } from "~/db";
 import {
+  bornUnderBrake,
   listMemberships,
   ownerMembership,
   resolveActiveMembershipFrom,
@@ -220,6 +221,7 @@ async function linkInstall(
                   // no one.
                   billingExempt: true,
                   liveSendsEnabled: false,
+                  ...bornUnderBrake,
                 }),
                 tx.insert(stripeConnections).values(connection),
                 tx.insert(accountMembers).values(ownerMembership(accountId, userId, now)),

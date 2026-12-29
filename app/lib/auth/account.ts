@@ -10,6 +10,7 @@ import {
   stripeConnections,
   user,
 } from "~/db";
+import { PAUSE_REASON_BRAKE } from "~/lib/admin/brake";
 import { executeMoneyWrite } from "~/lib/money/execute";
 import { isUniqueConstraintError } from "~/lib/money/serializer";
 import { isOwner, MEMBER_ROLE, MEMBER_STATUS } from "./roles";
@@ -90,12 +91,21 @@ export function ownerMembership(accountId: string, userId: string, now: Date) {
   };
 }
 
+/** A new account is born held while the brake holds any account, so one made mid-brake is stopped and a release resumes it with the rest. */
+export const bornUnderBrake = {
+  processingPaused: sql<boolean>`exists (select 1 from ${accounts} where ${accounts.processingPaused} = 1 and ${accounts.pauseReason} = ${PAUSE_REASON_BRAKE})`,
+  pauseReason: sql<
+    string | null
+  >`(select ${PAUSE_REASON_BRAKE} where exists (select 1 from ${accounts} where ${accounts.processingPaused} = 1 and ${accounts.pauseReason} = ${PAUSE_REASON_BRAKE}))`,
+};
+
 /** A new account's row. Foxhound's alerts go to its owner's sign-in address until they change it. */
 function newAccount(id: string, ownerId: string, name: string, now: Date) {
   return {
     id,
     name,
     createdAt: now,
+    ...bornUnderBrake,
     notificationEmail: sql`(select ${user.email} from ${user} where ${user.id} = ${ownerId})`,
   };
 }

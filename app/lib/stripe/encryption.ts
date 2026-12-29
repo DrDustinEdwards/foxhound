@@ -2,7 +2,9 @@
 //
 // Rotating the key: set ENCRYPTION_KEYS_OLD to the current "id:hex", then a new ENCRYPTION_KEY and
 // ENCRYPTION_KEY_ID; re-encrypt the stored values (key-rotation.server.ts) until every writer reports zero failures;
-// then drop ENCRYPTION_KEYS_OLD. Each ciphertext names its key id, so old rows still read during the move.
+// then wait 30 minutes and drop ENCRYPTION_KEYS_OLD. Each ciphertext names its key id, so old rows still read during
+// the move. The wait is for a Stripe App install still being linked: its sealed tokens (stripe_app_link_claims,
+// stripe_app_held_installs) are not re-encrypted, and live at most CLAIM_MAX_AGE_MS (claims.server.ts).
 
 import {
   keyIdOf,

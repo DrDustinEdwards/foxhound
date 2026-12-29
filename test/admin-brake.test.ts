@@ -95,8 +95,8 @@ describe("a mid-engage failure is diagnosable and releasable", () => {
     const { db } = createInMemoryDb();
     await seedThirty(db);
 
-    // Each chunk runs [flag writes, audit rows], so call 3 is the second
-    // chunk's flag write: chunk one is fully committed, chunk two not at all.
+    // Each chunk is one batch of flag writes and their audit rows, so call 2 is
+    // the second chunk: chunk one is fully committed, chunk two not at all.
     let call = 0;
     const result = await engageBrake(
       db,
@@ -104,7 +104,7 @@ describe("a mid-engage failure is diagnosable and releasable", () => {
       {
         runBatch: async (d, statements) => {
           call += 1;
-          if (call === 3) throw new Error("simulated D1 chunk failure");
+          if (call === 2) throw new Error("simulated D1 chunk failure");
           return d.batch(statements as never);
         },
       },
