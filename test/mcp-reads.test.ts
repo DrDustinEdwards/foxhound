@@ -13,6 +13,7 @@ import {
   winBackSequences,
 } from "~/db/schema";
 import { customerContext } from "~/db/schema";
+import { narrativeWithCustomerIds } from "~/lib/intelligence/narrative";
 import { maskEmail, redactToolResult } from "~/lib/mcp/redact";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
@@ -528,5 +529,14 @@ describe("dispute, invoice, win-back and report reads keep names, addresses and 
     expect(recs.text).toContain(`cus_${MINE}`);
     expect(recs.text).not.toContain("Zebulon");
     expect(recs.text).not.toContain(THEIR_NAME);
+  });
+});
+
+describe("a stored report", () => {
+  it("does not name a customer the account no longer holds", () => {
+    const stored = "The lowest health score is Old Legal Name at 12/100. Rest.";
+    expect(narrativeWithCustomerIds(stored, [])).toBe(
+      "The lowest health score is one customer's at 12/100. Rest.",
+    );
   });
 });

@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 
 import { accounts, alertHistory, alerts, mcpWrites, stripeConnections } from "~/db/schema";
+import { MAX_ALERTS } from "~/lib/settings/apply-alerts.server";
 import { SENDER_NAME_MAX_LENGTH } from "~/lib/settings/sender-name";
 
 import { mintMerchantKey, mcpEnv, mcpRequest, readMcp, confirmedCall } from "./helpers/mcp-client";
@@ -474,5 +475,49 @@ describe("a destructive call is confirmed first, by a code tied to that exact ca
     const traced = await db.select().from(mcpWrites);
     expect(traced).toHaveLength(1);
     expect(traced[0].fields).toEqual(["deleted"]);
+  });
+});
+
+describe("what an agent cannot do with the write scope", () => {
+  it("cannot say where notices go, and switching them leaves the destinations alone", async () => {
+    const { db, tokens } = await seed();
+    await db
+      .update(accounts)
+      .set({ notificationEmail: "owner@merchant.test" })
+      .where(eq(accounts.id, MINE));
+    for (const field of ["notification_email", "slack_webhook_url"]) {
+      const refused = await updateSettings(tokens[MINE], "notifications", { [field]: "x@y.test" });
+      expect(wasRefused(refused), field).toBe(true);
+    }
+    const done = await updateSettings(tokens[MINE], "notifications", { digest_enabled: true });
+    expect(wasRefused(done)).toBe(false);
+    const [mine] = await db.select().from(accounts).where(eq(accounts.id, MINE));
+    expect(mine.notificationEmail).toBe("owner@merchant.test");
+    expect(mine.digestEnabled).toBe(true);
+  });
+
+  it("cannot create alerts without end", async () => {
+    const { db, tokens } = await seed();
+    const create = () =>
+      manageAlerts(tokens[MINE], {
+        action: "create",
+        metric: "active_sequences",
+        direction: "above",
+        threshold: 10,
+      });
+    const held = await db.$count(alerts, eq(alerts.accountId, MINE));
+    await db.insert(alerts).values(
+      Array.from({ length: MAX_ALERTS - held - 1 }, (_, i) => ({
+        id: `al_fill_${i}`,
+        accountId: MINE,
+        metric: "active_sequences",
+        direction: "above",
+        thresholdValue: 1,
+        channel: "email",
+        createdAt: NOW,
+      })),
+    );
+    expect(wasRefused(await create())).toBe(false);
+    expect(wasRefused(await create())).toBe(true);
   });
 });

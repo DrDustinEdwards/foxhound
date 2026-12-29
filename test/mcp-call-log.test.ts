@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-import { decryptToken } from "~/lib/stripe/encryption";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 import { mintMerchantKey, mcpEnv, mcpRequest, readMcp, confirmedCall } from "./helpers/mcp-client";
@@ -110,37 +109,26 @@ describe("every tool call leaves one row", () => {
 });
 
 describe("what the log never keeps", () => {
-  it("the Slack webhook URL is stored as [redacted], and the setting itself still lands", async () => {
+  it("a Slack webhook URL or a brand voice sample is stored as [redacted]", async () => {
     const { sqlite, token } = await seed();
     auditRows.length = 0;
     const url = "https://hooks.slack.com/services/T0LOG/B0LOG/logPangolinSecret";
     await callTool(token, "foxhound_update_settings", {
       notifications: { slack_webhook_url: url },
     });
-    const [row] = logRows(sqlite);
-    expect(row.outcome).toBe("ok");
-    expect(row.arguments).not.toContain("logPangolinSecret");
-    expect(JSON.parse(row.arguments)).toEqual({
+    await callTool(token, "foxhound_update_settings", {
+      brand_voice: { connection_id: `sc_${MINE}`, samples: ["Hi Zebulon Quicksilver, thanks."] },
+    });
+    const rows = logRows(sqlite);
+    expect(rows[0].outcome).toBe("tool_error");
+    expect(JSON.parse(rows[0].arguments)).toEqual({
       notifications: { slack_webhook_url: "[redacted]" },
     });
-    // The call is made twice (the second with the confirm code, stored as [redacted] too), and
-    // the shared log gets a started and a finished row for each, one call id between them.
-    expect(auditRows.map((r) => r.phase)).toEqual(["started", "finished", "started", "finished"]);
-    expect(auditRows[3]).toMatchObject({
-      tool: "foxhound_update_settings",
-      result: { isError: false, text: "ok" },
-    });
-    expect(auditRows[3].callId).toBe(auditRows[2].callId);
-    expect(JSON.parse(logRows(sqlite)[1].arguments).confirm).toBe("[redacted]");
-    expect(JSON.stringify(auditRows)).not.toContain("logPangolinSecret");
-    const stored = sqlite
-      .prepare("SELECT slack_webhook_url FROM accounts WHERE id = ?")
-      .get(MINE) as {
-      slack_webhook_url: string;
-    };
-    // Stored sealed, never as the URL; it opens to what was sent.
-    expect(stored.slack_webhook_url).not.toContain("logPangolinSecret");
-    expect(await decryptToken(env(), stored.slack_webhook_url)).toBe(url);
+    expect(JSON.parse(rows.at(-1)!.arguments).confirm).toBe("[redacted]");
+    for (const kept of [JSON.stringify(rows), JSON.stringify(auditRows)]) {
+      expect(kept).not.toContain("logPangolinSecret");
+      expect(kept).not.toContain("Zebulon");
+    }
   });
 
   it("an email address inside a stored error is masked", async () => {

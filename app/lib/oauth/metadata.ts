@@ -18,11 +18,6 @@ export function grantedScopes(allowWrite: boolean): string[] {
   return allowWrite ? [...MERCHANT_SCOPES.all] : [MERCHANT_SCOPES.read];
 }
 
-/** Only for starting the consent page's box ticked. */
-export function requestsWrite(requested: string | null): boolean {
-  return (requested ?? "").split(" ").includes(MERCHANT_SCOPES.write);
-}
-
 /** None recorded, or only unknown ones, is read only. */
 export function keyScopes(stored: readonly string[] | null | undefined): string[] {
   const known = (stored ?? []).filter(

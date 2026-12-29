@@ -18,7 +18,7 @@ import {
   isMetadataDocumentClientId,
   resolveMetadataDocumentClient,
 } from "./client-metadata.server";
-import { mcpResource, requestsWrite } from "./metadata";
+import { mcpResource } from "./metadata";
 import { isAcceptableRedirectUri, isRegisteredRedirect } from "./redirects";
 
 // The OAuth provider. The access token is an ordinary one-hour fox_mcp_ key in api_keys (merchant scope, one
@@ -156,8 +156,6 @@ export type AuthorizeCheck =
       redirectUri: string;
       state: string | null;
       codeChallenge: string;
-      /** Starts "Allow changes" ticked; the owner's tick decides. */
-      wantsWrite: boolean;
       /** Known from its metadata document, so the code must record a client row. */
       metadataDocument: boolean;
     }
@@ -253,7 +251,6 @@ export async function checkAuthorizeRequest(
     redirectUri,
     state,
     codeChallenge,
-    wantsWrite: requestsWrite(params.get("scope")),
     metadataDocument,
   };
 }

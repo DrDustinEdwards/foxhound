@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
 import registryEntry from "../server.json";
@@ -21,6 +22,15 @@ describe("the ?via= cookie", () => {
     const tagged = rememberVia(page("/pricing?via=woocommerce"), ok());
     expect(tagged.headers.get("Set-Cookie")).toContain(`${VIA_COOKIE}=woocommerce`);
     expect(tagged.headers.get("Cache-Control")).toContain("no-store");
+  });
+
+  it("leaves no edge cache headers on the tagged page", () => {
+    const stored = new Response("page", {
+      headers: { "Cloudflare-CDN-Cache-Control": "max-age=60", "Cache-Tag": "pricing" },
+    });
+    const { headers } = rememberVia(page("/?via=zapier"), stored);
+    expect(headers.get("Cloudflare-CDN-Cache-Control")).toBeNull();
+    expect(headers.get("Cache-Tag")).toBeNull();
   });
 
   it("is not set for an unknown source", () => {
@@ -83,6 +93,21 @@ describe("a signup", () => {
     await holdSignupSource(env, page("/signup", `${VIA_COOKIE}=slack`), email);
     expect(await sourceWritten(db)).toBe("slack");
     expect(await db.select().from(signupSourceHolds)).toEqual([]);
+  });
+
+  it("goes ahead when the hold table cannot be read or written", async () => {
+    const { db, sqlite } = createInMemoryDb();
+    sqlite.exec("DROP TABLE signup_source_holds");
+    const env = { DB: d1Over(sqlite) } as unknown as Env;
+    await holdSignupSource(env, page("/signup", `${VIA_COOKIE}=zapier`), email);
+    expect(await sourceWritten(db)).toBeNull();
+  });
+
+  it("is swept nightly and kept out of the backups", () => {
+    const source = (path: string) =>
+      readFileSync(new URL(`../app/lib/${path}`, import.meta.url), "utf8");
+    expect(source("cron/registry.ts")).toContain("handler: retentionSignupSourceHolds");
+    expect(source("backup/d1-backup.ts")).toContain('"signup_source_holds",');
   });
 
   it("sweeps holds older than a day and no others", async () => {
