@@ -35,6 +35,7 @@ import {
   healthScoreHistory,
   integrations,
   intelligenceReports,
+  mcpCalls,
   mrrSnapshots,
   oauthAuthorizationCodes,
   oauthGrants,
@@ -173,6 +174,10 @@ export function buildAccountScrubStatements(
         deletedAt: sql`coalesce(${accounts.deletedAt}, ${nowMs})`,
       })
       .where(eq(accounts.id, accountId)),
+
+    // After the account is marked deleted, which is what lets the table's trigger release rows under 90 days old. The
+    // log holds the arguments a merchant's tools sent, their customers' details among them.
+    db.delete(mcpCalls).where(eq(mcpCalls.accountId, accountId)),
 
     // The Stripe connection stays, as the kept rows point at it; disconnected,
     // and the token and every merchant-written field cleared.

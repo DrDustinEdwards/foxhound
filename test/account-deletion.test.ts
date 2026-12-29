@@ -126,6 +126,25 @@ describe("account deletion: email suppressions", () => {
 });
 
 describe("account deletion: scope", () => {
+  it("deletes the account's connector call log, however new, and nobody else's", async () => {
+    const { me, other } = await seedBoth();
+    await db.insert(schema.mcpCalls).values(
+      [me, other].map(({ accountId }) => ({
+        id: `call_${accountId}`,
+        accountId,
+        apiKeyId: "key_1",
+        tool: "foxhound_find_customer",
+        arguments: { email: "payer@example.com" },
+        outcome: "ok",
+        createdAt: new Date(),
+      })),
+    );
+    await deleteUserAccountLocal(db, me.userId, NOW);
+    expect((await db.select().from(schema.mcpCalls)).map((r) => r.accountId)).toEqual([
+      other.accountId,
+    ]);
+  });
+
   it("a second deletion is a no-op and writes nothing", async () => {
     const { me } = await seedBoth();
     await deleteUserAccountLocal(db, me.userId, NOW);

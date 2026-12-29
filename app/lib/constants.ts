@@ -233,6 +233,8 @@ export const RETENTION_CRON_LOG_DAYS = 90;
 export const RETENTION_AI_CALLS_DAYS = 90;
 /** The admin API call log; the database trigger refuses to delete a row younger than 30 days. */
 export const RETENTION_ADMIN_API_CALLS_DAYS = 90;
+/** A merchant's connector call log (Dustin, 2026-12-29); the database trigger refuses a younger row of a live account. */
+export const RETENTION_MCP_CALLS_DAYS = 90;
 
 export const RETENTION_PAGE_404_DAILY_DAYS = 90;
 /** After the dispute closes (Dustin, 2026-12-03). */

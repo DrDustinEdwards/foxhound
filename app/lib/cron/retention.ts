@@ -6,6 +6,7 @@ import type { Db } from "~/db";
 import {
   accountEvents,
   adminApiCalls,
+  mcpCalls,
   aiCalls,
   aiCallsMonthly,
   changedRows,
@@ -25,6 +26,7 @@ import {
   RETENTION_EMAIL_SENDS_DAYS,
   RETENTION_ENGAGEMENT_DAYS,
   RETENTION_HEALTH_SCORE_DAYS,
+  RETENTION_MCP_CALLS_DAYS,
   RETENTION_PREDICTIONS_DAYS,
   RETENTION_SWEEP_LIMIT,
   RETENTION_WEBHOOK_EVENTS_DAYS,
@@ -107,6 +109,12 @@ export const sweepAdminApiCalls = sweepOlderThan(
   adminApiCalls.id,
   adminApiCalls.createdAt,
   RETENTION_ADMIN_API_CALLS_DAYS,
+);
+export const sweepMcpCalls = sweepOlderThan(
+  mcpCalls,
+  mcpCalls.id,
+  mcpCalls.createdAt,
+  RETENTION_MCP_CALLS_DAYS,
 );
 export const sweepWebhookEvents = sweepOlderThan(
   webhookEvents,

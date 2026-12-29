@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   accountEvents,
   adminApiCalls,
+  mcpCalls,
   aiCalls,
   aiCallsMonthly,
   emailSends,
@@ -138,6 +139,17 @@ const SWEEPERS: Record<string, SweeperCase> = {
       method: "POST",
       path: "/pause",
       status: 200,
+      createdAt: when,
+    }),
+  },
+  sweepMcpCalls: {
+    table: mcpCalls,
+    row: (tag, _i, when) => ({
+      id: tag,
+      accountId: "acct_1",
+      apiKeyId: "key_1",
+      tool: "foxhound_get_overview",
+      outcome: "ok",
       createdAt: when,
     }),
   },

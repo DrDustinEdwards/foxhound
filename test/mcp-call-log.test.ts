@@ -197,4 +197,24 @@ describe("append-only in the database itself", () => {
     // Both refusals left the row as it was, so the triggers are the guard.
     expect(logRows(sqlite).map((r) => r.tool)).toEqual(["foxhound_get_overview"]);
   });
+
+  it("a row can be deleted after 90 days, or at once when its account has been deleted", async () => {
+    const { sqlite, token } = await seed();
+    await callTool(token, "foxhound_get_overview", {});
+    const [{ account_id: account }] = logRows(sqlite);
+    const insert = sqlite.prepare(
+      "INSERT INTO mcp_calls (id, account_id, api_key_id, tool, outcome, created_at) VALUES (?, ?, 'k', ?, 'ok', ?)",
+    );
+    insert.run("old", account, "old", Date.now() - 91 * 86_400_000);
+    insert.run("young", account, "young", Date.now() - 89 * 86_400_000);
+    expect(() => sqlite.prepare("DELETE FROM mcp_calls WHERE id = 'young'").run()).toThrow(
+      /append-only for 90 days/,
+    );
+    sqlite.prepare("DELETE FROM mcp_calls WHERE id = 'old'").run();
+    expect(logRows(sqlite)).toHaveLength(2);
+
+    sqlite.prepare("UPDATE accounts SET deleted_at = ? WHERE id = ?").run(Date.now(), account);
+    sqlite.prepare("DELETE FROM mcp_calls WHERE account_id = ?").run(account);
+    expect(logRows(sqlite)).toEqual([]);
+  });
 });

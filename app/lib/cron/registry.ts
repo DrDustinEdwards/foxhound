@@ -69,6 +69,7 @@ import { cronSteps, type CronHandler } from "./run";
 import {
   sweepAccountEvents,
   sweepAdminApiCalls,
+  sweepMcpCalls,
   sweepAiCalls,
   sweepEmailSends,
   sweepEngagementEvents,
@@ -316,6 +317,7 @@ const retention = cronSteps([
   { name: "page-404", handler: retentionPage404 },
   { name: "ai-calls", handler: sweepAiCalls },
   { name: "admin-api-calls", handler: sweepAdminApiCalls },
+  { name: "mcp-calls", handler: sweepMcpCalls },
   { name: "auth-events", handler: retentionAuthEvents },
   { name: "dispute-files", handler: retentionDisputeFiles },
   { name: "tool-call-log", handler: toolCallLogExport },
