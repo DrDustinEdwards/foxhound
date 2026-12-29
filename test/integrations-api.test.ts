@@ -135,11 +135,13 @@ describe("reads", () => {
   it("find a customer by email, in any case, in this account only", async () => {
     addFailedPayment(sqlite, {
       id: "fp_1",
-      customerEmail: "Buyer@Example.test",
+      customerEmail: "Buyer+1@Example.test",
       detectedAt: new Date(),
     });
     addFailedPayment(sqlite, { id: "fp_2", accountId: "acct_2", detectedAt: new Date() });
-    const { body } = await call("GET", "customers?email=buyer%40example.test");
+    const { body } = await call("GET", "customers?email=buyer%2B1%40example.test");
+    // As a helpdesk that does not encode the address sends it.
+    expect((await call("GET", "customers?email=buyer+1@example.test")).body).toEqual(body);
     expect(body.payments).toHaveLength(1);
     expect(body.payments![0]).toMatchObject({ id: "fp_1", amountCents: 5000 });
     expect(body.payments![0]!.url).toMatch(/^https:\/\/.+\/open\?account=acct_1/);

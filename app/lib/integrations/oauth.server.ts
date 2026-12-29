@@ -1,6 +1,6 @@
 import { timedFetch } from "@dustinedwards/site-runtime/http";
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
-import { and, eq, like } from "drizzle-orm";
+import { and, eq, like, or } from "drizzle-orm";
 
 import { integrations, type Db } from "~/db";
 import { countRows } from "~/db/scope";
@@ -11,8 +11,6 @@ import { EVENT_TYPES, type EventType } from "./events";
 import { LISTED } from "./listed";
 import {
   addIntegration,
-  findByExternalId,
-  getIntegration,
   openConfig,
   removeIntegration,
   type Integration,
@@ -37,14 +35,16 @@ interface Granted {
 
 interface Provider {
   credentials(env: Env): { id?: string; secret?: string };
-  authorizeUrl: string;
+  authorizeUrl(region?: string | null): string;
   scope?: string;
   /** What it is told from the start, or null for a tool that only asks. */
   events: EventType[] | null;
   /** The code for what it grants, or null when the tool refuses it. */
   exchange(form: Record<string, string>): Promise<Granted | null>;
-  /** Uninstalls Foxhound on the other side (POST, with the token). */
-  revokeUrl: string;
+  /** Whether the token still works. Throws when the tool cannot say. */
+  alive(token: string): Promise<boolean>;
+  /** Removes Foxhound on the other side. False when the tool refuses. */
+  uninstall(env: Env, token: string): Promise<boolean>;
 }
 
 const post = (url: string, form: Record<string, string>) =>
@@ -66,6 +66,15 @@ async function intercomWorkspace(token: string) {
   return null;
 }
 
+/** Slack answers 200 and puts a refusal in the body. */
+async function slackAnswer(method: string, form: Record<string, string>) {
+  const response = await post(`https://slack.com/api/${method}`, form);
+  return (await response.json()) as { ok: boolean; error?: string };
+}
+
+/** What Slack says of a token whose app was removed. */
+const SLACK_ENDED = ["account_inactive", "invalid_auth", "token_revoked"];
+
 const PROVIDERS: Record<OAuthTool, Provider> = {
   // https://docs.slack.dev/authentication/installing-with-oauth
   slack: {
@@ -74,8 +83,7 @@ const PROVIDERS: Record<OAuthTool, Provider> = {
       id: env.SLACK_SIGNING_SECRET ? env.SLACK_CLIENT_ID : undefined,
       secret: env.SLACK_CLIENT_SECRET,
     }),
-    authorizeUrl: "https://slack.com/oauth/v2/authorize",
-    revokeUrl: "https://slack.com/api/auth.revoke",
+    authorizeUrl: () => "https://slack.com/oauth/v2/authorize",
     scope: "incoming-webhook,commands",
     // Every recovery email would be a message, so those are left for the owner to turn on.
     events: EVENT_TYPES.filter((type) => type !== "payment.email_sent"),
@@ -95,12 +103,27 @@ const PROVIDERS: Record<OAuthTool, Provider> = {
         config: { url: hook.url, token },
       };
     },
+    async alive(token) {
+      const { ok, error } = await slackAnswer("auth.test", { token });
+      if (ok || SLACK_ENDED.includes(error ?? "")) return ok;
+      throw new Error(`Slack answered ${error}`);
+    },
+    // auth.revoke ends a token and leaves the app in the workspace.
+    async uninstall({ SLACK_CLIENT_ID, SLACK_CLIENT_SECRET }, token) {
+      const { ok } = await slackAnswer("apps.uninstall", {
+        token,
+        client_id: SLACK_CLIENT_ID ?? "",
+        client_secret: SLACK_CLIENT_SECRET ?? "",
+      });
+      return ok;
+    },
   },
   // https://developers.intercom.com/docs/build-an-integration/learn-more/authentication/setting-up-oauth
   intercom: {
     credentials: (env) => ({ id: env.INTERCOM_CLIENT_ID, secret: env.INTERCOM_CLIENT_SECRET }),
-    authorizeUrl: "https://app.intercom.com/oauth",
-    revokeUrl: "https://api.intercom.io/auth/uninstall",
+    // Signing in with Google works only at the workspace's own region.
+    authorizeUrl: (region) =>
+      `https://app.${region === "eu" || region === "au" ? `${region}.` : ""}intercom.com/oauth`,
     events: null,
     async exchange({ code, client_id, client_secret }) {
       const response = await post("https://api.intercom.io/auth/eagle/token", {
@@ -113,6 +136,14 @@ const PROVIDERS: Record<OAuthTool, Provider> = {
       if (!token) return null;
       const workspace = await intercomWorkspace(token);
       return workspace && { ...workspace, config: { token } };
+    },
+    alive: async (token) => (await intercomWorkspace(token)) !== null,
+    async uninstall(_env, token) {
+      const response = await timedFetch("https://api.intercom.io/auth/uninstall", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      });
+      return response.ok;
     },
   },
 };
@@ -133,9 +164,15 @@ export function canConnect(env: Env, tool: OAuthTool): boolean {
 export const offeredTools = (env: Env) =>
   OAUTH_TOOLS.filter((tool) => LISTED[tool] && canConnect(env, tool));
 
-export function authorizeAddress(env: Env, tool: OAuthTool, origin: string, state: string): string {
+export function authorizeAddress(
+  env: Env,
+  tool: OAuthTool,
+  origin: string,
+  state: string,
+  region?: string | null,
+): string {
   const { authorizeUrl, credentials, scope } = PROVIDERS[tool];
-  const url = new URL(authorizeUrl);
+  const url = new URL(authorizeUrl(region));
   url.searchParams.set("client_id", credentials(env).id ?? "");
   if (scope) url.searchParams.set("scope", scope);
   url.searchParams.set("redirect_uri", toolCallback(origin, tool));
@@ -195,35 +232,50 @@ export async function connectTool(
   return "connected";
 }
 
-/** Removes a connection the merchant ended, and Foxhound from the tool when nothing else there uses it. A Slack
- *  workspace has one token for every channel. */
+/** A tool's connections to one workspace. Slack has one for each channel. */
+const inWorkspace = (kind: string, workspace: string) =>
+  and(
+    eq(integrations.kind, kind),
+    or(
+      eq(integrations.externalId, workspace),
+      like(integrations.externalId, slackChannel(workspace, "%")),
+    ),
+  );
+
+/** Removes a connection the merchant ended, and Foxhound from the tool. */
 export async function disconnectTool(env: Env, db: Db, tool: Integration): Promise<void> {
   await removeIntegration(db, tool.accountId, tool.id);
-  if (!isOAuthTool(tool.kind)) return;
-  const workspace = tool.externalId!.split(":")[0]!;
-  const others = await countRows(
-    db,
-    integrations,
-    and(eq(integrations.kind, tool.kind), like(integrations.externalId, `${workspace}%`)),
-  );
-  if (others > 0) return;
-  const { token } = await openConfig(env, tool.sealedConfig);
-  try {
-    await timedFetch(PROVIDERS[tool.kind].revokeUrl, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-    });
-  } catch (error) {
-    // Foxhound has already let go of it; the workspace's own settings can remove the app too.
-    logEvent("integration_revoke_failed", { kind: tool.kind, error: errorMessage(error) });
-  }
+  await leaveTool(env, db, tool);
 }
 
-/** Intercom's word that a workspace removed the app is not signed, so its token is asked before it is believed. */
-export async function intercomRemoved(env: Env, db: Db, workspace: string): Promise<void> {
-  const found = await findByExternalId(db, "intercom", workspace);
-  const tool = found && (await getIntegration(db, found.accountId, found.id));
-  if (!tool) return;
-  const { token } = await openConfig(env, tool.sealedConfig);
-  if (!(await intercomWorkspace(token!))) await removeIntegration(db, tool.accountId, tool.id);
+/** Uninstalls Foxhound from the workspace of a connection already removed here, when nothing else uses it: a Slack
+ *  workspace has one token for every channel. */
+export async function leaveTool(env: Env, db: Db, tool: Integration): Promise<void> {
+  if (!isOAuthTool(tool.kind)) return;
+  const workspace = tool.externalId!.split(":")[0]!;
+  let failed: string | null;
+  try {
+    if ((await countRows(db, integrations, inWorkspace(tool.kind, workspace))) > 0) return;
+    const { token } = await openConfig(env, tool.sealedConfig);
+    failed = (await PROVIDERS[tool.kind].uninstall(env, token!)) ? null : "refused";
+  } catch (error) {
+    failed = errorMessage(error);
+  }
+  // Foxhound has already let go of it; the workspace's own settings can remove the app too.
+  if (failed) logEvent("integration_uninstall_failed", { kind: tool.kind, error: failed });
+}
+
+/** The tool's word that a workspace removed the app. Intercom does not sign it, and Slack can repeat it after the
+ *  owner has connected again, so each token is tried before its connection goes. */
+export async function workspaceRemoved(
+  env: Env,
+  db: Db,
+  tool: OAuthTool,
+  workspace: string,
+): Promise<void> {
+  const rows = await db.select().from(integrations).where(inWorkspace(tool, workspace));
+  for (const row of rows) {
+    const { token } = await openConfig(env, row.sealedConfig);
+    if (!(await PROVIDERS[tool].alive(token!))) await removeIntegration(db, row.accountId, row.id);
+  }
 }

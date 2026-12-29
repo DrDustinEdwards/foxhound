@@ -9,6 +9,7 @@ import {
   apiKeys,
   disputeApprovals,
   getDb,
+  integrations,
   oauthAuthorizationCodes,
   oauthGrants,
   passkey,
@@ -20,6 +21,8 @@ import {
 } from "~/db";
 import { logAdminAction } from "~/lib/admin/audit.server";
 import { clearAccountEvidenceFiles } from "~/lib/disputes/evidence-retention.server";
+import { leaveTool } from "~/lib/integrations/oauth.server";
+import type { Integration } from "~/lib/integrations/store.server";
 import { deauthorizeConnectedAccount } from "~/lib/stripe/connect";
 import {
   type DeauthorizeFailure,
@@ -199,7 +202,12 @@ function buildAccountDeletionBatch(db: Db, plan: DeletionPlan, now: Date): Delet
 }
 
 type DeleteAccountLocalResult =
-  | { status: "deleted"; accountIds: string[]; liveConnections: DeletedConnection[] }
+  | {
+      status: "deleted";
+      accountIds: string[];
+      liveConnections: DeletedConnection[];
+      tools: Integration[];
+    }
   | { status: "not_found" };
 
 /**
@@ -213,11 +221,17 @@ export async function deleteUserAccountLocal(
 ): Promise<DeleteAccountLocalResult> {
   const plan = await readDeletionPlan(db, userId);
   if (!plan) return { status: "not_found" };
+  // Read first: the batch deletes them, and with them the tokens that remove Foxhound from Slack and Intercom.
+  const tools = await db
+    .select()
+    .from(integrations)
+    .where(inArray(integrations.accountId, plan.ownedAccountIds));
   await db.batch(buildAccountDeletionBatch(db, plan, now));
   return {
     status: "deleted",
     accountIds: plan.ownedAccountIds,
     liveConnections: plan.liveConnections,
+    tools,
   };
 }
 
@@ -273,6 +287,7 @@ export function accountDeletionHooks(env: Env, deps: Partial<DeleteAccountDeps> 
     deps.recordDeauthorizeFailure ?? ((e, id, f) => recordDeauthorizeFailure(getDb(e), id, f));
   const toRevoke = new Map<string, DeletedConnection[]>();
   const toClear = new Map<string, string[]>();
+  const toLeave = new Map<string, Integration[]>();
 
   return {
     beforeDelete: async (deleted: { id: string }) => {
@@ -280,6 +295,7 @@ export function accountDeletionHooks(env: Env, deps: Partial<DeleteAccountDeps> 
       if (local.status === "deleted") {
         toRevoke.set(deleted.id, local.liveConnections);
         toClear.set(deleted.id, local.accountIds);
+        toLeave.set(deleted.id, local.tools);
       }
     },
     afterDelete: async (deleted: { id: string }) => {
@@ -290,6 +306,8 @@ export function accountDeletionHooks(env: Env, deps: Partial<DeleteAccountDeps> 
         await clearAccountEvidenceFiles(env, accountId, deps.deleteEvidenceFiles);
       }
       toClear.delete(deleted.id);
+      for (const tool of toLeave.get(deleted.id) ?? []) await leaveTool(env, getDb(env), tool);
+      toLeave.delete(deleted.id);
       await dropIdentities(
         env,
         connections.flatMap((c) => c.senderDomain ?? []),

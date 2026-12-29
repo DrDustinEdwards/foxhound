@@ -28,6 +28,7 @@ interface Dispute extends Payment {
 
 const PAYMENT_STATUS: Record<string, string> = {
   active: "Active",
+  waiting: "Waiting",
   recovered: "Recovered",
   failed_unrecovered: "Not recovered",
   cancelled: "Stopped",

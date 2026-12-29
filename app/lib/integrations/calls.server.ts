@@ -11,7 +11,7 @@ import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { RATE_LIMIT_MCP_ANON } from "~/lib/http/rate-limit-buckets";
 
 import { intercomCard } from "./intercom.server";
-import { intercomRemoved } from "./oauth.server";
+import { workspaceRemoved } from "./oauth.server";
 import { slackCommand, slackEvent } from "./slack.server";
 
 // /api/tools/*: what Slack and Intercom send us. Nothing here is a merchant's sign-in, so a call is believed only when
@@ -78,7 +78,7 @@ export async function toolReply(request: Request, env: Env, path: string): Promi
         RATE_LIMIT_MCP_ANON.max,
       );
       if (!allowed) return jsonResponse({ error: "Too many requests" }, 429);
-      await intercomRemoved(env, getDb(env), workspace);
+      await workspaceRemoved(env, getDb(env), "intercom", workspace);
       return new Response(null);
     }
     default:

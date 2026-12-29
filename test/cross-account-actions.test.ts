@@ -216,7 +216,8 @@ const CASES: Case[] = [
   {
     name: "integration resend",
     action: routes.settingsIntegrations.action,
-    form: (px) => ({ _action: "resend", id: `dlv_${px}_1` }),
+    form: (px) => ({ _action: "resend", id: `dlv_${px}_2` }),
+    refused: { status: 409, says: /That connection is off\./ },
     own: "writes",
   },
   {

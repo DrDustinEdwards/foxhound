@@ -42,6 +42,10 @@ const RETRY_WAITS_MS = [
 /** Nothing has arrived for this long: turned off, and the merchant told. */
 const OFF_AFTER_MS = 5 * DAY_MS;
 const TIMEOUT_MS = 10_000;
+/** A run starts no send after this long, so it ends before the next one is due. */
+const RUN_MS = 40_000;
+/** Cloudflare lets one run wait on six answers at a time, and a seventh would spend its ten seconds in line. */
+const AT_ONCE = 6;
 /** Tools served in one run, longest-waiting first, and events each. */
 const TOOLS_PER_RUN = 50;
 const EVENTS_PER_TOOL = 20;
@@ -124,7 +128,7 @@ export async function sendEvent(
   }
 }
 
-async function turnOff(env: Env, db: Db, tool: Integration, now: Date): Promise<void> {
+async function turnOff(env: Env, db: Db, tool: Integration, gone: boolean, now: Date) {
   await db.batch([
     db.update(integrations).set({ disabledAt: now }).where(eq(integrations.id, tool.id)),
     db
@@ -135,7 +139,7 @@ async function turnOff(env: Env, db: Db, tool: Integration, now: Date): Promise<
       ),
   ]);
   // A Zap that was turned off says so this way: nothing went wrong.
-  if (tool.apiKeyId) return;
+  if (tool.apiKeyId && gone) return;
   const [account] = await db
     .select({ to: accounts.notificationEmail })
     .from(accounts)
@@ -161,8 +165,9 @@ async function turnOff(env: Env, db: Db, tool: Integration, now: Date): Promise<
     logEvent("integration_off_email_failed", { integrationId: tool.id }, { level: "error" });
 }
 
-/** This tool's due events, oldest first, until one fails: the rest then wait for the same next try. */
-async function serveTool(env: Env, db: Db, tool: Integration, now: Date) {
+/** This tool's due events, until one fails. One that has failed goes after the rest, so an event the endpoint will not
+ *  take holds up no other. */
+async function serveTool(env: Env, db: Db, tool: Integration, now: Date, timeLeft: () => boolean) {
   const config = await openConfig(env, tool.sealedConfig);
   const due = await db
     .select({
@@ -177,11 +182,12 @@ async function serveTool(env: Env, db: Db, tool: Integration, now: Date) {
     .from(eventDeliveries)
     .innerJoin(accountEvents, eq(accountEvents.id, eventDeliveries.eventId))
     .where(and(eq(eventDeliveries.integrationId, tool.id), lte(eventDeliveries.nextAttemptAt, now)))
-    .orderBy(asc(accountEvents.occurredAt))
+    .orderBy(asc(eventDeliveries.attempts), asc(accountEvents.occurredAt))
     .limit(EVENTS_PER_TOOL);
 
   let sent = 0;
   for (const row of due) {
+    if (!timeLeft()) break;
     const mine = eq(eventDeliveries.id, row.id);
     const wait = RETRY_WAITS_MS[row.attempts];
     const retryAt = wait === undefined ? null : new Date(now.getTime() + wait);
@@ -225,14 +231,7 @@ async function serveTool(env: Env, db: Db, tool: Integration, now: Date) {
       db.update(integrations).set({ failingSince }).where(eq(integrations.id, tool.id)),
     ]);
     if (gone || now.getTime() - failingSince.getTime() >= OFF_AFTER_MS) {
-      await turnOff(env, db, tool, now);
-    } else if (retryAt) {
-      await db
-        .update(eventDeliveries)
-        .set({ nextAttemptAt: retryAt })
-        .where(
-          and(eq(eventDeliveries.integrationId, tool.id), lte(eventDeliveries.nextAttemptAt, now)),
-        );
+      await turnOff(env, db, tool, gone, now);
     }
     return { sent, failed: 1 };
   }
@@ -260,18 +259,21 @@ export async function deliverEvents(env: Env, now = new Date()): Promise<CronJob
   let sent = 0;
   let failed = 0;
   const broken: string[] = [];
-  // Side by side, so one slow endpoint holds up only itself.
-  await Promise.all(
-    tools.map(async ({ tool }) => {
+  const startedAt = Date.now();
+  const timeLeft = () => Date.now() - startedAt < RUN_MS;
+  const line = tools.values();
+  const serveLine = async () => {
+    for (const { tool } of line) {
       try {
-        const run = await serveTool(env, db, tool, now);
+        const run = await serveTool(env, db, tool, now, timeLeft);
         sent += run.sent;
         failed += run.failed;
       } catch (error) {
         broken.push(`${tool.id}: ${errorMessage(error)}`);
       }
-    }),
-  );
+    }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, serveLine));
   if (broken.length > 0)
     throw new Error(`${broken.length} of ${tools.length} tools not served: ${broken[0]}`);
   return { rowsProcessed: sent, message: `${sent} sent, ${failed} failed` };

@@ -90,7 +90,9 @@ function forFirefox(manifest) {
       // The first, with 140 on desktop alone, to say this in the install prompt: a picture the merchant sends to their
       // own Foxhound account leaves the browser.
       strict_min_version: "142.0",
-      data_collection_permissions: { required: ["websiteContent"] },
+      data_collection_permissions: {
+        required: ["websiteContent", "browsingActivity", "personalCommunications"],
+      },
     },
   };
 }

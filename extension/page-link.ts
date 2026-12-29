@@ -17,3 +17,5 @@ window.addEventListener("message", (event) => {
   extension.onDisconnect.addListener(() => page.postMessage(null));
   page.start();
 });
+// The extension was installed or updated with this page already open.
+if (document.readyState !== "loading") window.postMessage(CAPTURE_PORT, window.location.origin);

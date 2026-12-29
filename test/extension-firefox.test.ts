@@ -192,4 +192,15 @@ it("captures a page into the sidebar, hands the file to the dispute page, and li
   // Firefox stops an idle extension, and the page opens a new port.
   await run(`WebExtensionPolicy.getByID("${ID}").extension.terminateBackground()`, "chrome");
   await expect.poll(async () => (await heard()).slice(-2), SLOWEST).toEqual(["closed", "ready"]);
+
+  // An update replaces the extension under the open page.
+  const before = (await heard()).length;
+  await run(
+    `const { AddonManager } = ChromeUtils.importESModule("resource://gre/modules/AddonManager.sys.mjs");
+     return AddonManager.getAddonByID("${ID}").then((addon) => addon.reload())`,
+    "chrome",
+  );
+  await expect
+    .poll(async () => (await heard()).slice(before).slice(-2), SLOWEST)
+    .toEqual(["closed", "ready"]);
 }, 90_000);

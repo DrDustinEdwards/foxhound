@@ -9,7 +9,7 @@ export const integrations = sqliteTable(
   {
     id: id(),
     accountId: accountRef(),
-    /** IntegrationKind (lib/integrations/kinds.ts). */
+    /** "webhook", or the tool's own name (KIND_LABELS in lib/integrations/tool-names.ts). */
     kind: text("kind").notNull(),
     /** What the merchant knows it by: an endpoint's host, a channel, a workspace. */
     label: text("label").notNull(),

@@ -14,5 +14,6 @@ A trigger adds a webhook when a Zap is turned on and removes it when it is turne
 
 Dustin's Zapier account does this: `npm run zapier login`, `npm run zapier register "Foxhound"`, then
 `npm run zapier push`. Zapier asks for one live Zap with a successful run for each trigger and search before review, and a
-Foxhound test account for integration-testing@zapier.com
+Foxhound test account for integration-testing@zapier.com, and an admin on the integration's team with an email address
+at foxhoundapp.com
 ([requirements](https://docs.zapier.com/platform/publish/integration-publishing-requirements)).

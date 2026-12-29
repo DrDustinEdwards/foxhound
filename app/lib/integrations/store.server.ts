@@ -1,7 +1,15 @@
 import { toBase64 } from "@dustinedwards/site-runtime/encoding";
-import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 
-import { accountEvents, accounts, apiKeys, eventDeliveries, integrations, type Db } from "~/db";
+import {
+  accountEvents,
+  accounts,
+  apiKeys,
+  changedRows,
+  eventDeliveries,
+  integrations,
+  type Db,
+} from "~/db";
 import { countRows } from "~/db/scope";
 import { decryptToken, encryptToken } from "~/lib/stripe/encryption";
 
@@ -183,6 +191,7 @@ export function recentDeliveries(db: Db, accountId: string) {
       label: integrations.label,
       occurredAt: accountEvents.occurredAt,
       deliveredAt: eventDeliveries.deliveredAt,
+      attempts: eventDeliveries.attempts,
       nextAttemptAt: eventDeliveries.nextAttemptAt,
       lastResult: eventDeliveries.lastResult,
     })
@@ -194,15 +203,26 @@ export function recentDeliveries(db: Db, accountId: string) {
     .limit(RECENT_DELIVERIES);
 }
 
-/** Due again now, whether it had arrived or was given up. */
+/** Due again now, whether it had arrived or was given up. False when there is no such delivery, or its tool is off. */
 export async function resendDelivery(
   db: Db,
   accountId: string,
   deliveryId: string,
   now: Date,
-): Promise<void> {
-  await db
+): Promise<boolean> {
+  const on = db
+    .select({ id: integrations.id })
+    .from(integrations)
+    .where(and(eq(integrations.accountId, accountId), isNull(integrations.disabledAt)));
+  const due = await db
     .update(eventDeliveries)
     .set({ nextAttemptAt: now, attempts: 0, deliveredAt: null })
-    .where(and(eq(eventDeliveries.id, deliveryId), eq(eventDeliveries.accountId, accountId)));
+    .where(
+      and(
+        eq(eventDeliveries.id, deliveryId),
+        eq(eventDeliveries.accountId, accountId),
+        inArray(eventDeliveries.integrationId, on),
+      ),
+    );
+  return changedRows(due) > 0;
 }

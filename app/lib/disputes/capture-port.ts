@@ -25,17 +25,33 @@ export function openCapturePort(extensionId: string, heard: Heard): CapturePort 
   return port;
 }
 
-/** By way of the extension's content script (extension/page-link.ts). With none there, nothing ever answers. */
+/** By way of the extension's content script (extension/page-link.ts). With none there, nothing ever answers. One that
+ *  arrives later, by an install or an update with the page open, says so, and the page starts over with it. */
 function firefoxPort(heard: Heard): CapturePort {
   const { port1, port2 } = new MessageChannel();
+  const arrived = new AbortController();
+  const closed = () => {
+    arrived.abort();
+    port1.close();
+    heard.closed(false);
+  };
   port1.addEventListener("message", ({ data }: MessageEvent<ExtensionMessage | null>) =>
-    data === null ? heard.closed(false) : heard.message(data),
+    data === null ? closed() : heard.message(data),
   );
   port1.start();
+  window.addEventListener(
+    "message",
+    (event) => {
+      if (event.source === window && event.data === CAPTURE_PORT && event.ports.length === 0)
+        closed();
+    },
+    { signal: arrived.signal },
+  );
   window.postMessage(CAPTURE_PORT, window.location.origin, [port2]);
   return {
     postMessage: (message) => port1.postMessage(message),
     disconnect: () => {
+      arrived.abort();
       port1.postMessage(null);
       port1.close();
     },

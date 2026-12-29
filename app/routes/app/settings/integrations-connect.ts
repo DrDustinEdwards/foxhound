@@ -36,15 +36,15 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
   if (auth.isDemo || auth.viewingAs || !isOwner(auth.membership)) return back("owner");
 
   const origin = appOrigin(env);
+  const query = new URL(request.url).searchParams;
   if (params.step === undefined) {
     const state = `${accountId}.${crypto.randomUUID()}`;
-    return redirect(authorizeAddress(env, tool, origin, state), {
+    return redirect(authorizeAddress(env, tool, origin, state, query.get("region")), {
       headers: { "Set-Cookie": setOAuthStateCookie(state, STATE_COOKIE) },
     });
   }
   if (params.step !== "callback") throw data(null, { status: 404 });
 
-  const query = new URL(request.url).searchParams;
   const state = query.get("state");
   if (!state || state !== readOAuthStateCookie(request, STATE_COOKIE)) return back("expired");
   if (state.split(".")[0] !== accountId) return back("switched");

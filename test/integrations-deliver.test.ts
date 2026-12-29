@@ -110,24 +110,28 @@ describe("a delivery", () => {
 });
 
 describe("a failure", () => {
-  it("is tried again later with the same id, and what is queued behind it waits too", async () => {
+  it("is tried again later with the same id, and the rest go ahead of it", async () => {
     await addTool(sqlite);
-    fail();
     fail();
     status(500);
     await deliver();
-    expect(fetched).toHaveBeenCalledTimes(1);
     await deliver(30_000);
     expect(fetched).toHaveBeenCalledTimes(1);
     expect(tool().failing).not.toBeNull();
 
-    status(200);
-    await deliver(2 * 60_000);
-    expect(fetched).toHaveBeenCalledTimes(3);
-    const ids = fetched.mock.calls.map(
-      ([, i]) => (i.headers as Record<string, string>)["webhook-id"],
+    fail();
+    fetched.mockImplementation(
+      async (_url, { body }) =>
+        new Response(null, { status: String(body).includes(`"fp_${payments}"`) ? 200 : 500 }),
     );
-    expect(ids[1]).toBe(ids[0]);
+    await deliver(2 * 60_000);
+    expect(delivery().map((d) => d.result)).toEqual(["500", "200"]);
+    fetched.mockClear();
+    sqlite.exec("UPDATE event_deliveries SET next_attempt_at = 0, delivered_at = NULL");
+
+    status(200);
+    await deliver(3 * 60_000);
+    expect(fetched).toHaveBeenCalledTimes(2);
     expect(delivery().every((d) => d.delivered !== null)).toBe(true);
     expect(tool().failing).toBeNull();
   });
@@ -177,7 +181,7 @@ describe("a failure", () => {
     expect(fetched).toHaveBeenCalledTimes(1);
   });
 
-  it("410 turns it off at once; a Zap that was turned off sends no email", async () => {
+  it("410 turns it off at once; a Zap that was turned off sends no email, one that broke does", async () => {
     sqlite.exec(
       "INSERT INTO api_keys (id, account_id, key_hash, scope, created_at) VALUES ('k', 'acct_1', 'h', 'integration', 1)",
     );
@@ -187,6 +191,13 @@ describe("a failure", () => {
     await deliver();
     expect(tool().off).not.toBeNull();
     expect(email.send).not.toHaveBeenCalled();
+
+    await enableIntegration(db, "acct_1", "int_1");
+    fail();
+    status(500);
+    await deliver();
+    await deliver(6 * DAY_MS);
+    expect(email.send).toHaveBeenCalledTimes(1);
   });
 
   it("one endpoint that cannot be opened does not stop another account's", async () => {
@@ -216,18 +227,20 @@ describe("what is not sent", () => {
   });
 });
 
-it("Resend sends it again, for its own account only", async () => {
+it("Resend sends it again, for its own account only, and not while its connection is off", async () => {
   await addTool(sqlite);
   fail();
   status(200);
   await deliver();
   const [{ id }] = delivery();
-  await resendDelivery(db, "acct_2", id, new Date());
+  expect(await resendDelivery(db, "acct_2", id, new Date())).toBe(false);
   await deliver(HOUR_MS);
   expect(fetched).toHaveBeenCalledTimes(1);
-  await resendDelivery(db, "acct_1", id, new Date());
+  expect(await resendDelivery(db, "acct_1", id, new Date())).toBe(true);
   await deliver(HOUR_MS);
   expect(fetched).toHaveBeenCalledTimes(2);
+  sqlite.exec("UPDATE integrations SET disabled_at = 1");
+  expect(await resendDelivery(db, "acct_1", id, new Date())).toBe(false);
 });
 
 it("events and their deliveries are deleted after 30 days", async () => {

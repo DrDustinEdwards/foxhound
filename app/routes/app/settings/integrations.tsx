@@ -21,6 +21,14 @@ import { accountPost, accountScope } from "~/lib/auth/context";
 import { DemoForm } from "~/lib/demo/use-demo-guard";
 import { sendEvent } from "~/lib/integrations/deliver.server";
 import { ENDPOINT_ERROR, ENDPOINT_MAX_LENGTH, readEndpoint } from "~/lib/integrations/endpoint";
+import {
+  CONNECT_LINKS,
+  isToolName,
+  KIND_LABELS,
+  OUTCOMES,
+  OWNER_ONLY,
+  TOOL_NAMES,
+} from "~/lib/integrations/tool-names";
 import { EVENT_LABELS, EVENT_TYPES, isEventType, readEventTypes } from "~/lib/integrations/events";
 import { createIntegrationKey, listIntegrationKeys } from "~/lib/integrations/keys.server";
 import { disconnectTool, offeredTools } from "~/lib/integrations/oauth.server";
@@ -44,8 +52,6 @@ import type { Route } from "./+types/integrations";
 // integration key reads them. A signing secret and a key live only on the action's response, shown once.
 
 export const meta = noindexMeta("Integrations - Foxhound");
-
-const OWNER_ONLY = "Only the account owner can manage integrations.";
 
 export async function loader({ context }: Route.LoaderArgs) {
   const { env, auth, db, accountId } = accountScope(context);
@@ -102,8 +108,9 @@ export async function action({ request, context }: Route.ActionArgs) {
       : refuse(403, "That key is not on this account.");
 
   if (intent === "resend") {
-    await resendDelivery(db, accountId, id, new Date());
-    return done({ message: "It will be sent again within a minute." });
+    return (await resendDelivery(db, accountId, id, new Date()))
+      ? done({ message: "It will be sent again within a minute." })
+      : refuse(409, "That connection is off. Turn it on first.");
   }
 
   const tool = await getIntegration(db, accountId, id);
@@ -139,24 +146,6 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
   return refuse(400, "Unknown settings action.");
 }
-
-/** What the row above "Add webhook" offers for each tool, and what coming back from it says. */
-const TOOL_NAMES = { slack: "Slack", intercom: "Intercom" } as const;
-const isToolName = (value: string | null): value is keyof typeof TOOL_NAMES =>
-  value !== null && Object.hasOwn(TOOL_NAMES, value);
-
-const OUTCOMES: Record<string, (tool: string) => string> = {
-  connected: (tool) => `${tool} is connected.`,
-  canceled: (tool) => `${tool} was not connected.`,
-  refused: (tool) => `${tool} did not accept the connection. Try again.`,
-  expired: () => "That took too long, or was started in another browser. Try again.",
-  switched: () => "You changed accounts on the way. Try again.",
-  taken: (tool) => `That ${tool} connection belongs to another Foxhound account.`,
-  full: () => "This account has as many connections as it can. Remove one first.",
-  owner: () => OWNER_ONLY,
-};
-
-const KIND_LABELS: Record<string, string> = { webhook: "Webhook", ...TOOL_NAMES };
 
 const eventName = (type: string) => (isEventType(type) ? EVENT_LABELS[type] : type);
 
@@ -275,7 +264,7 @@ function KeyForm({ error }: { error?: string }) {
         name="label"
         type="text"
         label="Name"
-        placeholder="e.g. Zapier"
+        placeholder="e.g. Gorgias"
         maxLength={API_KEY_LABEL_MAX_LENGTH}
         autoComplete="off"
         required
@@ -381,6 +370,8 @@ function Keys({ rows }: { rows: Owned["keys"] }) {
 
 function deliveryStatus(row: Owned["deliveries"][number]): string {
   if (row.deliveredAt) return "Delivered";
+  // Set to go again, and not tried since.
+  if (row.nextAttemptAt && row.attempts === 0) return "Waiting";
   const why = row.lastResult ?? "";
   return row.nextAttemptAt
     ? `Failed (${why}), next try ${when(row.nextAttemptAt)}`
@@ -463,12 +454,18 @@ export default function IntegrationSettings({ loaderData, actionData }: Route.Co
             is about to expire.
           </p>
           <div className="cap-cluster" data-gap="2">
-            {tools.map((tool) => (
-              // A whole page load: the address redirects to the tool's own site.
-              <ButtonLink key={tool} to={`/settings/integrations/${tool}`} reloadDocument>
-                {tool === "slack" ? "Add to Slack" : `Connect ${TOOL_NAMES[tool]}`}
-              </ButtonLink>
-            ))}
+            {tools.flatMap((tool) =>
+              CONNECT_LINKS[tool].map(([label, query]) => (
+                // A whole page load: the address redirects to the tool's own site.
+                <ButtonLink
+                  key={label}
+                  to={`/settings/integrations/${tool}${query}`}
+                  reloadDocument
+                >
+                  {label}
+                </ButtonLink>
+              )),
+            )}
             <ButtonLink to="?new=webhook">Add webhook</ButtonLink>
           </div>
         </div>
@@ -478,8 +475,8 @@ export default function IntegrationSettings({ loaderData, actionData }: Route.Co
       <Panel title="Integration Keys">
         <div className="fh-keys-head">
           <p className="fh-small fh-soft">
-            For Zapier and your own code. A key reads payments, disputes, and customer emails. It
-            cannot change anything but its own webhooks.
+            For helpdesks, other apps, and your own code. A key reads payments, disputes, and
+            customer emails. It cannot change anything but its own webhooks.
           </p>
           <ButtonLink to="?new=key">Create key</ButtonLink>
         </div>

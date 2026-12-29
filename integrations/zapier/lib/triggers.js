@@ -160,15 +160,16 @@ const trigger = (type, noun, label, description, { sample, fields }) => ({
           body: { url: bundle.targetUrl, events: [type] },
         })
       ).data,
-    performUnsubscribe: async (z, bundle) =>
-      (
-        await z.request({
-          method: "DELETE",
-          url: api(`webhooks/${bundle.subscribeData.id}`),
-          // Already gone in Foxhound: there is nothing left to end.
-          skipThrowForStatus: true,
-        })
-      ).data,
+    performUnsubscribe: async (z, bundle) => {
+      const response = await z.request({
+        method: "DELETE",
+        url: api(`webhooks/${bundle.subscribeData.id}`),
+        skipThrowForStatus: true,
+      });
+      // Already gone in Foxhound, alone or with its key: there is nothing left to end.
+      if (response.status !== 404 && response.status !== 401) response.throwForStatus();
+      return {};
+    },
     // Foxhound's test button sends a "test" event, which no Zap asked for.
     perform: (z, bundle) =>
       bundle.cleanedRequest.type === type ? [flatten(bundle.cleanedRequest)] : [],

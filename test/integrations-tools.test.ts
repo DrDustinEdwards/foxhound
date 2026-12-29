@@ -55,7 +55,8 @@ beforeEach(() => {
       incoming_webhook: { channel: "#billing", channel_id: "C1", url: HOOK },
     },
     [HOOK]: {},
-    "https://slack.com/api/auth.revoke": { ok: true },
+    "https://slack.com/api/apps.uninstall": { ok: true },
+    "https://slack.com/api/auth.test": { ok: true },
     "https://api.intercom.io/auth/eagle/token": { token: "icm-token" },
     "https://api.eu.intercom.io/me": { app: { id_code: "wk_1", name: "Acme Help" } },
     "https://api.intercom.io/auth/uninstall": {},
@@ -152,6 +153,14 @@ describe("approving Foxhound in a tool", () => {
 
   it("finds an Intercom workspace in whichever region it is", async () => {
     expect((await approve("intercom")).outcome).toBe("connected");
+    const hosts = ["", "?region=eu", "?region=evil.example"].map(
+      async (query) => (await visit("intercom", { query })).to!.host,
+    );
+    expect(await Promise.all(hosts)).toEqual([
+      "app.intercom.com",
+      "app.eu.intercom.com",
+      "app.intercom.com",
+    ]);
     expect(rows()).toMatchObject([
       { kind: "intercom", label: "Acme Help", external_id: "wk_1", events: null },
     ]);
@@ -234,7 +243,10 @@ describe("a connection's own settings", () => {
     sqlite.exec("UPDATE integrations SET account_id = 'acct_1'");
     await change({ _action: "remove", id: "int_2" });
     expect(sent).toMatchObject([
-      { url: "https://slack.com/api/auth.revoke", auth: "Bearer xoxb-1" },
+      {
+        url: "https://slack.com/api/apps.uninstall",
+        body: "token=xoxb-1&client_id=slack-id&client_secret=slack-shh",
+      },
     ]);
     expect(rows()).toEqual([]);
   });
@@ -320,10 +332,16 @@ describe("what a tool sends", () => {
     await addTool(sqlite, { kind: "slack", externalId: "T1:C1" });
     await addTool(sqlite, { id: "int_2", kind: "slack", externalId: "T1:C2" });
     await addTool(sqlite, { id: "int_3", kind: "slack", externalId: "T2:C1" });
-    await slack(
-      "events",
-      '{"type":"event_callback","team_id":"T1","event":{"type":"app_uninstalled"}}',
-    );
+    const uninstalled = () =>
+      slack(
+        "events",
+        '{"type":"event_callback","team_id":"T1","event":{"type":"app_uninstalled"}}',
+      );
+    // Said again after the owner connected again: the token works.
+    await uninstalled();
+    expect(rows()).toHaveLength(3);
+    answers["https://slack.com/api/auth.test"] = { ok: false, error: "account_inactive" };
+    await uninstalled();
     expect(rows().map((row) => row.external_id)).toEqual(["T2:C1"]);
   });
 

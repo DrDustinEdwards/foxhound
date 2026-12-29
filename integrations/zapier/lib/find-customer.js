@@ -10,7 +10,8 @@ const summarize = (email, { payments, disputes, expiringCard }) => {
     {
       id: email.toLowerCase(),
       email,
-      recovering_payments: payments.filter((p) => p.status === "active").length,
+      // By label: a payment Foxhound is holding back is active too, and reads "Waiting".
+      recovering_payments: payments.filter((p) => p.statusLabel === "Active").length,
       recent_failed_payments: payments.length,
       open_disputes: disputes.filter((d) => OPEN_DISPUTE.includes(d.state)).length,
       recent_disputes: disputes.length,

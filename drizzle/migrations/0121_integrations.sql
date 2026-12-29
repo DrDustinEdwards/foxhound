@@ -59,6 +59,8 @@ END;
 --> statement-breakpoint
 CREATE TRIGGER `event_payment_unrecovered` AFTER UPDATE OF `status` ON `failed_payments`
 WHEN NEW.status = 'failed_unrecovered' AND OLD.status <> NEW.status
+  -- Turning recovery on closes payments already too old for it, which is not news.
+  AND NOT EXISTS (SELECT 1 FROM `recovery_steps` s WHERE s.failed_payment_id = NEW.id AND s.result = 'skipped_too_old')
   AND EXISTS (SELECT 1 FROM `integrations` i WHERE i.account_id = NEW.account_id AND i.disabled_at IS NULL AND instr(i.events, '"payment.unrecovered"') > 0)
 BEGIN
 	INSERT INTO `account_events` (`id`, `account_id`, `type`, `subject_id`, `occurred_at`)
@@ -81,12 +83,14 @@ BEGIN
 	VALUES (lower(hex(randomblob(16))), NEW.account_id, 'payment.recovered', NEW.failed_payment_id, CAST(unixepoch('subsec') * 1000 AS INTEGER));
 END;
 --> statement-breakpoint
-CREATE TRIGGER `event_payment_email_sent` AFTER UPDATE OF `result` ON `recovery_steps`
-WHEN NEW.result = 'email_sent' AND OLD.result IS NOT NEW.result
+-- From the send itself: a step says email_sent for a suppressed address too.
+CREATE TRIGGER `event_payment_email_sent` AFTER UPDATE OF `status` ON `email_sends`
+WHEN NEW.status = 'sent' AND OLD.status <> 'sent' AND NEW.recovery_step_id IS NOT NULL
   AND EXISTS (SELECT 1 FROM `integrations` i WHERE i.account_id = NEW.account_id AND i.disabled_at IS NULL AND instr(i.events, '"payment.email_sent"') > 0)
 BEGIN
 	INSERT INTO `account_events` (`id`, `account_id`, `type`, `subject_id`, `occurred_at`)
-	VALUES (lower(hex(randomblob(16))), NEW.account_id, 'payment.email_sent', NEW.failed_payment_id, CAST(unixepoch('subsec') * 1000 AS INTEGER));
+	SELECT lower(hex(randomblob(16))), NEW.account_id, 'payment.email_sent', s.failed_payment_id, CAST(unixepoch('subsec') * 1000 AS INTEGER)
+	FROM `recovery_steps` s WHERE s.id = NEW.recovery_step_id;
 END;
 --> statement-breakpoint
 CREATE TRIGGER `event_dispute_opened` AFTER INSERT ON `disputes`

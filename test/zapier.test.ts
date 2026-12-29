@@ -92,6 +92,9 @@ const z = {
         data: JSON.parse(content),
         getHeader: (name: string) => response.headers.get(name),
         skipThrowForStatus: options.skipThrowForStatus,
+        throwForStatus: () => {
+          if (!response.ok) throw new Error(content);
+        },
       },
       z,
     );
@@ -201,6 +204,19 @@ describe("every trigger", () => {
     expect(rows()).toEqual([]);
     // Removed in Foxhound first: turning the Zap off still works.
     await performUnsubscribe(z, { ...bundle, subscribeData: subscribed });
+    // Foxhound could not answer: Zapier is told, and tries again.
+    const down = {
+      ...z,
+      request: async () => ({
+        status: 503,
+        throwForStatus: () => {
+          throw new Error("down");
+        },
+      }),
+    };
+    await expect(
+      performUnsubscribe(down, { ...bundle, subscribeData: subscribed }),
+    ).rejects.toThrow("down");
   });
 
   it("a payment's amount is a number a spreadsheet can add up", async () => {

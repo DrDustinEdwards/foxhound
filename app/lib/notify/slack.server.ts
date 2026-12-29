@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 
 import { accounts, failedPayments, getDb } from "~/db";
 import { DEMO_ACCOUNT_ID_PREFIX } from "~/lib/constants";
+import { plain } from "~/lib/integrations/slack-message";
 import { normalizeSlackWebhookUrl } from "~/lib/settings/slack-webhook";
 import { openSlackWebhook } from "~/lib/notify/slack-webhook-secret.server";
 
@@ -32,7 +33,7 @@ export function buildSlackPayload(event: SlackEvent): { text: string } {
       ? `Payment recovered: ${event.amount}`
       : `Recovery email sent: ${event.stepType}`;
   return {
-    text: `${emoji} *${title}*\nCustomer: ${event.customerName}${event.customerEmail ? ` (${event.customerEmail})` : ""}\nAmount: ${event.amount}`,
+    text: `${emoji} *${title}*\nCustomer: ${plain(event.customerName)}${event.customerEmail ? ` (${plain(event.customerEmail)})` : ""}\nAmount: ${event.amount}`,
   };
 }
 

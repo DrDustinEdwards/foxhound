@@ -115,7 +115,8 @@ async function route(caller: Caller, request: Request, url: URL): Promise<Respon
     if (call === "GET account" && !id)
       return reply({ id: caller.accountId, name: caller.accountName });
     if (call === "GET customers" && !id) {
-      const email = url.searchParams.get("email")?.trim();
+      // A helpdesk that puts the address in unencoded sends its "+" as a space, which no address has.
+      const email = url.searchParams.get("email")?.trim().replaceAll(" ", "+");
       if (!email) return refuse(400, "email is required");
       return reply(await customerByEmail(caller.db, caller.accountId, caller.origin, email));
     }

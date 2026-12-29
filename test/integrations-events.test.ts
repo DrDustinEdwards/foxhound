@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import {
   disputes,
+  emailSends,
   expiringCardAlerts,
   failedPayments,
   recoveredPayments,
@@ -14,6 +15,7 @@ import {
 import { DAY_MS } from "~/lib/constants";
 import { EVENT_TYPES, type EventType } from "~/lib/integrations/events";
 import { readEventData, recentSubjects } from "~/lib/integrations/payload.server";
+import { SKIPPED_TOO_OLD } from "~/lib/recovery/step-state";
 import type { Db } from "~/db";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
@@ -93,8 +95,17 @@ const FIRED_BY: Record<EventType, { id: string; before?: () => void; write: () =
           scheduledAt: now(),
         })
         .run();
+      run()
+        .insert(emailSends)
+        .values({
+          accountId: "acct_1",
+          recoveryStepId: "step_1",
+          status: "pending",
+          createdAt: now(),
+        })
+        .run();
     },
-    write: () => run().update(recoverySteps).set({ result: "email_sent" }).run(),
+    write: () => run().update(emailSends).set({ status: "sent", sentAt: now() }).run(),
   },
   "payment.recovered": { id: "fp_1", before: () => pay(), write: () => recover() },
   "payment.unrecovered": {
@@ -175,18 +186,29 @@ describe("each change writes its event, once, for the tools listening", () => {
   it("setup finds the account's own newest rows", async () => {
     pay();
     pay({ id: "fp_noise", isRenewalNoise: true });
-    dispute({ state: "resolved_won" });
+    dispute({ state: "resolved_won", resolvedAt: new Date(5000) });
     const ids = async (type: EventType) =>
       (await recentSubjects(db, "acct_1", type, 3)).map((s) => s.id);
     expect(await ids("payment.failed")).toEqual(["fp_1"]);
     expect(await ids("payment.recovered")).toEqual([]);
-    expect(await ids("dispute.won")).toEqual(["dsp_1"]);
+    expect(await recentSubjects(db, "acct_1", "dispute.won", 3)).toEqual([
+      { id: "dsp_1", at: new Date(5000) },
+    ]);
     expect(await ids("dispute.lost")).toEqual([]);
     expect(await recentSubjects(db, "acct_2", "payment.failed", 3)).toEqual([]);
   });
 });
 
 describe("nothing is written when nobody is told", () => {
+  it("a step whose address was suppressed, or a payment closed for its age", async () => {
+    FIRED_BY["payment.email_sent"].before!();
+    await addTool(sqlite);
+    run().update(emailSends).set({ status: "suppressed" }).run();
+    run().update(recoverySteps).set({ result: SKIPPED_TOO_OLD }).run();
+    paymentTo("failed_unrecovered");
+    expect(events()).toEqual([]);
+  });
+
   it("no tool, a tool that is off, one that only asks, one listening to something else, or another account's", async () => {
     addAccount(sqlite, { id: "acct_2" });
     await addTool(sqlite, { id: "off", disabledAt: now() });

@@ -28,9 +28,10 @@ export default defineConfig({
     cache: {
       enabled: true,
     },
-    // Every invocation logged; one trace in ten.
+    // Every invocation logged, without its query string, where /api/v1/customers has an email; one trace in ten.
     observability: {
       enabled: true,
+      redactQueryString: true,
       headSamplingRate: 1,
       traces: {
         enabled: true,

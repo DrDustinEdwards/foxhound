@@ -255,7 +255,7 @@ export function seedAccount(
         "INSERT INTO api_keys (id, account_id, label, key_hash, scope, created_at) VALUES (?, ?, ?, ?, 'mcp_merchant', ?)",
       )
       .run(`key_${px}_${i}`, accountId, `Key ${px} ${i}`, `hash_${px}_${i}`, NOW - DAY);
-    // A connected tool that has been turned off, the key that made it, and an event it was sent.
+    // A connected tool, the first turned off, the key that made it, and an event it was sent.
     sqlite
       .prepare(
         "INSERT INTO api_keys (id, account_id, label, key_hash, scope, created_at) VALUES (?, ?, ?, ?, 'integration', ?)",
@@ -265,7 +265,7 @@ export function seedAccount(
       .prepare(
         "INSERT INTO integrations (id, account_id, kind, label, sealed_config, created_at, disabled_at) VALUES (?, ?, 'webhook', ?, 'enc', ?, ?)",
       )
-      .run(`int_${px}_${i}`, accountId, `${px}${i}.test`, NOW - DAY, NOW - DAY);
+      .run(`int_${px}_${i}`, accountId, `${px}${i}.test`, NOW - DAY, i === 1 ? NOW - DAY : null);
     sqlite
       .prepare(
         "INSERT INTO account_events (id, account_id, type, subject_id, occurred_at) VALUES (?, ?, 'payment.failed', ?, ?)",

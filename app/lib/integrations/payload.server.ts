@@ -1,8 +1,9 @@
 import { formatMoney, moneyInputValue } from "@dustinedwards/site-runtime/money";
-import { and, desc, eq, inArray, isNotNull, isNull, type SQL } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, type SQL, sql } from "drizzle-orm";
 
 import {
   disputes,
+  emailSends,
   expiringCardAlerts,
   failedPayments,
   recoveredPayments,
@@ -179,62 +180,71 @@ export function readEventData(
   return READERS[family](db, accountId, origin, subjectId);
 }
 
-/** The newest subjects an event of this type would have named, so a tool being set up sees the account's own data. */
+/** The newest subjects an event of this type would have named, each at the time it happened, so a tool being set up sees
+ *  the account's own data. */
 export async function recentSubjects(db: Db, accountId: string, type: EventType, limit: number) {
-  const payments = (...where: (SQL | undefined)[]) =>
+  const { detectedAt, resolvedAt: closedAt } = failedPayments;
+  const payments = (status?: string, at: SQL<Date> = sql`${detectedAt}`.mapWith(detectedAt)) =>
     db
-      .select({ id: failedPayments.id, at: failedPayments.detectedAt })
+      .select({ id: failedPayments.id, at })
       .from(failedPayments)
       .where(
         and(
           byAccountActive(failedPayments.accountId, failedPayments.deletedAt, accountId),
           eq(failedPayments.isRenewalNoise, false),
-          ...where,
+          status === undefined ? undefined : eq(failedPayments.status, status),
         ),
       )
-      .orderBy(desc(failedPayments.detectedAt))
+      .orderBy(desc(at))
       .limit(limit);
-  const disputesIn = (...states: string[]) =>
-    db
-      .select({ id: disputes.id, at: disputes.createdAt })
+  const closed = sql<Date>`coalesce(${closedAt}, ${detectedAt})`.mapWith(detectedAt);
+  const disputesIn = (
+    state?: string,
+    happened?: typeof disputes.submittedAt | typeof disputes.resolvedAt,
+  ) => {
+    const at = sql<Date>`coalesce(${happened ?? null}, ${disputes.createdAt})`.mapWith(
+      disputes.createdAt,
+    );
+    return db
+      .select({ id: disputes.id, at })
       .from(disputes)
       .where(
         and(
           eq(disputes.accountId, accountId),
-          states.length > 0 ? inArray(disputes.state, states) : undefined,
+          state === undefined ? undefined : eq(disputes.state, state),
         ),
       )
-      .orderBy(desc(disputes.createdAt))
+      .orderBy(desc(at))
       .limit(limit);
+  };
   switch (type) {
     case "payment.failed":
       return payments();
-    case "payment.email_sent":
-      return payments(
-        inArray(
-          failedPayments.id,
-          db
-            .select({ id: recoverySteps.failedPaymentId })
-            .from(recoverySteps)
-            .where(
-              and(eq(recoverySteps.accountId, accountId), eq(recoverySteps.result, "email_sent")),
-            ),
-        ),
-      );
+    case "payment.email_sent": {
+      const at = sql<Date>`max(${emailSends.sentAt})`.mapWith(emailSends.createdAt);
+      return db
+        .select({ id: recoverySteps.failedPaymentId, at })
+        .from(emailSends)
+        .innerJoin(recoverySteps, eq(recoverySteps.id, emailSends.recoveryStepId))
+        .where(and(eq(emailSends.accountId, accountId), eq(emailSends.status, "sent")))
+        .groupBy(recoverySteps.failedPaymentId)
+        .orderBy(desc(at))
+        .limit(limit);
+    }
     case "payment.recovered":
-      return payments(eq(failedPayments.status, "recovered"));
+      return payments("recovered", closed);
     case "payment.unrecovered":
-      return payments(eq(failedPayments.status, "failed_unrecovered"));
+      return payments("failed_unrecovered", closed);
     case "payment.stopped":
-      return payments(eq(failedPayments.status, "cancelled"));
+      return payments("cancelled", closed);
     case "dispute.opened":
       return disputesIn();
     case "dispute.submitted":
-      return disputesIn("submitted");
+      return disputesIn("submitted", disputes.submittedAt);
     case "dispute.won":
-      return disputesIn("resolved_won");
+      return disputesIn("resolved_won", disputes.resolvedAt);
     case "dispute.lost":
-      return disputesIn("resolved_lost");
+      return disputesIn("resolved_lost", disputes.resolvedAt);
     case "card.expiring":
       return db
         .select({ id: expiringCardAlerts.id, at: expiringCardAlerts.createdAt })
@@ -250,7 +260,10 @@ export async function recentSubjects(db: Db, accountId: string, type: EventType,
         .limit(limit);
     case "customer.won_back":
       return db
-        .select({ id: winBackSequences.id, at: winBackSequences.createdAt })
+        .select({
+          id: winBackSequences.id,
+          at: sql<Date>`${winBackSequences.reactivatedAt}`.mapWith(winBackSequences.createdAt),
+        })
         .from(winBackSequences)
         .where(
           and(eq(winBackSequences.accountId, accountId), isNotNull(winBackSequences.reactivatedAt)),

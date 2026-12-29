@@ -1,15 +1,14 @@
 import { jsonResponse } from "@dustinedwards/site-runtime/http";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
-import { and, eq, like } from "drizzle-orm";
 
-import { getDb, integrations, type Db } from "~/db";
+import { getDb, type Db } from "~/db";
 import { appOrigin } from "~/lib/app-origin";
 import { summaryFigures } from "~/lib/stripe-app/objects.server";
 
 import { customerByEmail } from "./customer.server";
-import { slackChannel } from "./oauth.server";
+import { slackChannel, workspaceRemoved } from "./oauth.server";
 import { plain } from "./slack-message";
-import { findByExternalId, removeIntegration } from "./store.server";
+import { findByExternalId } from "./store.server";
 
 // What Slack sends us: the /foxhound command, and word that a workspace removed the app.
 
@@ -68,23 +67,12 @@ export async function slackCommand(env: Env, form: URLSearchParams): Promise<Res
   );
 }
 
-/** The workspace removed the app: its channels take nothing more. */
-async function removeWorkspace(db: Db, team: string): Promise<void> {
-  const rows = await db
-    .select({ id: integrations.id, accountId: integrations.accountId })
-    .from(integrations)
-    .where(
-      and(eq(integrations.kind, "slack"), like(integrations.externalId, slackChannel(team, "%"))),
-    );
-  for (const { id, accountId } of rows) await removeIntegration(db, accountId, id);
-}
-
 export async function slackEvent(
   env: Env,
   body: { type?: string; challenge?: string; team_id?: string; event?: { type?: string } },
 ): Promise<Response> {
   if (body.type === "url_verification") return jsonResponse({ challenge: body.challenge });
   if (body.event?.type === "app_uninstalled" && body.team_id)
-    await removeWorkspace(getDb(env), body.team_id);
+    await workspaceRemoved(env, getDb(env), "slack", body.team_id);
   return new Response(null);
 }
