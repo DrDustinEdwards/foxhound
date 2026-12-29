@@ -117,6 +117,10 @@ export async function action({ request, context }: Route.ActionArgs) {
     if (result.deauthorizeError) {
       warning =
         "Disconnected. Revoking access at Stripe did not complete, so check your Stripe dashboard.";
+    } else if (live.kind === "app") {
+      // Only Stripe can remove an installed app; Foxhound has dropped its own access.
+      warning =
+        "Disconnected here. The Foxhound app is still installed in your Stripe account: uninstall it in your Stripe dashboard to remove it there.";
     }
   } catch (err) {
     // Carries no form values beyond the id.

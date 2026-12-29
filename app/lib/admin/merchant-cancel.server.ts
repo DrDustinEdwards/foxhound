@@ -209,9 +209,13 @@ export async function findLiveConnection(
   db: Db,
   accountId: string,
   connectionId: string,
-): Promise<{ id: string; stripeUserId: string } | null> {
+): Promise<{ id: string; stripeUserId: string; kind: "oauth" | "app" } | null> {
   const rows = await db
-    .select({ id: stripeConnections.id, stripeUserId: stripeConnections.stripeUserId })
+    .select({
+      id: stripeConnections.id,
+      stripeUserId: stripeConnections.stripeUserId,
+      kind: stripeConnections.kind,
+    })
     .from(stripeConnections)
     .where(
       and(

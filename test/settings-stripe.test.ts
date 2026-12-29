@@ -121,4 +121,12 @@ describe("stripe disconnect", () => {
     expect(res.data.ok).toBe(true);
     expect(res.data.warning).toContain("Revoking access at Stripe did not complete");
   });
+
+  it("disconnecting a Stripe App install says the app is still installed at Stripe", async () => {
+    seedConnection("c_mine", ACTIVE);
+    sqlite.prepare("UPDATE stripe_connections SET kind = 'app' WHERE id = 'c_mine'").run();
+    const res = (await post({ _action: "disconnect-stripe", connectionId: "c_mine" })) as Answer;
+    expect(disconnectedAt("c_mine")).not.toBeNull();
+    expect(res.data.warning).toContain("still installed in your Stripe account");
+  });
 });
