@@ -24,6 +24,20 @@ vi.mock("~/lib/money/execute", async () => ({
     () => harness.seen,
   ),
 }));
+// Stripe's word on each invoice, for the list's own check.
+const invoices = vi.hoisted(() => ({ status: {} as Record<string, string> }));
+vi.mock("~/lib/stripe/connection-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/stripe/connection-client")>()),
+  reachConnection: async () => ({
+    invoices: {
+      retrieve: async (id: string) => {
+        const status = invoices.status[id] ?? "open";
+        if (status === "unreadable") throw new Error("stripe is down");
+        return { id, status };
+      },
+    },
+  }),
+}));
 // No model: every email is the step's own template.
 vi.mock("~/lib/ai/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/lib/ai/client")>()),
@@ -67,6 +81,7 @@ beforeEach(async () => {
   harness.seen = new Set();
   harness.sent = [];
   harness.failSends = false;
+  invoices.status = {};
   addAccount(sqlite, { id: ACCOUNT, liveSendsEnabled: true });
   addConnection(sqlite, {
     id: "c1",
@@ -149,6 +164,22 @@ describe("one email for everything due", () => {
 
     await tick();
     expect(harness.sent).toHaveLength(1);
+  });
+
+  it("lists only what Stripe still says is owed, and nothing it could not read", async () => {
+    await owe("a", 1.1);
+    await owe("b", 1.05);
+    await owe("c", 1.05);
+    await owe("d", 1.05);
+    invoices.status = { in_c: "paid", in_d: "unreadable" };
+    await tick();
+
+    // The oldest payment's email; the paid and the unread payment keep their own.
+    const { html } = harness.sent[0];
+    expect(html).toContain("Plan b: $10.00");
+    expect(html).toContain("$20.00 is due in total");
+    expect(html).not.toContain("Plan c");
+    expect(html).not.toContain("Plan d");
   });
 
   it("a payment with no email of its own soon is listed, and keeps its schedule", async () => {
@@ -274,6 +305,7 @@ describe("the click", () => {
 describe("withAlsoDue", () => {
   const line = (over = {}) => ({
     failedPaymentId: "b",
+    invoiceId: "in_b",
     kind: "invoice",
     amountCents: 500,
     currency: "usd",

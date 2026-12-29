@@ -5,6 +5,7 @@ import { BUSINESS_ADDRESS } from "@dustinedwards/site-runtime/business";
 import { accounts, type Db, failedPayments, getDb, recoverySteps, stripeConnections } from "~/db";
 import { senderNameOrAccountName, verifiedSender } from "~/lib/stripe/connections.server";
 import { queryRunnableStep, type DueStepRow } from "~/lib/cron/due-steps";
+import { loadOwedAlsoDue } from "~/lib/cron/email-guard";
 import {
   executeEmailStep,
   type EmailStepContext,
@@ -101,6 +102,6 @@ export function triggerDepsFor(env: Env, db: Db): TriggerDeps {
   return {
     loadStep: (accountId, stepId) => queryRunnableStep(db, accountId, stepId),
     runRetry: (ctx) => executeRetryStep(env, ctx),
-    runEmail: (ctx) => executeEmailStep(env, ctx),
+    runEmail: (ctx) => executeEmailStep(env, ctx, { alsoDue: loadOwedAlsoDue }),
   };
 }

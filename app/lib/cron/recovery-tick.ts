@@ -7,7 +7,7 @@ import { executeEmailStep, type EmailStepContext } from "~/lib/engine/execute-st
 import { executeRetryStep, type RetryStepContext } from "~/lib/engine/retry-step";
 import { stepAction } from "~/lib/engine/step-runner";
 import { sendSequenceCompleteNotification } from "~/lib/recovery/sequence-complete-notification.server";
-import { holdUnowedEmail } from "./email-guard";
+import { holdUnowedEmail, loadOwedAlsoDue } from "./email-guard";
 import { startWaitingOneTimeSequences } from "./one-time-waiting";
 import type { CronJobResult } from "./run";
 import {
@@ -155,7 +155,9 @@ export async function runRecoveryTick(
   cronRunId: string | null = null,
 ): Promise<CronJobResult> {
   const query = deps.query ?? queryDueRecoverySteps;
-  const runEmail = deps.runEmail ?? executeEmailStep;
+  const runEmail =
+    deps.runEmail ??
+    ((e: Env, ctx: EmailStepContext) => executeEmailStep(e, ctx, { alsoDue: loadOwedAlsoDue }));
   const holdEmail = deps.holdEmail ?? holdUnowedEmail;
   const flipExhausted = deps.flipExhausted ?? flipExhaustedSequences;
   const startWaiting = deps.startWaiting ?? startWaitingOneTimeSequences;

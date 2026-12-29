@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import type Stripe from "stripe";
 
-import { getDb, recoverySteps } from "~/db";
+import { getDb, recoverySteps, stripeConnections } from "~/db";
 import { resolveCheckoutDestination } from "~/lib/card-update/checkout-destination";
 import { CLOSED_STATUSES } from "~/lib/card-update/payment-intent-state";
 import { SEND_MAX_ATTEMPTS } from "~/lib/constants";
@@ -16,12 +16,14 @@ import {
   EMAIL_SKIPPED_UNCONFIRMED,
 } from "~/lib/recovery/step-state";
 import { canReachConnection, reachConnection } from "~/lib/stripe/connection-client";
+import { connectionCredentialColumns } from "~/lib/stripe/connections.server";
 import { findSettlingPayment, PAYING_CHARGE, settlementOf } from "~/lib/webhooks/one-time-reads";
 import { storeOrderOf } from "~/lib/webhooks/store-order";
 import { type PaidPayment, recordSettlement } from "~/lib/webhooks/recovery-write";
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 
 import { type DueStepRow, stepPendingCondition } from "./due-steps";
+import { loadAlsoDue } from "./due-together";
 
 export type Verdict =
   /** Still owed, and the customer has somewhere to pay it. */
@@ -147,3 +149,34 @@ export async function holdUnowedEmail(env: Env, row: DueStepRow, now: Date): Pro
   }
   return true;
 }
+
+/**
+ * loadAlsoDue, less every payment Stripe no longer says is owed: only the carrying payment passes holdUnowedEmail, and
+ * a late or lost event must not put a paid or voided invoice in the list. One that cannot be read is left out too, for
+ * its own email and that email's own check.
+ */
+export const loadOwedAlsoDue: typeof loadAlsoDue = async (env, payment, key, now) => {
+  const others = await loadAlsoDue(env, payment, key, now);
+  if (others.length === 0) return others;
+  try {
+    const [connection] = await getDb(env)
+      .select(connectionCredentialColumns)
+      .from(stripeConnections)
+      .where(eq(stripeConnections.id, key.stripeConnectionId))
+      .limit(1);
+    if (!canReachConnection(connection)) return [];
+    const stripe = await reachConnection(env, connection);
+    const owed = await Promise.all(
+      others.map((other) =>
+        readInvoice(stripe, other.invoiceId).then(
+          (verdict) => verdict.is === "owed",
+          () => false,
+        ),
+      ),
+    );
+    return others.filter((_, i) => owed[i]);
+  } catch (err) {
+    logEvent("payment_status_read_failed", { error: errorMessage(err) }, { level: "error" });
+    return [];
+  }
+};

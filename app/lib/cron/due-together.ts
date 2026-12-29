@@ -24,6 +24,7 @@ const COVER_WINDOW_MS = 3 * DAY_MS;
 
 export interface AlsoDuePayment {
   failedPaymentId: string;
+  invoiceId: string;
   kind: string;
   amountCents: number;
   currency: string;
@@ -43,6 +44,7 @@ export async function loadAlsoDue(
   const others = await db
     .select({
       failedPaymentId: failedPayments.id,
+      invoiceId: failedPayments.stripeInvoiceId,
       kind: failedPayments.kind,
       amountCents: failedPayments.amountCents,
       currency: failedPayments.currency,
