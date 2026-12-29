@@ -128,11 +128,14 @@ export type LiveAttachment =
 /**
  * Searches the WHOLE table; `heldAccountIds` only decides how the answer is reported. LIVE ONLY, matching
  * `stripe_connections_live_stripe_account_uq`: a disconnected history row must not refuse a reconnect.
+ * `grantOnly` counts only a Connect connection, for the callers deciding whether the Connect grant is still in
+ * use: a Stripe App install on the same Stripe account does not use it.
  */
 export async function findLiveAttachment(
   db: Db,
   stripeUserId: string,
   heldAccountIds: string[],
+  { grantOnly = false }: { grantOnly?: boolean } = {},
 ): Promise<LiveAttachment> {
   const rows = await db
     .select({ accountId: stripeConnections.accountId })
@@ -141,6 +144,7 @@ export async function findLiveAttachment(
       and(
         eq(stripeConnections.stripeUserId, stripeUserId),
         isNull(stripeConnections.disconnectedAt),
+        grantOnly ? eq(stripeConnections.kind, "oauth") : undefined,
       ),
     )
     .limit(1);

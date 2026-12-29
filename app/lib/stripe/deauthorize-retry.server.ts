@@ -126,7 +126,10 @@ export async function retryFailedDeauthorizations(
       result.appInstalls += 1;
       continue;
     }
-    if ((await findLiveAttachment(db, row.stripeUserId, [])).status !== "unattached") {
+    if (
+      (await findLiveAttachment(db, row.stripeUserId, [], { grantOnly: true })).status !==
+      "unattached"
+    ) {
       await clearPending(db, row.id);
       result.superseded += 1;
       continue;

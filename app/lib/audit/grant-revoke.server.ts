@@ -60,7 +60,7 @@ export async function revokeAuditGrant(
   env: Env,
   stripeAccountId: string,
 ): Promise<AuditGrantRevokeOutcome> {
-  const live = await findLiveAttachment(getDb(env), stripeAccountId, []);
+  const live = await findLiveAttachment(getDb(env), stripeAccountId, [], { grantOnly: true });
   if (live.status !== "unattached") return "skipped_live_connection";
   const result = await deauthorizeConnectedAccount(env, stripeAccountId);
   return result.ok ? "revoked" : "failed";

@@ -100,14 +100,14 @@ describe("cancelMerchant disconnects by account", () => {
 });
 
 describe("the merchant page's pause and exempt toggles", () => {
-  async function post(fields: Record<string, string>) {
+  async function post(fields: Record<string, string>, pauseReason = "manual") {
     const { sqlite, db } = createInMemoryDb();
     harness.db = db;
     addAccount(sqlite, {
       id: "acc_1",
       billingExempt: true,
       processingPaused: true,
-      pauseReason: "manual",
+      pauseReason,
     });
     const c = new RouterContextProvider();
     c.set(cloudflareContext, { env: {} as Env, ctx: {} as ExecutionContext });
@@ -124,8 +124,10 @@ describe("the merchant page's pause and exempt toggles", () => {
       params: { id: "acc_1" },
     })) as { data: { ok: boolean } };
     const audit = sqlite.prepare("SELECT action FROM admin_audit_log").all();
+    held = sqlite.prepare("SELECT processing_paused, pause_reason FROM accounts").get();
     return { ok: result.data.ok, audit };
   }
+  let held: unknown;
 
   it.each([
     ["toggle-billing-exempt", "nextExempt"],
@@ -139,6 +141,15 @@ describe("the merchant page's pause and exempt toggles", () => {
     ["toggle-processing-paused", "nextPaused"],
   ])("%s with no value changes nothing", async (intent, field) => {
     expect(await post({ intent, [field]: "" })).toEqual({ ok: false, audit: [] });
+  });
+
+  it("keeps a braked merchant paused as a person's pause in one write, and leaves a person's pause alone", async () => {
+    expect(await post({ intent: "hold-after-release" }, "brake")).toEqual({
+      ok: true,
+      audit: [{ action: "merchant.processing.pause" }],
+    });
+    expect(held).toEqual({ processing_paused: 1, pause_reason: "manual" });
+    expect(await post({ intent: "hold-after-release" })).toEqual({ ok: true, audit: [] });
   });
 
   it("a real change writes its audit row", async () => {

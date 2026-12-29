@@ -27,7 +27,11 @@ import {
   getMerchantDetail,
   listAdjustmentCurrencies,
 } from "~/lib/admin/merchants.server";
-import { setBillingExempt, setProcessingPaused } from "~/lib/admin/merchant-controls.server";
+import {
+  holdAfterRelease,
+  setBillingExempt,
+  setProcessingPaused,
+} from "~/lib/admin/merchant-controls.server";
 import { merchantCancelHref } from "~/lib/admin/merchants";
 import { adminContext } from "~/lib/admin/context";
 import { createAdjustment } from "~/lib/billing/adjustment";
@@ -114,6 +118,19 @@ export async function action({ context, request, params }: Route.ActionArgs) {
       actorEmail: auth.email,
       action: nextPaused ? "merchant.processing.pause" : "merchant.processing.resume",
       metadata: { accountId },
+    });
+    return data<ActionResult>({ ok: true });
+  }
+
+  // A brake-paused merchant kept paused for its own reasons, in one write: resuming it first and pausing it again
+  // would let a run reach it in between.
+  if (intent === "hold-after-release") {
+    if (!target.processingPaused || target.pauseReason !== PAUSE_REASON_BRAKE)
+      return data<ActionResult>({ ok: true });
+    await holdAfterRelease(db, accountId, {
+      actorEmail: auth.email,
+      action: "merchant.processing.pause",
+      metadata: { accountId, heldAfterRelease: true },
     });
     return data<ActionResult>({ ok: true });
   }
@@ -334,8 +351,11 @@ export default function AdminMerchantDetail({ loaderData, actionData }: Route.Co
               The global emergency brake paused this account, not a person. Resuming here takes it
               off the brake&apos;s books for good, and a later Release will leave it alone. Pausing
               it again while the brake still holds it keeps the brake marker, so that pause will NOT
-              survive the next Release. To hold this merchant for its own reasons, resume it first,
-              then pause it.
+              survive the next Release.
+              <Form method="post">
+                <input type="hidden" name="intent" value="hold-after-release" />
+                <ActionButton>Keep paused after Release</ActionButton>
+              </Form>
             </Banner>
           ) : null}
         </div>

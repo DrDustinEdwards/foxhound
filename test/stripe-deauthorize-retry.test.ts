@@ -73,6 +73,24 @@ describe("the Stripe deauthorize retry", () => {
     expect(await pendingOf("sc_a")).toBeNull();
   });
 
+  it("revokes although a Stripe App install of the same Stripe account is live: the install does not use the grant", async () => {
+    await disconnectConnection(ENV, "acct_a", SC_A, { deauthorize: failing });
+    addConnection(sqlite, {
+      id: "sc_app",
+      accountId: "acct_b",
+      stripeUserId: "acct_1Sample",
+      kind: "app",
+    });
+
+    const calls: string[] = [];
+    const result = await retryFailedDeauthorizations(ENV, db, async (_env, stripeUserId) => {
+      calls.push(stripeUserId);
+      return { ok: true };
+    });
+    expect(calls).toEqual(["acct_1Sample"]);
+    expect(result).toMatchObject({ revoked: 1, superseded: 0 });
+  });
+
   it("never calls the Connect revoke for a Stripe App install, and clears one that was queued", async () => {
     await db
       .update(stripeConnections)

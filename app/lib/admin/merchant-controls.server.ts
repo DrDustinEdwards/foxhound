@@ -2,7 +2,7 @@ import { and, eq, exists, isNull, notExists, sql, type SQL } from "drizzle-orm";
 import { buildAdminAuditLogInsert, type LogAdminActionInput } from "~/lib/admin/audit.server";
 import type { MoneyWriteBatch } from "~/db/money-write";
 import { type Db, accounts, billingExemptionPeriods, getDb } from "~/db";
-import { PAUSE_REASON_MANUAL } from "~/lib/admin/brake";
+import { PAUSE_REASON_BRAKE, PAUSE_REASON_MANUAL } from "~/lib/admin/brake";
 import { executeMoneyWrite } from "~/lib/money/execute";
 
 /**
@@ -140,6 +140,24 @@ export async function setProcessingPaused(
   audit?: LogAdminActionInput,
 ): Promise<void> {
   await withAudit(db, buildSetProcessingPaused(db, accountId, paused), audit);
+}
+
+/** Makes the brake's pause a person's, so a Release leaves the merchant paused. Nothing moves unless the brake holds it. */
+export async function holdAfterRelease(
+  db: Db,
+  accountId: string,
+  audit: LogAdminActionInput,
+): Promise<boolean> {
+  const held = and(
+    eq(accounts.processingPaused, true),
+    eq(accounts.pauseReason, PAUSE_REASON_BRAKE),
+  ) as SQL;
+  const rows = await withAudit(
+    db,
+    buildSetProcessingPaused(db, accountId, true, PAUSE_REASON_MANUAL, held),
+    audit,
+  );
+  return rows.length > 0;
 }
 
 /**
