@@ -544,7 +544,7 @@ describe("resend", () => {
   it("one page's press mails once: its token reaches the send, and a repeat submit adds no timeline step", async () => {
     const { sqlite, db } = seed({ steps: [SENT_EMAIL] });
     const sent: ResendSendInput[] = [];
-    const token = "0b9c2a1e-5d6f-4a7b-8c9d-0e1f2a3b4c5d";
+    const token = "1798000000000";
     await dispatchManualAction(resendReq(db, sqlite, fakeSend({}, sent), [], { token }));
     await dispatchManualAction(resendReq(db, sqlite, fakeSend({}, sent), [], { token: "x" }));
     expect(sent.map((s) => s.press)).toEqual([token, null]);

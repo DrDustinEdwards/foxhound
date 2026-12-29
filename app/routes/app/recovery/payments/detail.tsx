@@ -113,7 +113,6 @@ export async function loader({ context, params }: Route.LoaderArgs) {
     steps,
     nextStepLabel,
     nextStepId: next?.id ?? null,
-    resendToken: crypto.randomUUID(),
     canResend,
     nowMs,
     prediction,
@@ -274,7 +273,6 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
     openDisputes,
     nextStepLabel,
     nextStepId,
-    resendToken,
     customerLink,
     canResend,
     nowMs,
@@ -312,7 +310,7 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
     hidden: (a.intent === "trigger" && nextStepId
       ? { step: nextStepId }
       : a.intent === "resend"
-        ? { token: resendToken }
+        ? { token: String(nowMs) }
         : {}) as Record<string, string>,
   }));
 

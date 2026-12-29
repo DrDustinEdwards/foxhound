@@ -36,7 +36,7 @@ export interface ResendSendInput {
   subject: string;
   bodyHtml: string;
   now: Date;
-  /** The page's one-time token for this press, or null (a bulk action): then each submit is its own send. */
+  /** The page's token for this press, or null (a bulk action): then each submit is its own send. */
   press: string | null;
 }
 

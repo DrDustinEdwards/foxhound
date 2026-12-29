@@ -119,7 +119,7 @@ export interface ManualActionRequest {
   note?: unknown;
   /** Untrusted form value: the step the Trigger button named. Absent from a bulk action, which runs whatever is next. */
   step?: unknown;
-  /** Untrusted form value: the page's one-time token for Resend, so one page's press mails once however often it is submitted. */
+  /** Untrusted form value: the time the page was loaded, the Resend button's token, so one page's press mails once however often it is submitted. */
   token?: unknown;
   commit: ManualActionCommit;
   trigger: TriggerDeps;
@@ -208,7 +208,8 @@ async function markRecovered(
   return { ok: true, intent: "mark_recovered" };
 }
 
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+/** The page's load time in milliseconds, which is what the Resend button carries. */
+const PAGE_TOKEN = /^\d{12,14}$/;
 
 /** Through the same send path the engine uses. */
 async function resendLastEmail(
@@ -237,7 +238,7 @@ async function resendLastEmail(
       subject,
       bodyHtml,
       now,
-      press: typeof req.token === "string" && UUID.test(req.token) ? req.token : null,
+      press: typeof req.token === "string" && PAGE_TOKEN.test(req.token) ? req.token : null,
     });
   } catch (err) {
     console.error("manual action resend: send failed", err);
