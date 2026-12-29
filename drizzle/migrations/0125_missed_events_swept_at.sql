@@ -1,0 +1,1 @@
+ALTER TABLE `stripe_connections` ADD `missed_events_swept_at` integer;

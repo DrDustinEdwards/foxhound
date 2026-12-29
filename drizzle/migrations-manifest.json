@@ -122,6 +122,7 @@
     "0121_integrations.sql": "409202c76b59bf4f49fc30085e1ced3f66c587f4b59cdcc2c4125a9a76daa8ed",
     "0122_mcp_calls_retention.sql": "24b238067d72bd387fcc80504e47f695be8c872530f8af6474e78d6f9eee47a7",
     "0123_line_item_matches_invoice.sql": "8068cbcffda30f70eca474bff7515055e5e9dc2487ee7bf3499797afe3243d3b",
-    "0124_money_write_keys.sql": "0e7d4f9387532723873f47be037c988a717254dab5fb024e135a93503111ef39"
+    "0124_money_write_keys.sql": "0e7d4f9387532723873f47be037c988a717254dab5fb024e135a93503111ef39",
+    "0125_missed_events_swept_at.sql": "39b482a28daee01924343baa3edf612f41a1d235e249e15a21ecf1302ce0b05c"
   }
 }
