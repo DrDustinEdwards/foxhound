@@ -11,7 +11,7 @@ import type { DisputeContextColumns } from "~/lib/disputes/triage";
 import { buildWebhookClaim, type WebhookClaimInput } from "./batches";
 
 /** A replay or second dispute event is a no-op. */
-function buildDisputedAtStamp(db: Db, accountId: string, failedPaymentId: string, at: Date) {
+export function buildDisputedAtStamp(db: Db, accountId: string, failedPaymentId: string, at: Date) {
   return [
     // A dispute landing BEFORE the recovery row is read by buildRecoveryBatch.
     db

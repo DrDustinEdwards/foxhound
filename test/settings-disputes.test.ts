@@ -1,8 +1,8 @@
 import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { addAccount } from "./helpers/seed";
-import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount, addFailedPayment } from "./helpers/seed";
+import { commitBatch, createInMemoryDb } from "./helpers/inmemory-db";
 
 // Dispute settings: the writer (with who opted in to auto-submit) and the disputes switch.
 
@@ -13,12 +13,20 @@ vi.mock("~/db", async (importOriginal) => ({
   getDb: () => harness.db,
 }));
 
-// Dispute intake's money write, recorded rather than sent to the Durable Object.
+// Dispute intake's money write, recorded and run here rather than sent to the Durable Object.
 vi.mock("~/lib/money/execute", () => ({
   executeMoneyWrite: async (_env: unknown, write: { build: (db: unknown) => unknown[] }) => {
-    harness.moneyWrites.push(write.build(harness.db));
-    return { applied: true };
+    const batch = write.build(harness.db);
+    harness.moneyWrites.push(batch);
+    return commitBatch(sqlite, batch);
   },
+}));
+
+const credited = vi.hoisted(() => [] as unknown[]);
+vi.mock("~/lib/billing/credit-note", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/billing/credit-note")>()),
+  issueCreditNoteForEvidence: async (_env: unknown, evidence: unknown) =>
+    void credited.push(evidence),
 }));
 
 const { applyDisputeSettings, applyDisputesEnabled, DISPUTE_PRODUCT_DESCRIPTION_ERROR } =
@@ -132,5 +140,49 @@ describe("the disputes switch: off means intake creates no dispute", () => {
     expect(await importDisputeFromStripe({} as Env, "a1", "dp_1", new Date())).toEqual({
       status: "disputes_disabled",
     });
+  });
+
+  it("off: a chargeback on a recovered payment still marks it disputed, so its fee stops", async () => {
+    await applyDisputesEnabled(db, "a1", { enabled: false });
+    addFailedPayment(sqlite, {
+      id: "fp_1",
+      accountId: "a1",
+      kind: "payment",
+      stripeInvoiceId: "pi_1",
+      status: "recovered",
+    });
+    sqlite
+      .prepare(
+        "INSERT INTO recovered_payments (id, account_id, failed_payment_id, recovered_at, amount_cents, currency, recovery_method, attribution_kind) VALUES ('rp_1', 'a1', 'fp_1', 1, 5000, 'usd', 'retry', 'foxhound_retry')",
+      )
+      .run();
+    const outcome = await handleStampDispute(
+      {
+        env: {} as Env,
+        accountId: "a1",
+        connectionId: "c1",
+        claim: {
+          stripeEventId: "evt_2",
+          eventType: "charge.dispute.created",
+          accountId: "a1",
+          receivedAt: new Date(1000),
+          payload: {},
+        },
+        idempotencyKey: "evt_2",
+      } as never,
+      {
+        kind: "stamp_dispute",
+        stripeDisputeId: "dp_2",
+        chargeId: "ch_2",
+        paymentIntentId: "pi_1",
+        createdAt: new Date(2000),
+      } as never,
+    );
+    expect(outcome).toEqual({ status: "ignored", reason: "disputes_disabled" });
+    expect(
+      sqlite.prepare("SELECT disputed_at AS d FROM recovered_payments WHERE id = 'rp_1'").get(),
+    ).toEqual({ d: 2000 });
+    expect(sqlite.prepare("SELECT count(*) AS n FROM disputes").get()).toEqual({ n: 0 });
+    expect(credited).toEqual([{ recoveredPaymentId: "rp_1" }]);
   });
 });
