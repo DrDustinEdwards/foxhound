@@ -28,9 +28,7 @@ function foxhound_wc_metadata( $metadata, $order = null ) {
 	if ( ! is_array( $metadata ) || ! $order instanceof WC_Order ) {
 		return $metadata;
 	}
-	// The store's address is written one way on every payment, so two payments for one order match.
 	$added = array(
-		'site_url'         => foxhound_wc_https( get_site_url() ),
 		'foxhound_pay_url' => foxhound_wc_https( $order->get_checkout_payment_url() ),
 		// Unlike the order number, no other plugin rewrites it: the key this plugin later finds the payments by.
 		'foxhound_order'   => $order->get_order_key(),
@@ -44,10 +42,11 @@ function foxhound_wc_metadata( $metadata, $order = null ) {
 			return '' !== $value && strlen( $value ) <= 500;
 		}
 	);
-	// The Stripe plugin's own order number wins where it wrote one.
-	if ( ! array_key_exists( 'order_id', $metadata ) ) {
-		$added['order_id'] = (string) $order->get_id();
-	}
+	// The Stripe plugin's own order number and store address win where it wrote them: its webhooks may check them.
+	$metadata += array(
+		'order_id' => (string) $order->get_id(),
+		'site_url' => foxhound_wc_https( get_site_url() ),
+	);
 	$metadata = array_merge( $metadata, $added );
 
 	// Payment Plugins lists the cart's products until the keys run out. The products make room.

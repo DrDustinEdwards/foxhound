@@ -132,14 +132,15 @@ function foxhound_wc_open_ids( $payments ) {
 
 // It does not record the mode an order was paid in, so both configured keys are asked.
 function foxhound_wc_close_woocommerce( WC_Order $order ) {
-	$ok = true;
+	$ok       = true;
+	$settings = WC_Stripe_Helper::get_stripe_settings();
 	try {
-		foreach ( array( 'test', 'live' ) as $mode ) {
-			WC_Stripe_API::set_secret_key_for_mode( $mode );
-			// Never connected in this mode: it made no payment to cancel.
-			if ( ! WC_Stripe_API::get_secret_key() ) {
+		foreach ( array( 'test' => 'test_secret_key', 'live' => 'secret_key' ) as $mode => $setting ) {
+			// Never connected in this mode: it made no payment to cancel. An empty key would be swapped for the other's.
+			if ( empty( $settings[ $setting ] ) ) {
 				continue;
 			}
+			WC_Stripe_API::set_secret_key_for_mode( $mode );
 			$found = WC_Stripe_API::retrieve( 'payment_intents/search?limit=100&query=' . rawurlencode( foxhound_wc_search( $order ) ) );
 			if ( is_wp_error( $found ) || ! isset( $found->data ) ) {
 				$ok = false;
@@ -178,15 +179,14 @@ function foxhound_wc_close_paymentplugins( WC_Order $order ) {
 	return $ok;
 }
 
+// Its own client for the mode the order was paid in: the gateway's keeps one mode for the whole request.
 function foxhound_wc_close_funnelkit( WC_Order $order ) {
-	$gateways = WC()->payment_gateways()->payment_gateways();
-	if ( empty( $gateways['fkwcs_stripe'] ) ) {
+	$mode = $order->get_meta( '_fkwcs_payment_mode' ) ?: get_option( 'fkwcs_mode', 'test' );
+	$key  = get_option( 'live' === $mode ? 'fkwcs_secret_key' : 'fkwcs_test_secret_key' );
+	if ( ! $key ) {
 		return true;
 	}
-	$client = $gateways['fkwcs_stripe']->set_client_by_order_payment_mode( $order );
-	if ( ! $client ) {
-		return true;
-	}
+	$client = new \FKWCS\Gateway\Stripe\Client( apply_filters( 'fkwcs_api_client_secret', $key ) );
 	$found  = $client->payment_intents(
 		'search',
 		array(
