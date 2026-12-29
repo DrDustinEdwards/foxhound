@@ -7,6 +7,8 @@
 // audit is more access than the audit needs, so Foxhound revokes it itself once
 // the grant cookie's life (AUDIT_TOKEN_TTL_SECONDS) is over.
 
+import { logEvent } from "@dustinedwards/site-runtime/log";
+
 import { getDb } from "~/db";
 import { AUDIT_TOKEN_TTL_SECONDS } from "~/lib/stripe/constants";
 import { deauthorizeConnectedAccount } from "~/lib/stripe/connect";
@@ -89,10 +91,10 @@ export async function processAuditGrantRevokeMessage(
   // Not dropped: a read_write grant would stay on a stranger's Stripe account with nothing left to revoke it.
   const round = (message.round ?? 0) + 1;
   if (round > REVOKE_ROUNDS) {
-    console.error(`audit grant revoke: still failing after ${REVOKE_ROUNDS} rounds, giving up`);
+    logEvent("audit_grant_revoke_gave_up", { rounds: REVOKE_ROUNDS }, { level: "error" });
     return "ack";
   }
-  console.error(`audit grant revoke: failed, queued again (round ${round})`);
+  logEvent("audit_grant_revoke_queued_again", { round }, { level: "error" });
   try {
     await env.AUDIT_QUEUE.send({ ...message, round } satisfies AuditGrantRevokeMessage, {
       delaySeconds: REVOKE_AGAIN_SECONDS,

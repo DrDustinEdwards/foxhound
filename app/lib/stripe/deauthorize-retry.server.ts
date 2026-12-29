@@ -4,6 +4,7 @@
 
 import { and, eq, isNotNull } from "drizzle-orm";
 import { inList } from "@dustinedwards/site-runtime/d1";
+import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 
 import { type Db, getDb, stripeConnections } from "~/db";
 
@@ -57,7 +58,11 @@ export async function revokeDisconnectedGrants(
     if (result.ok) {
       // A stamp left behind only makes the cron revoke again.
       await clearPending(getDb(env), c.id).catch((err) =>
-        console.error(`could not clear the deauthorize stamp for connection ${c.id}:`, err),
+        logEvent(
+          "deauthorize_stamp_not_cleared",
+          { connectionId: c.id, error: errorMessage(err) },
+          { level: "error" },
+        ),
       );
       continue;
     }
