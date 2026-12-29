@@ -97,9 +97,10 @@ export async function loader({ context, params }: Route.LoaderArgs) {
         () => null,
       )
     : null;
-  // For the merchant to send by hand: a test account mails no one, so this is the only way to that page there.
+  // For the merchant to send by hand: a test account mails no one, so this is the only way to that page there. Never
+  // for an admin viewing as the merchant: the link is a working credential for the customer's card page.
   const customerLink =
-    detail.failedPayment.status === "active" && !auth.isDemo
+    detail.failedPayment.status === "active" && !auth.isDemo && !auth.viewingAs
       ? `${appOrigin(env)}${CARD_UPDATE_PATH}/${await signCardUpdateToken(env, {
           failedPaymentId: detail.failedPayment.id,
           accountId,

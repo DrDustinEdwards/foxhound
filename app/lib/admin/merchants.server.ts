@@ -232,9 +232,36 @@ export async function getMerchantFigures(db: Db, nowMs: number): Promise<Merchan
   };
 }
 
+// NAMED COLUMNS ONLY: the admin page's loader returns these rows to the browser, and the whole rows carry the sealed
+// Stripe token of each connection and the account's Slack webhook URL.
+const DETAIL_ACCOUNT = {
+  id: accounts.id,
+  name: accounts.name,
+  currency: accounts.currency,
+  createdAt: accounts.createdAt,
+  cancelledAt: accounts.cancelledAt,
+  billingExempt: accounts.billingExempt,
+  processingPaused: accounts.processingPaused,
+  pauseReason: accounts.pauseReason,
+  notificationEmail: accounts.notificationEmail,
+  platformStripeCustomerId: accounts.platformStripeCustomerId,
+  slackWebhookConfigured: sql<number>`${accounts.slackWebhookUrl} is not null`.mapWith(Boolean),
+};
+const DETAIL_CONNECTION = {
+  id: stripeConnections.id,
+  name: stripeConnections.name,
+  stripeUserId: stripeConnections.stripeUserId,
+  isPrimary: stripeConnections.isPrimary,
+  connectedAt: stripeConnections.connectedAt,
+  disconnectedAt: stripeConnections.disconnectedAt,
+};
+
 export interface MerchantDetail {
-  account: typeof accounts.$inferSelect;
-  connections: Array<typeof stripeConnections.$inferSelect>;
+  account: Pick<
+    typeof accounts.$inferSelect,
+    Exclude<keyof typeof DETAIL_ACCOUNT, "slackWebhookConfigured">
+  > & { slackWebhookConfigured: boolean };
+  connections: Array<Pick<typeof stripeConnections.$inferSelect, keyof typeof DETAIL_CONNECTION>>;
   recoveryActivity: {
     activeCount: number;
     recoveredCount: number;
@@ -269,13 +296,20 @@ export async function listAdjustmentCurrencies(db: Db, accountId: string): Promi
 }
 
 export async function getMerchantDetail(db: Db, accountId: string): Promise<MerchantDetail | null> {
-  const accountRows = await db.select().from(accounts).where(eq(accounts.id, accountId)).limit(1);
+  const accountRows = await db
+    .select(DETAIL_ACCOUNT)
+    .from(accounts)
+    .where(eq(accounts.id, accountId))
+    .limit(1);
   const account = accountRows[0];
   if (!account) return null;
 
   const [connections, activeCount, recoveredCount, allDisputes, recentInvoices] = await Promise.all(
     [
-      db.select().from(stripeConnections).where(eq(stripeConnections.accountId, accountId)),
+      db
+        .select(DETAIL_CONNECTION)
+        .from(stripeConnections)
+        .where(eq(stripeConnections.accountId, accountId)),
       countRows(
         db,
         failedPayments,

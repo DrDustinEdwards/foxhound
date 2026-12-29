@@ -12,6 +12,8 @@ export function merchantContext(o: {
   isAdmin?: boolean;
   env?: Env | (() => Env);
   other?: { accountId: string; accountName: string }[];
+  /** An admin's read-only view of this merchant. */
+  viewingAs?: boolean;
 }): never {
   const accountName = o.accountName ?? "Acme";
   const role = o.role ?? "owner";
@@ -36,6 +38,7 @@ export function merchantContext(o: {
           isAdmin: o.isAdmin ?? false,
           isDemo: false,
           demoSignedIn: false,
+          ...(o.viewingAs ? { viewingAs: { adminEmail: "admin@foxhound.test" } } : {}),
         };
       }
       throw new Error("unexpected context key");

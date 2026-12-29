@@ -28,7 +28,7 @@ async function merchantForAgent(db: Db, accountId: string) {
       processingPaused: account.processingPaused,
       pauseReason: account.pauseReason,
       notificationEmail: account.notificationEmail,
-      slackWebhookConfigured: Boolean(account.slackWebhookUrl),
+      slackWebhookConfigured: account.slackWebhookConfigured,
     },
     connections: detail.connections.map((c) => ({
       id: c.id,
