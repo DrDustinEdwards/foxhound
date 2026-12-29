@@ -38,6 +38,7 @@ vi.mock("~/db", async (importOriginal) => ({
 }));
 
 const { handleMcpRequest } = await import("~/lib/mcp/handler.server");
+const { getBillingLedger } = await import("~/lib/billing/queries.server");
 const { MERCHANT_TOOLS } = await import("~/lib/mcp/tools.server");
 
 const MINE = "acct_mine";
@@ -460,6 +461,12 @@ describe("dispute, invoice, win-back and report reads keep names, addresses and 
     }
     expect(summary.text).not.toContain("triageReasoning");
     expect(summary.text).not.toContain("adminAuditEntry");
+    // The /billing loader returns this ledger whole, so the rows themselves carry when, never who.
+    const ledger = JSON.stringify(await getBillingLedger(db as never, MINE));
+    expect(ledger).toContain("li_adjust");
+    for (const leaked of ["dustin.admin", "203.0.113.77", "triageReasoning"]) {
+      expect(ledger, leaked).not.toContain(leaked);
+    }
   });
 
   it("win-back and expiring cards come back masked, with no cancel reason", async () => {

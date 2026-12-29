@@ -360,6 +360,14 @@ describe("getMerchantDetail", () => {
     const detail = await getMerchantDetail(db as never, "acct_north");
     expect(detail?.recoveryActivity).toEqual({ activeCount: 2, recoveredCount: 2 });
   });
+
+  it("carries no credential: the page's loader returns these rows to the browser", async () => {
+    const { db } = await seed();
+    const detail = await getMerchantDetail(db as never, "acct_north");
+    expect(detail?.connections.length).toBeGreaterThan(0);
+    for (const c of detail?.connections ?? []) expect(c).not.toHaveProperty("stripeAccessToken");
+    expect(detail?.account).not.toHaveProperty("slackWebhookUrl");
+  });
 });
 
 function context() {
