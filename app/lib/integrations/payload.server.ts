@@ -179,10 +179,8 @@ export function readEventData(
   return READERS[family](db, accountId, origin, subjectId);
 }
 
-const RECENT = 3;
-
 /** The newest subjects an event of this type would have named, so a tool being set up sees the account's own data. */
-export async function recentSubjects(db: Db, accountId: string, type: EventType) {
+export async function recentSubjects(db: Db, accountId: string, type: EventType, limit: number) {
   const payments = (...where: (SQL | undefined)[]) =>
     db
       .select({ id: failedPayments.id, at: failedPayments.detectedAt })
@@ -195,7 +193,7 @@ export async function recentSubjects(db: Db, accountId: string, type: EventType)
         ),
       )
       .orderBy(desc(failedPayments.detectedAt))
-      .limit(RECENT);
+      .limit(limit);
   const disputesIn = (...states: string[]) =>
     db
       .select({ id: disputes.id, at: disputes.createdAt })
@@ -207,7 +205,7 @@ export async function recentSubjects(db: Db, accountId: string, type: EventType)
         ),
       )
       .orderBy(desc(disputes.createdAt))
-      .limit(RECENT);
+      .limit(limit);
   switch (type) {
     case "payment.failed":
       return payments();
@@ -249,7 +247,7 @@ export async function recentSubjects(db: Db, accountId: string, type: EventType)
           ),
         )
         .orderBy(desc(expiringCardAlerts.createdAt))
-        .limit(RECENT);
+        .limit(limit);
     case "customer.won_back":
       return db
         .select({ id: winBackSequences.id, at: winBackSequences.createdAt })
@@ -258,6 +256,6 @@ export async function recentSubjects(db: Db, accountId: string, type: EventType)
           and(eq(winBackSequences.accountId, accountId), isNotNull(winBackSequences.reactivatedAt)),
         )
         .orderBy(desc(winBackSequences.reactivatedAt))
-        .limit(RECENT);
+        .limit(limit);
   }
 }

@@ -63,10 +63,14 @@ async function deleteWebhook(caller: Caller, id: string): Promise<Response> {
   return reply({ deleted: true });
 }
 
-async function recentEvents(caller: Caller, type: string): Promise<Response> {
+/** The three newest, which is what a tool being set up shows, or up to 20 with ?limit=. */
+async function recentEvents(caller: Caller, type: string, asked: string | null): Promise<Response> {
   if (!isEventType(type)) return refuse(404, "No such event");
+  const limit = Number(asked ?? 3);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 20)
+    return refuse(400, "limit must be 1 to 20");
   const { db, accountId, origin } = caller;
-  const subjects = await recentSubjects(db, accountId, type);
+  const subjects = await recentSubjects(db, accountId, type, limit);
   const events = await Promise.all(
     subjects.map(async ({ id, at }) => ({
       id: `${type}:${id}`,
@@ -116,7 +120,8 @@ async function route(caller: Caller, request: Request, url: URL): Promise<Respon
       return reply(await customerByEmail(caller.db, caller.accountId, caller.origin, email));
     }
     if (call === "POST cards" && id === "plain" && !view) return plainCards(caller, request);
-    if (call === "GET events" && id && view === "recent") return recentEvents(caller, id);
+    if (call === "GET events" && id && view === "recent")
+      return recentEvents(caller, id, url.searchParams.get("limit"));
     if (call === "POST webhooks" && !id) return createWebhook(caller, request);
     if (call === "DELETE webhooks" && id && !view) return deleteWebhook(caller, id);
   }

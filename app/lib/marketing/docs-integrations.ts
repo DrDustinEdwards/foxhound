@@ -104,7 +104,7 @@ export const INTEGRATIONS_GUIDE: Omit<DocGuide, "datePublished"> = {
             ],
             [
               [{ code: "GET /api/v1/events/{type}/recent" }],
-              "The last three of an event, in the shape a webhook sends.",
+              "The last three of an event, in the shape a webhook sends. Add ?limit= for up to 20.",
             ],
             [
               [{ code: "POST /api/v1/webhooks" }],

@@ -1,0 +1,32 @@
+{
+  "slug": "foxhound",
+  // The Atmosphere account that publishes it. Replace with its DID after signing in (PUBLISHING.md).
+  "publisher": "foxhoundapp.com",
+  "version": "1.0.0",
+  "license": "MIT",
+  "author": { "name": "Foxing LLC", "url": "https://foxhoundapp.com/?via=emdash" },
+  "security": { "email": "support@foxhoundapp.com" },
+  "name": "Foxhound",
+  "description": "Failed Stripe payments, what was recovered, and open disputes, on your dashboard.",
+  "keywords": ["stripe", "payments", "subscriptions", "disputes", "chargebacks"],
+  "sections": {
+    "description": "Foxhound recovers failed Stripe payments and answers disputes. This plugin shows both in your EmDash admin: the newest failed payments and whether they were paid, and disputes with the date to respond by. Each row opens in Foxhound.\n\nIt reads from your Foxhound account and changes nothing there. It has no access to your content, media, or users.\n\nFoxhound is not made by Stripe.",
+    "installation": "1. Sign up at [foxhoundapp.com](https://foxhoundapp.com/?via=emdash) and connect Stripe.\n2. In Foxhound, open Settings, Integrations, and choose Create key.\n3. In EmDash, open Foxhound in the Plugins menu and paste the key.",
+  },
+  "capabilities": ["network:request"],
+  "allowedHosts": ["foxhoundapp.com"],
+  "storage": {},
+  "admin": {
+    "pages": [{ "path": "/payments", "label": "Foxhound", "icon": "credit-card" }],
+    "widgets": [{ "id": "payments", "title": "Failed payments", "size": "half" }],
+    "settingsSchema": { "key": { "type": "secret", "label": "Foxhound key" } },
+  },
+  "repo": "https://github.com/DrDustinEdwards/foxhound",
+  "release": {
+    "requires": { "env:emdash": ">=1.0.0" },
+    "artifacts": {
+      "icon": { "file": "./icon.png" },
+      "screenshots": [{ "file": "./screenshot.png", "lang": "en" }],
+    },
+  },
+}

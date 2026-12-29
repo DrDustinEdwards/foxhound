@@ -177,12 +177,12 @@ describe("each change writes its event, once, for the tools listening", () => {
     pay({ id: "fp_noise", isRenewalNoise: true });
     dispute({ state: "resolved_won" });
     const ids = async (type: EventType) =>
-      (await recentSubjects(db, "acct_1", type)).map((s) => s.id);
+      (await recentSubjects(db, "acct_1", type, 3)).map((s) => s.id);
     expect(await ids("payment.failed")).toEqual(["fp_1"]);
     expect(await ids("payment.recovered")).toEqual([]);
     expect(await ids("dispute.won")).toEqual(["dsp_1"]);
     expect(await ids("dispute.lost")).toEqual([]);
-    expect(await recentSubjects(db, "acct_2", "payment.failed")).toEqual([]);
+    expect(await recentSubjects(db, "acct_2", "payment.failed", 3)).toEqual([]);
   });
 });
 

@@ -35,7 +35,7 @@ interface Answer {
   id?: string;
   secret?: string;
   payments?: { url: string }[];
-  events?: object[];
+  events?: { data: { id: string } }[];
 }
 
 async function call(
@@ -154,6 +154,19 @@ describe("reads", () => {
     expect(body.events![0]!).toMatchObject({ type: "payment.failed", data: { id: "fp_1" } });
     expect(Object.keys(body.events![0]!).sort()).toEqual(["data", "id", "timestamp", "type"]);
     expect((await call("GET", "events/nope/recent")).status).toBe(404);
+  });
+
+  it("recent events are the three newest, or as many as asked up to 20", async () => {
+    for (const day of [1, 2, 3, 4])
+      addFailedPayment(sqlite, { id: `fp_${day}`, detectedAt: new Date(2026, 0, day) });
+    const ids = async (query: string) =>
+      (await call("GET", `events/payment.failed/recent${query}`)).body.events!.map(
+        ({ data }) => data.id,
+      );
+    expect(await ids("")).toEqual(["fp_4", "fp_3", "fp_2"]);
+    expect(await ids("?limit=4")).toEqual(["fp_4", "fp_3", "fp_2", "fp_1"]);
+    for (const limit of ["0", "21", "x"])
+      expect((await call("GET", `events/payment.failed/recent?limit=${limit}`)).status).toBe(400);
   });
 
   it.each([
