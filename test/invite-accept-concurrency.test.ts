@@ -231,6 +231,22 @@ describe("a new account's alert email", () => {
   });
 });
 
+describe("an account made while the brake is engaged", () => {
+  it("is born held by the brake, and one made otherwise is not", async () => {
+    const { sqlite, db } = createInMemoryDb();
+    installDo(sqlite, db);
+    await createAccountForUser(ENV, db, USER, "Before");
+    const state = { paused: accounts.processingPaused, reason: accounts.pauseReason };
+    expect(await db.select(state).from(accounts)).toEqual([{ paused: false, reason: null }]);
+
+    await db.update(accounts).set({ processingPaused: true, pauseReason: "brake" });
+    await createAccountForUser(ENV, db, "user_other", "During");
+    expect(await db.select(state).from(accounts).where(eq(accounts.name, "During"))).toEqual([
+      { paused: true, reason: "brake" },
+    ]);
+  });
+});
+
 describe("concurrent account creation cannot land two active memberships", () => {
   // Both submits share one idempotency key, so the second is a re-delivery and the loser reports the winner's account.
   it("two concurrent first-connect submits yield ONE account and ONE membership", async () => {

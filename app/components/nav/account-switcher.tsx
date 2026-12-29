@@ -46,6 +46,11 @@ export const DEMO_ACCOUNT_SWITCH_URL = "/api/demo/switch-account";
 
 let switching = false;
 
+/** A switch changes the account for the whole session, so every other tab still shows the old one and would post into
+ *  the new one: they reload when this tab switches. */
+const switched = typeof window === "undefined" ? null : new BroadcastChannel("fh-account-switch");
+switched?.addEventListener("message", () => window.location.reload());
+
 /** The switch posts the action, then a HARD navigation: every loader on the page resolved through the old marker, so a soft navigation would leave stale account data on screen. The answer names the page to land on (safeReturnPath). `assign()` because the react-hooks/immutability rule rejects assigning location.href. */
 async function switchAccount(
   accountId: string,
@@ -68,6 +73,7 @@ async function switchAccount(
     window.alert("Could not switch account. Reload the page and try again.");
     return;
   }
+  switched?.postMessage(accountId);
   window.location.assign(page);
 }
 

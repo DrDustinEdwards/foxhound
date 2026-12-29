@@ -4,7 +4,7 @@
 //
 // Each account's pause is the same guarded write the per-merchant toggle builds
 // (buildSetProcessingPaused), batched in chunks with an audit row per account
-// it moved, never a bulk UPDATE that would skip the audit trail.
+// it moved in the same batch, never a bulk UPDATE that would skip the audit trail.
 
 import {
   and,
@@ -16,6 +16,7 @@ import {
   notInArray,
   notLike,
   or,
+  sql,
   type SQL,
 } from "drizzle-orm";
 
@@ -26,12 +27,12 @@ import type { BatchItem } from "drizzle-orm/batch";
 import type { Db } from "~/db";
 import { countRows } from "~/db/scope";
 import { accounts, adminAuditLog, cronConfig } from "~/db";
-import { buildAdminAuditLogInsert, logAdminAction } from "~/lib/admin/audit.server";
+import { logAdminAction } from "~/lib/admin/audit.server";
 import { KNOWN_PAUSE_REASONS, PAUSE_REASON_BRAKE } from "~/lib/admin/brake";
 import { buildSetProcessingPaused } from "~/lib/admin/merchant-controls.server";
 import { DEMO_ACCOUNT_ID_PREFIX, RECOVERY_TICK_CRON_NAME } from "~/lib/constants";
 
-const BRAKE_ACTION_ENGAGE = "brake.engage";
+export const BRAKE_ACTION_ENGAGE = "brake.engage";
 const BRAKE_ACTION_RELEASE = "brake.release";
 const BRAKE_ACTION_PAUSE_ACCOUNT = "brake.pause.account";
 const BRAKE_ACTION_RESUME_ACCOUNT = "brake.resume.account";
@@ -78,10 +79,7 @@ async function idsWhere(db: Db, where: SQL): Promise<string[]> {
   return rows.map((r) => r.id);
 }
 
-/**
- * Accounts per chunk. A chunk costs two batches: the flag writes first, then
- * audit rows for only the ids they actually moved.
- */
+/** Accounts per chunk. A chunk is one batch: each account's audit row and its flag write. */
 const BRAKE_CHUNK_ACCOUNTS = 25;
 
 /** The Workers subrequest ceiling (paid plan) the brake's and the recovery tick's batching are sized against. */
@@ -159,9 +157,8 @@ function transitionedIds(batchResult: unknown): string[] {
 }
 
 /**
- * Apply one transition to every id, umbrella-audit-row FIRST, then per chunk a
- * batch of guarded flag writes followed by a batch of audit rows for the ids
- * those writes actually moved.
+ * Apply one transition to every id, umbrella-audit-row FIRST, then one batch
+ * per chunk holding each account's guarded flag write and its audit row.
  *
  * If a chunk then fails, what survives is an intent row, a partial set of
  * marked rows, and a release that resumes exactly the marked ones.
@@ -195,25 +192,29 @@ async function applyBrakeTransition(
   const committed: string[] = [];
   let error: string | undefined;
   for (const group of chunked(accountIds, BRAKE_CHUNK_ACCOUNTS)) {
-    const flagWrites: BatchStatements = group.map((accountId) =>
+    // Per account: its audit row, written only while the guard still holds, then
+    // the guarded flag write. One batch, so a pause and its evidence commit together.
+    const writes: BatchStatements = group.flatMap((accountId) => [
+      db.insert(adminAuditLog).select(
+        db
+          .select({
+            // Table column order; drizzle's insert-select requires every column.
+            id: sql<string>`${crypto.randomUUID()}`.as("id"),
+            actorEmail: sql<string>`${input.actorEmail}`.as("actor_email"),
+            action: sql<string>`${input.perAccountAction}`.as("action"),
+            targetUserId: sql<string | null>`null`.as("target_user_id"),
+            targetEmail: sql<string | null>`null`.as("target_email"),
+            metadata: sql<string>`${JSON.stringify({ accountId })}`.as("metadata"),
+            createdAt: sql<number>`${Date.now()}`.as("created_at"),
+          })
+          .from(accounts)
+          .where(and(eq(accounts.id, accountId), input.guard)),
+      ),
       buildSetProcessingPaused(db, accountId, input.paused, input.reason, input.guard),
-    );
+    ]);
     try {
-      const moved = transitionedIds(await runBatch(db, flagWrites));
-      // Pushed before the audit batch: these rows ARE written and marked, so
-      // they are releasable whether or not their evidence rows land.
-      committed.push(...moved);
-      if (moved.length > 0) {
-        const auditRows: BatchStatements = moved.map(
-          (accountId) =>
-            buildAdminAuditLogInsert(db, {
-              actorEmail: input.actorEmail,
-              action: input.perAccountAction,
-              metadata: { accountId },
-            }).statement,
-        );
-        await runBatch(db, auditRows);
-      }
+      const results = (await runBatch(db, writes)) as unknown[];
+      committed.push(...transitionedIds(results.filter((_, i) => i % 2 === 1)));
     } catch (err) {
       error = errorMessage(err);
       console.error(`brake ${input.umbrellaAction} chunk failed:`, error);

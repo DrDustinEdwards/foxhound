@@ -8,11 +8,11 @@
 import { and, desc, eq } from "drizzle-orm";
 
 import type { Db } from "~/db";
-import { accounts, getDb, stagedChanges } from "~/db";
+import { accounts, adminAuditLog, cronConfig, getDb, stagedChanges } from "~/db";
 
 import { buildAdminAuditLogInsert, logAdminAction } from "./audit.server";
 import { BRAKE_CONFIRM_PHRASES, cronEnableConfirmPhrase } from "./brake";
-import { releaseBrake } from "./brake.server";
+import { BRAKE_ACTION_ENGAGE, releaseBrake } from "./brake.server";
 import { isKnownCronName, setCronEnabled } from "./crons.server";
 import { setBillingExempt, setProcessingPaused } from "./merchant-controls.server";
 import { DAY_MS } from "~/lib/constants";
@@ -72,13 +72,47 @@ export function stagedConfirmPhrase(
   return null;
 }
 
-async function accountExists(db: Db, accountId: string): Promise<boolean> {
-  const rows = await db
-    .select({ id: accounts.id })
+/**
+ * What a change would act on, as it stands now. Kept on the row at staging and
+ * compared at confirm, so a change is never applied to a state its requester
+ * did not see. Null for an account means there is no such account.
+ */
+async function targetState(
+  db: Db,
+  kind: StagedKind,
+  accountId: string | null,
+  cronName: string | null,
+): Promise<unknown> {
+  if (kind === "release_brake") {
+    const [engage] = await db
+      .select({ at: adminAuditLog.createdAt })
+      .from(adminAuditLog)
+      .where(eq(adminAuditLog.action, BRAKE_ACTION_ENGAGE))
+      .orderBy(desc(adminAuditLog.createdAt))
+      .limit(1);
+    return engage?.at?.getTime() ?? null;
+  }
+  if (kind === "cron_enable") {
+    const [cron] = await db
+      .select({ enabled: cronConfig.enabled, updatedAt: cronConfig.updatedAt })
+      .from(cronConfig)
+      .where(eq(cronConfig.cronName, cronName ?? ""))
+      .limit(1);
+    return cron ? [cron.enabled, cron.updatedAt.getTime()] : null;
+  }
+  const [account] = await db
+    .select({
+      processingPaused: accounts.processingPaused,
+      pauseReason: accounts.pauseReason,
+      billingExempt: accounts.billingExempt,
+    })
     .from(accounts)
-    .where(eq(accounts.id, accountId))
+    .where(eq(accounts.id, accountId ?? ""))
     .limit(1);
-  return rows.length > 0;
+  if (!account) return null;
+  return kind === "billing_exempt"
+    ? [account.billingExempt]
+    : [account.processingPaused, account.pauseReason];
 }
 
 /**
@@ -93,14 +127,10 @@ export async function stageChange(db: Db, input: StageInput): Promise<StagedOutc
   const accountId = typeof input.accountId === "string" && input.accountId ? input.accountId : null;
   const cronName = typeof input.cronName === "string" && input.cronName ? input.cronName : null;
   const note = typeof input.note === "string" && input.note ? input.note.slice(0, 500) : null;
-  let params: Record<string, unknown> | null = null;
+  const params: Record<string, unknown> = {};
 
-  if (kind === "resume_account" || kind === "billing_exempt") {
-    if (!accountId)
-      return { ok: false, error: `${kind} needs account_id. Find one with the merchants read.` };
-    if (!(await accountExists(db, accountId))) {
-      return { ok: false, error: `No merchant ${accountId}. Find one with the merchants read.` };
-    }
+  if ((kind === "resume_account" || kind === "billing_exempt") && !accountId) {
+    return { ok: false, error: `${kind} needs account_id. Find one with the merchants read.` };
   }
   if (kind === "billing_exempt") {
     if (typeof input.exempt !== "boolean") {
@@ -109,7 +139,7 @@ export async function stageChange(db: Db, input: StageInput): Promise<StagedOutc
         error: "billing_exempt needs exempt: true to exempt the account, false to bill it again.",
       };
     }
-    params = { exempt: input.exempt };
+    params.exempt = input.exempt;
   }
   if (kind === "cron_enable") {
     if (!cronName || !isKnownCronName(cronName)) {
@@ -118,6 +148,11 @@ export async function stageChange(db: Db, input: StageInput): Promise<StagedOutc
         error: "cron_enable needs cron_name, one of the crons the health read lists.",
       };
     }
+  }
+
+  params.was = await targetState(db, kind, accountId, cronName);
+  if ((kind === "resume_account" || kind === "billing_exempt") && params.was === null) {
+    return { ok: false, error: `No merchant ${accountId}. Find one with the merchants read.` };
   }
 
   const id = crypto.randomUUID();
@@ -241,7 +276,26 @@ export async function confirmStagedChange(
     return { ok: false, error: `Type ${phrase} exactly to confirm. Nothing was changed.` };
   }
 
-  if (!(await claim(db, row.id, "confirmed", input.actorEmail, input.now))) {
+  // A row staged before `was` was kept carries none, and is confirmed as before.
+  if (row.params && "was" in row.params) {
+    const now = await targetState(
+      db,
+      row.kind as StagedKind,
+      row.targetAccountId,
+      row.targetCronName,
+    );
+    if (JSON.stringify(now) !== JSON.stringify(row.params.was)) {
+      return {
+        ok: false,
+        error:
+          "What this change acts on has changed since it was requested. Nothing was changed. Reject it, and ask for it again if it is still wanted.",
+      };
+    }
+  }
+
+  // Claimed as applying, and confirmed only once it has applied: a row left at
+  // applying is one whose outcome nobody recorded, never a false "confirmed".
+  if (!(await claim(db, row.id, "applying", input.actorEmail, input.now))) {
     return { ok: false, error: ANOTHER_ADMIN };
   }
   await logAdminAction(db, {
@@ -256,7 +310,10 @@ export async function confirmStagedChange(
   });
   try {
     const result = await apply(env, row, input.actorEmail, input.now);
-    await db.update(stagedChanges).set({ result }).where(eq(stagedChanges.id, row.id));
+    await db
+      .update(stagedChanges)
+      .set({ status: "confirmed", result })
+      .where(eq(stagedChanges.id, row.id));
     return {
       ok: true,
       value: {
