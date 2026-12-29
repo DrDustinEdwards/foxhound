@@ -62,11 +62,11 @@ export const policy = privacyPolicy({
     },
     {
       id: "evidence-extension",
-      title: "The Foxhound Extension for Chrome",
+      title: "The Foxhound Browser Extension",
       blocks: [
-        "The Foxhound extension for Chrome takes a picture of the page you are on when you click its icon or press its shortcut. It reads no other page. The picture shows what is on that page, which can include an email or a chat with a customer.",
+        "The Foxhound extension for Chrome and Edge takes a picture of the page you are on when you click its icon or press its shortcut. It reads no other page. The picture shows what is on that page, which can include an email or a chat with a customer.",
         "It keeps the picture until you remove it, and saving replaces it with the version you cropped and covered. It also keeps the page title, the page address without the part after a question mark or a number sign, the time, and your note. For a dispute you open from Foxhound, it keeps the customer name, amount, reason, and deadline. For a dispute you add yourself, it keeps the reason, the name, the date, and the cover letter you type.",
-        "All of this stays in Chrome on your computer. Foxhound receives a file only when you add it to a dispute. The extension keeps that file until Foxhound has it. From then on it is dispute evidence, and this page says how long Foxhound keeps it.",
+        "All of this stays in your browser on your computer. Foxhound receives a file only when you add it to a dispute. The extension keeps that file until Foxhound has it. From then on it is dispute evidence, and this page says how long Foxhound keeps it.",
         "“Remove” deletes a picture from your computer, even after Foxhound has the file. “Remove dispute” deletes a dispute with its pictures and files from your computer. Neither one removes a file from Foxhound. Removing the extension deletes everything it kept.",
         "The extension uses no cookies, no analytics, and no AI. Foxhound does not sell what it holds or use it for credit decisions.",
       ],
@@ -76,6 +76,13 @@ export const policy = privacyPolicy({
       title: "Emails Foxhound Sends for You",
       blocks: [
         "Foxhound sends recovery and win-back emails to your customers on your behalf, from Cloudflare’s email service, or through Amazon SES if you set up your own sending address. When someone opens one or clicks a link in it, Foxhound records the open or the click through its own link and image, not through a third-party tracking service.",
+      ],
+    },
+    {
+      id: "connected-apps",
+      title: "Apps You Connect",
+      blocks: [
+        "When you connect an AI app such as Claude to Foxhound, or give it an API key, the app receives what it asks for from that account: payments, disputes, invoices, settings, and reports. Foxhound leaves out your customers’ names and your payment notes, and masks your customers’ email addresses. What the app does with it is covered by its maker’s own privacy policy. You can revoke it under Settings and API keys.",
       ],
     },
     {
@@ -96,7 +103,7 @@ export const policy = privacyPolicy({
     {
       name: VIA_COOKIE,
       kind: "cookie",
-      does: "which integration or listing brought you here, saved with your account if you sign up. If you ask for a sign-in email, it is also held for a day under a scrambled form of your address",
+      does: "which integration or listing brought you here, saved with your account if you sign up. If you ask for a sign-in email, it is also held under a scrambled form of your address until you sign up, or for up to two days",
       lasts: "30 days",
     },
     {

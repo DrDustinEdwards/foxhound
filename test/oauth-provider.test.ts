@@ -181,6 +181,8 @@ describe("the authorize request", () => {
     expect(res.status).toBe(302);
     const location = new URL(res.headers.get("Location")!, ORIGIN);
     expect(location.pathname).toBe("/login");
+    // A person who signs up from here is tagged with the app (signup-source.ts).
+    expect(location.searchParams.get("via")).toBe("claude");
     const next = new URL(location.searchParams.get("next")!, ORIGIN);
     expect(next.pathname).toBe("/oauth/authorize");
     for (const [k, v] of params) expect(next.searchParams.get(k), k).toBe(v);
@@ -349,7 +351,6 @@ const CONSENT_OK: ConsentData = {
   redirectUri: CLAUDE_REDIRECT,
   state: "st",
   codeChallenge: "x".repeat(43),
-  wantsWrite: false,
   publishedBy: "claude.ai",
   redirectHost: "claude.ai",
   redirectWarning: null,
@@ -373,12 +374,10 @@ function renderConsent(loaderData: ConsentData): string {
 }
 
 describe("the consent page", () => {
-  it("ticks Allow changes only when the client asked to write", () => {
+  it("never ticks Allow changes for the owner", () => {
     const box = /<input[^>]*name="allow_write"[^>]*>/.exec(renderConsent(CONSENT_OK))?.[0] ?? "";
-    expect(box, "the read-only grant is the default").not.toMatch(/checked/);
-    expect(renderConsent({ ...CONSENT_OK, wantsWrite: true })).toMatch(
-      /<input[^>]*name="allow_write"[^>]*checked/,
-    );
+    expect(box).toContain("allow_write");
+    expect(box).not.toMatch(/checked/);
   });
 });
 
@@ -407,6 +406,17 @@ describe("a client known by its metadata document (CIMD)", () => {
         headers: { "Content-Type": "application/json" },
       });
     });
+  });
+
+  it("cuts an over-long client name", async () => {
+    served = doc({ client_name: "n".repeat(500) });
+    const { challenge } = await pkcePair();
+    const check = await provider.checkAuthorizeRequest(
+      db,
+      authorizeParams(DOC_URL, challenge),
+      ORIGIN,
+    );
+    expect(check.ok && check.clientName).toHaveLength(100);
   });
 
   it("fetches the document, connects the client it names, and refuses one that fails a check", async () => {
@@ -452,6 +462,12 @@ describe("a client known by its metadata document (CIMD)", () => {
       );
       expect(refused.ok, JSON.stringify(bad)).toBe(false);
     }
+
+    // Nor may a document send the code to an operating-system handler.
+    served = doc({ redirect_uris: ["ms-msdt:x"] });
+    const params = authorizeParams(DOC_URL, challenge);
+    params.set("redirect_uri", "ms-msdt:x");
+    expect((await provider.checkAuthorizeRequest(db, params, ORIGIN)).ok).toBe(false);
   });
 });
 
@@ -482,6 +498,7 @@ describe("redirect schemes: an operating-system handler is never a client", () =
       "https://claude.ai/api/mcp/auth_callback",
       "http://localhost:43123/callback",
       "http://127.0.0.1/callback",
+      "http://[::1]:43123/callback",
       "cursor://anysphere.cursor-retrieval/oauth/callback",
       "vscode://vscode.github-authentication/did-authenticate",
       "com.example.agent:/oauth/callback",

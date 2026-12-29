@@ -1,6 +1,6 @@
 // Redirect URI rules, shared by the page, endpoints and tests.
 
-const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1"]);
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 /** Loopback ports are ignored; everything else must match exactly. */
 function normalizeForMatch(uri: string): string {

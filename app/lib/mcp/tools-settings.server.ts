@@ -4,8 +4,7 @@ import {
   applyAuditSettings,
   applyFeatureSettings,
   applyIntelligenceContext,
-  applyNotificationSettings,
-  type NotificationSettingsState,
+  applyNotificationToggles,
 } from "~/lib/settings/apply.server";
 import { applyBrandVoice, applySenderName } from "~/lib/settings/apply-sender-voice.server";
 import {
@@ -106,12 +105,6 @@ function sentOnly(section: ToolArgs, names: Record<string, string>): Record<stri
   return out;
 }
 
-function withoutWebhookUrl(result: Parameters<typeof applied<NotificationSettingsState>>[0]) {
-  const { updated, state } = applied(result);
-  const { slackWebhookUrl, ...rest } = state;
-  return { updated, state: { ...rest, slackWebhookConfigured: Boolean(slackWebhookUrl) } };
-}
-
 /** The writers prove ownership too, but their refusal ("Connect Stripe before setting a sender name.") misleads an
  *  agent that sent a bad id. */
 async function requireOwnConnection(ctx: McpToolContext, section: ToolArgs): Promise<void> {
@@ -149,16 +142,12 @@ const SETTINGS_SECTIONS: Record<string, SettingsSection> = {
         ctx.trace,
       ),
     ),
-  // The webhook URL is a credential: the answer only says whether one is set.
-  notifications: async (ctx, s) =>
-    withoutWebhookUrl(
-      await applyNotificationSettings(
-        ctx.env,
+  notifications: async (ctx, s) => {
+    return applied(
+      await applyNotificationToggles(
         ctx.db,
         ctx.accountId,
         {
-          notificationEmail: s.notification_email,
-          slackWebhookUrl: s.slack_webhook_url ?? "",
           slackNotificationsEnabled: s.slack_notifications_enabled,
           digestEnabled: s.digest_enabled,
           recoveryNotificationsEnabled: s.recovery_notifications_enabled,
@@ -166,7 +155,8 @@ const SETTINGS_SECTIONS: Record<string, SettingsSection> = {
         },
         ctx.trace,
       ),
-    ),
+    );
+  },
   sender_name: async (ctx, s) => {
     await requireOwnConnection(ctx, s);
     return applied(
@@ -219,21 +209,13 @@ const SETTINGS_SECTIONS: Record<string, SettingsSection> = {
 
 const SECTION_NAMES = Object.keys(SETTINGS_SECTIONS);
 
-/** In words the merchant can approve. A Slack webhook URL is named, never shown. */
+/** In words the merchant can approve. */
 function describeSettingsChange(name: string, section: ToolArgs): string {
-  const shown = Object.entries(section).map(([field, value]) =>
-    field === "slack_webhook_url"
-      ? `${field}: ${value ? "a new Slack webhook URL" : "cleared"}`
-      : `${field}: ${JSON.stringify(value)}`,
+  const shown = Object.entries(section).map(
+    ([field, value]) => `${field}: ${JSON.stringify(value)}`,
   );
-  const cleared =
-    name === "notifications" && section.slack_webhook_url === undefined
-      ? ["slack_webhook_url: cleared"]
-      : [];
-  return `Overwrite the ${name} settings with ${[...shown, ...cleared].join(", ") || "nothing"}.${
-    name === "notifications"
-      ? " Every notification field is replaced, and clearing the email turns every notification off."
-      : ""
+  return `Overwrite the ${name} settings with ${shown.join(", ") || "nothing"}.${
+    name === "notifications" ? " Every switch is replaced, and one left out is turned off." : ""
   }`;
 }
 
@@ -241,7 +223,7 @@ export const UPDATE_SETTINGS_TOOL: McpTool = {
   name: "foxhound_update_settings",
   title: "Change settings",
   description:
-    "Change one group of this account's settings per call: send exactly one of audit, features, notifications, sender_name, brand_voice or intelligence_context. Read the current values first with foxhound_get_settings. Values overwrite what is there: in notifications every field is replaced and an omitted Slack webhook is cleared; in brand_voice and intelligence_context an omitted field is left alone and an empty string clears it. Connection ids come from foxhound_get_settings and must belong to this account. Every change is confirmed first: the first call changes nothing and answers what it would change and a confirm code; show that to the merchant and call again with the same arguments and confirm only if they say yes.",
+    "Change one group of this account's settings per call: send exactly one of audit, features, notifications, sender_name, brand_voice or intelligence_context. Read the current values first with foxhound_get_settings. Values overwrite what is there: in notifications every switch is replaced and the email and Slack webhook cannot be changed; in brand_voice and intelligence_context an omitted field is left alone and an empty string clears it. Connection ids come from foxhound_get_settings and must belong to this account. Every change is confirmed first: the first call changes nothing and answers what it would change and a confirm code; show that to the merchant and call again with the same arguments and confirm only if they say yes.",
   inputSchema: {
     type: "object",
     additionalProperties: false,
@@ -278,14 +260,8 @@ export const UPDATE_SETTINGS_TOOL: McpTool = {
       notifications: {
         type: "object",
         description:
-          "Notification email, Slack webhook and the four notification toggles. Every field is replaced. Clearing the email turns every notification off.",
+          "The four notification switches. All are replaced, and one left out is turned off. The notification email and the Slack webhook are changed only in Foxhound.",
         properties: {
-          notification_email: { type: "string", description: "Empty or omitted clears it." },
-          slack_webhook_url: {
-            type: "string",
-            description:
-              "Must be on https://hooks.slack.com/. Empty or omitted clears it; send it again to keep it.",
-          },
           slack_notifications_enabled: { type: "boolean" },
           digest_enabled: { type: "boolean" },
           recovery_notifications_enabled: { type: "boolean" },
@@ -353,7 +329,7 @@ export const UPDATE_SETTINGS_TOOL: McpTool = {
     },
     required: [],
   },
-  // Destructive: values are overwritten and clearing the email silences every notification. Idempotent.
+  // Destructive: values are overwritten and an omitted notification switch turns off. Idempotent.
   outputSchema: result(["section", "updated", "state", ...CONFIRM_RESULT_FIELDS, "note"], []),
   annotations: {
     readOnlyHint: false,
@@ -373,6 +349,13 @@ export const UPDATE_SETTINGS_TOOL: McpTool = {
     const section = args[name];
     if (!section || typeof section !== "object" || Array.isArray(section)) {
       throw new ToolInputError(`${name} must be an object of that group's fields.`);
+    }
+    // Before the confirm code, so the merchant is never asked to approve what will be refused.
+    const { notification_email, slack_webhook_url } = section as ToolArgs;
+    if (notification_email !== undefined || slack_webhook_url !== undefined) {
+      throw new ToolInputError(
+        "Where notices go (the notification email and the Slack webhook) is changed only in Foxhound under Settings, Notifications. Nothing was changed.",
+      );
     }
     const pending = await confirmationNeeded(
       ctx,

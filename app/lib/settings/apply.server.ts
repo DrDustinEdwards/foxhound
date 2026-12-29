@@ -270,6 +270,36 @@ export async function applyNotificationSettings(
   return { ok: true, fields, state };
 }
 
+/** The agents' half of the form: the four switches. Where notices go is set only by a signed-in person, since a
+ *  notice names the merchant's customers. */
+export async function applyNotificationToggles(
+  db: Db,
+  accountId: string,
+  input: Record<string, unknown>,
+  trace?: WriteTrace,
+) {
+  const state = {
+    slackNotificationsEnabled: asBoolean(input.slackNotificationsEnabled),
+    digestEnabled: asBoolean(input.digestEnabled),
+    recoveryNotificationsEnabled: asBoolean(input.recoveryNotificationsEnabled),
+    sequenceCompleteNotificationsEnabled: asBoolean(input.sequenceCompleteNotificationsEnabled),
+  };
+  const fields = [
+    "slack_notifications_enabled",
+    "digest_enabled",
+    "recovery_notifications_enabled",
+    "sequence_complete_notifications_enabled",
+  ];
+  await commit(
+    db,
+    accountId,
+    fields,
+    db.update(accounts).set(state).where(eq(accounts.id, accountId)),
+    trace,
+  );
+  return { ok: true as const, fields, state };
+}
+
 interface IntelligenceContextState {
   merchantIndustry: string | null;
   primaryCustomerType: string | null;

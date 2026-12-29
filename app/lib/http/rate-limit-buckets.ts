@@ -23,6 +23,8 @@ export const RATE_LIMIT_OAUTH_TOKEN = { max: 30, windowMs: 60 * 1000 } as const;
 /** site-runtime's registrationLimited numbers: per address for every registration, daily overall for allowlisted only. */
 export const RATE_LIMIT_OAUTH_REGISTER = { max: 5, windowMs: 60 * 60 * 1000 } as const;
 export const RATE_LIMIT_OAUTH_REGISTER_DAILY = { max: 30, windowMs: 24 * 60 * 60 * 1000 } as const;
+/** Per IP: an authorize request naming a metadata document makes the Worker fetch it. */
+export const RATE_LIMIT_OAUTH_DOCUMENT = { max: 20, windowMs: 60 * 1000 } as const;
 export const RATE_LIMIT_OAUTH_REVOKE = { max: 30, windowMs: 60 * 1000 } as const;
 
 /** Pay on /p/:token for a failed one-time payment, per failed payment, closed when the limiter cannot answer: a

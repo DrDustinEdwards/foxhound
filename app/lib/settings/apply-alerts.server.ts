@@ -29,6 +29,9 @@ const ALERT_METRIC_ERROR = "Choose a metric Foxhound tracks.";
 const ALERT_DIRECTION_ERROR = "Choose whether the metric rises or drops.";
 const ALERT_THRESHOLD_ERROR = "Enter a threshold of zero or more.";
 const ALERT_NOT_FOUND_ERROR = "Select an alert.";
+/** Each enabled alert is evaluated on every run, and an agent can create them in a loop. */
+export const MAX_ALERTS = 50;
+const ALERT_LIMIT_ERROR = `An account holds up to ${MAX_ALERTS} alerts. Delete one first.`;
 
 /** Checked against the evaluator's lists, not the form's. */
 export async function applyAlertCreate(
@@ -67,6 +70,10 @@ export async function applyAlertCreate(
   const channel = (ALERT_CHANNELS as readonly unknown[]).includes(input.channel)
     ? String(input.channel)
     : "email";
+
+  if ((await db.$count(alerts, eq(alerts.accountId, accountId))) >= MAX_ALERTS) {
+    return { ok: false, error: ALERT_LIMIT_ERROR };
+  }
 
   const state: AlertCreateState = {
     id: crypto.randomUUID(),

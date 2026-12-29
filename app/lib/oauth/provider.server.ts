@@ -18,7 +18,7 @@ import {
   isMetadataDocumentClientId,
   resolveMetadataDocumentClient,
 } from "./client-metadata.server";
-import { mcpResource, requestsWrite } from "./metadata";
+import { mcpResource } from "./metadata";
 import { isAcceptableRedirectUri, isRegisteredRedirect } from "./redirects";
 
 // The OAuth provider. The access token is an ordinary one-hour fox_mcp_ key in api_keys (merchant scope, one
@@ -156,8 +156,6 @@ export type AuthorizeCheck =
       redirectUri: string;
       state: string | null;
       codeChallenge: string;
-      /** Starts "Allow changes" ticked; the owner's tick decides. */
-      wantsWrite: boolean;
       /** Known from its metadata document, so the code must record a client row. */
       metadataDocument: boolean;
     }
@@ -230,7 +228,11 @@ export async function checkAuthorizeRequest(
       message: "This client is not registered with Foxhound.",
     };
   }
-  if (!isRegisteredRedirect(redirectUri, client.redirectUris)) {
+  // A metadata document's URIs never went through registration, so the scheme rules are applied here too.
+  if (
+    !isRegisteredRedirect(redirectUri, client.redirectUris) ||
+    !isAcceptableRedirectUri(redirectUri)
+  ) {
     return {
       ok: false,
       title: "Invalid redirect URI",
@@ -244,12 +246,11 @@ export async function checkAuthorizeRequest(
   return {
     ok: true,
     clientId,
-    clientName: client.clientName,
+    clientName: client.clientName.slice(0, MAX_CLIENT_NAME),
     redirectUris: client.redirectUris,
     redirectUri,
     state,
     codeChallenge,
-    wantsWrite: requestsWrite(params.get("scope")),
     metadataDocument,
   };
 }

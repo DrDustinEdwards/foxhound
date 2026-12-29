@@ -20,8 +20,9 @@ import { maskEmailsInText } from "./redact";
 // goes to site-runtime's hash-chained ToolCallLog (TOOL_CALL_LOG); mcp_calls is what Foxhound's pages read. A
 // `started` row goes first, and a call that cannot be traced is refused.
 
-/** Kept as "[redacted]". A confirm code approves one exact call (./confirm.server.ts). */
-const CREDENTIAL_ARGUMENTS = new Set(["slack_webhook_url", "confirm"]);
+/** Kept as "[redacted]". A confirm code approves one exact call (./confirm.server.ts). Samples are past emails that
+ *  name customers, and this log is append-only, so account deletion could not take them out. */
+const CREDENTIAL_ARGUMENTS = new Set(["slack_webhook_url", "confirm", "samples"]);
 
 type McpCallOutcome = "ok" | "tool_error" | "protocol_error";
 

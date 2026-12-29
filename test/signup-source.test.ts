@@ -1,13 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
 
+import registryEntry from "../server.json";
+import { siteLink } from "../extension/site-link";
 import { countSignupSources } from "~/lib/admin/users.server";
 import { userHooks } from "~/lib/auth/auth.server";
-import { holdSignupSource } from "~/lib/signup-source.server";
-import { rememberVia, VIA_COOKIE, viaOf } from "~/lib/signup-source";
-import { accountMembers, user } from "~/db";
+import { MCP_SERVER_INFO } from "~/lib/mcp/server";
+import { deleteStaleSignupSourceHolds, holdSignupSource } from "~/lib/signup-source.server";
+import { rememberVia, sourceOfMcpClient, VIA_COOKIE, viaOf } from "~/lib/signup-source";
+import { accountMembers, accounts, signupSourceHolds, stripeConnections, user } from "~/db";
 
 import { createInMemoryDb, d1Over } from "./helpers/inmemory-db";
-import { addAccount } from "./helpers/seed";
+import { addAccount, addConnection } from "./helpers/seed";
 
 const page = (path: string, cookie?: string) =>
   new Request(`https://foxhoundapp.com${path}`, cookie ? { headers: { cookie } } : undefined);
@@ -18,6 +22,15 @@ describe("the ?via= cookie", () => {
     const tagged = rememberVia(page("/pricing?via=woocommerce"), ok());
     expect(tagged.headers.get("Set-Cookie")).toContain(`${VIA_COOKIE}=woocommerce`);
     expect(tagged.headers.get("Cache-Control")).toContain("no-store");
+  });
+
+  it("leaves no edge cache headers on the tagged page", () => {
+    const stored = new Response("page", {
+      headers: { "Cloudflare-CDN-Cache-Control": "max-age=60", "Cache-Tag": "pricing" },
+    });
+    const { headers } = rememberVia(page("/?via=zapier"), stored);
+    expect(headers.get("Cloudflare-CDN-Cache-Control")).toBeNull();
+    expect(headers.get("Cache-Tag")).toBeNull();
   });
 
   it("is not set for an unknown source", () => {
@@ -73,6 +86,55 @@ describe("a signup", () => {
     expect(await sourceWritten(await askedForALink(email, yesterday))).toBeNull();
   });
 
+  it("keeps the latest browser to ask, and the hold goes once read", async () => {
+    const { db, sqlite } = createInMemoryDb();
+    const env = { DB: d1Over(sqlite) } as unknown as Env;
+    await holdSignupSource(env, page("/signup", `${VIA_COOKIE}=zapier`), email);
+    await holdSignupSource(env, page("/signup", `${VIA_COOKIE}=slack`), email);
+    expect(await sourceWritten(db)).toBe("slack");
+    expect(await db.select().from(signupSourceHolds)).toEqual([]);
+  });
+
+  it("goes ahead when the hold table cannot be read or written", async () => {
+    const { db, sqlite } = createInMemoryDb();
+    sqlite.exec("DROP TABLE signup_source_holds");
+    const env = { DB: d1Over(sqlite) } as unknown as Env;
+    await holdSignupSource(env, page("/signup", `${VIA_COOKIE}=zapier`), email);
+    expect(await sourceWritten(db)).toBeNull();
+  });
+
+  it("is swept nightly and kept out of the backups", () => {
+    const source = (path: string) =>
+      readFileSync(new URL(`../app/lib/${path}`, import.meta.url), "utf8");
+    expect(source("cron/registry.ts")).toContain("handler: retentionSignupSourceHolds");
+    expect(source("backup/d1-backup.ts")).toContain('"signup_source_holds",');
+  });
+
+  it("sweeps holds older than a day and no others", async () => {
+    const { db, sqlite } = createInMemoryDb();
+    const env = { DB: d1Over(sqlite) } as unknown as Env;
+    const asked = page("/signup", `${VIA_COOKIE}=zapier`);
+    await holdSignupSource(env, asked, "old@example.com", Date.now() - 25 * 60 * 60 * 1000);
+    await holdSignupSource(env, asked, email);
+    expect(await deleteStaleSignupSourceHolds(db)).toBe(1);
+    expect(await db.select().from(signupSourceHolds)).toHaveLength(1);
+  });
+
+  it("is counted as having connected and recovered after disconnecting", async () => {
+    const { db, sqlite } = createInMemoryDb();
+    await db.insert(user).values({ id: "u1", name: "Jane", email, signupSource: "slack" });
+    addAccount(sqlite, { id: "acc_1" });
+    await db
+      .insert(accountMembers)
+      .values({ id: "m_1", accountId: "acc_1", userId: "u1", role: "owner", status: "active" });
+    addConnection(sqlite, { id: "sc_1", accountId: "acc_1" });
+    await db.update(stripeConnections).set({ livemode: true, disconnectedAt: new Date() });
+    await db.update(accounts).set({ recoveryStartedAt: new Date() });
+    expect(await countSignupSources(db)).toEqual([
+      { source: "Slack", signedUp: 1, connected: 1, recovering: 1 },
+    ]);
+  });
+
   it("is counted by source with how far it got", async () => {
     const { db, sqlite } = createInMemoryDb();
     await db.insert(user).values({ id: "u1", name: "Jane", email, signupSource: "woocommerce" });
@@ -83,5 +145,34 @@ describe("a signup", () => {
     expect(await countSignupSources(db)).toEqual([
       { source: "WooCommerce plugin", signedUp: 1, connected: 0, recovering: 0 },
     ]);
+  });
+});
+
+describe("a link from the extension", () => {
+  it("says Chrome or Edge, in words the site counts", () => {
+    for (const [agent, source] of [
+      ["Mozilla/5.0 Chrome/140.0 Safari/537.36", "chrome-extension"],
+      ["Mozilla/5.0 Chrome/140.0 Safari/537.36 Edg/140.0", "edge-extension"],
+    ]) {
+      vi.stubGlobal("navigator", { userAgent: agent });
+      const link = siteLink("/product/disputes");
+      expect(rememberVia(new Request(link), ok()).headers.get("Set-Cookie")).toContain(source);
+    }
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("the MCP registry entry", () => {
+  it("states the server's own version", () => {
+    expect(registryEntry.version).toBe(MCP_SERVER_INFO.version);
+  });
+});
+
+describe("an app connecting over MCP", () => {
+  it("is Claude only when its own host says so", () => {
+    expect(sourceOfMcpClient("https://claude.ai/api/mcp/auth_callback")).toBe("claude");
+    expect(sourceOfMcpClient("https://claude.com/api/mcp/auth_callback")).toBe("claude");
+    expect(sourceOfMcpClient("https://claude.ai.example.com/callback")).toBe("mcp");
+    expect(sourceOfMcpClient("http://localhost:8787/callback")).toBe("mcp");
   });
 });

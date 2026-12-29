@@ -18,8 +18,9 @@ import { isOwner } from "~/lib/auth";
 import { resolveActiveMembership } from "~/lib/auth/account";
 import { getSession } from "~/lib/auth/session";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
-import { RATE_LIMIT_OAUTH_APPROVE } from "~/lib/http/rate-limit-buckets";
-import { isWithinRateLimit } from "~/lib/http/rate-limit";
+import { RATE_LIMIT_OAUTH_APPROVE, RATE_LIMIT_OAUTH_DOCUMENT } from "~/lib/http/rate-limit-buckets";
+import { isIpWithinRateLimit, isWithinRateLimit } from "~/lib/http/rate-limit";
+import { isMetadataDocumentClientId } from "~/lib/oauth/client-metadata.server";
 import { CONSENT_CAPABILITIES } from "~/lib/oauth/consent-copy";
 import { grantedScopes, MERCHANT_SCOPES } from "~/lib/oauth/metadata";
 import {
@@ -31,6 +32,7 @@ import { isSameOriginPost } from "~/lib/oauth/redirects";
 
 import type { Route } from "./+types/authorize";
 import { noindexMeta, noindexHeader } from "~/lib/seo/noindex";
+import { sourceOfMcpClient, VIA_PARAM, type SignupSource } from "~/lib/signup-source";
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 import "~/auth.css";
@@ -58,8 +60,6 @@ type Consent = {
   redirectUri: string;
   state: string | null;
   codeChallenge: string;
-  /** The client asked for merchant.write. */
-  wantsWrite: boolean;
   /** The publishing host of a metadata-document client; null for a registered client, whose name is its own claim. */
   publishedBy: string | null;
   redirectHost: string;
@@ -71,17 +71,29 @@ type Consent = {
   email: string;
 };
 
-function loginRedirect(params: URLSearchParams): Response {
+/** `via` tags a person who signs up from here with the app that sent them (signup-source.ts). */
+function loginRedirect(params: URLSearchParams, via?: SignupSource): Response {
   const search = new URLSearchParams();
   for (const [k, v] of params) if (k !== "intent") search.append(k, v);
   const next = `/oauth/authorize?${search.toString()}`;
-  return redirect(`/login?next=${encodeURIComponent(next)}`);
+  const tag = via ? `&${VIA_PARAM}=${via}` : "";
+  return redirect(`/login?next=${encodeURIComponent(next)}${tag}`);
 }
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { env } = context.get(cloudflareContext);
   const params = new URL(request.url).searchParams;
   const db = getDb(env);
+
+  if (
+    isMetadataDocumentClientId(params.get("client_id") ?? "") &&
+    !(await isIpWithinRateLimit(env, request, "oauth-document", RATE_LIMIT_OAUTH_DOCUMENT))
+  ) {
+    return data<Refusal>(
+      { ok: false, title: "Too many attempts", message: TOO_MANY },
+      { status: 429 },
+    );
+  }
 
   // Before the session: a bad or unknown-client request is a 400 with no sign-in detour.
   const check = await checkAuthorizeRequest(db, params, new URL(request.url).origin);
@@ -92,7 +104,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     );
 
   const session = await getSession(env, request);
-  if (!session) throw loginRedirect(params);
+  if (!session) {
+    const client = check.metadataDocument ? check.clientId : check.redirectUri;
+    throw loginRedirect(params, sourceOfMcpClient(client));
+  }
 
   const membership = await resolveActiveMembership(
     db,
@@ -116,7 +131,6 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     redirectUri: check.redirectUri,
     state: check.state,
     codeChallenge: check.codeChallenge,
-    wantsWrite: check.wantsWrite,
     publishedBy: check.metadataDocument ? new URL(check.clientId).hostname : null,
     redirectHost: redirectTo.host,
     redirectWarning: redirectTo.warning,
@@ -247,7 +261,8 @@ export default function Authorize({ loaderData, actionData }: Route.ComponentPro
         write={{
           items: CONSENT_CAPABILITIES.filter((c) => c.write).map((c) => c.text),
           scope: MERCHANT_SCOPES.write,
-          defaultChecked: consent.wantsWrite,
+          // Never ticked for the owner, whatever the app asked for.
+          defaultChecked: false,
         }}
         error={error}
         hidden={{

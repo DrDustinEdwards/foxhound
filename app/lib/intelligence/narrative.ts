@@ -176,5 +176,9 @@ export function narrativeWithCustomerIds(
   let text = narrative;
   for (const name of replaceableNames([...idOf.keys()]))
     text = text.split(name).join(idOf.get(name)!);
-  return text;
+  // A stored report can name a customer since renamed or erased. The template names one, in this sentence.
+  return text.replace(
+    /(The lowest health score is )(?!cus_).+?( at \d+\/100\.)/g,
+    "$1one customer's$2",
+  );
 }
