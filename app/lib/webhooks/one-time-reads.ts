@@ -224,17 +224,19 @@ async function findOrderPayment(
   paymentIntentId: string,
   order: StoreOrder,
 ): Promise<Stripe.PaymentIntent | OrderNotOwed | null> {
-  let found: Stripe.PaymentIntent[];
+  const found: Stripe.PaymentIntent[] = [];
   try {
-    const result = await stripe.paymentIntents.search({
+    // Every page: the attempt that was paid may be any of the order's.
+    for await (const pi of stripe.paymentIntents.search({
       query: [
         `metadata["order_id"]:"${searchValue(order.orderId)}"`,
         `metadata["site_url"]:"${searchValue(order.siteUrl)}"`,
       ].join(" AND "),
-      limit: 20,
+      limit: 100,
       expand: [`data.${PAYING_CHARGE}`],
-    });
-    found = result.data.filter((pi) => pi.id !== paymentIntentId && pi.created >= order.since);
+    })) {
+      if (pi.id !== paymentIntentId && pi.created >= order.since) found.push(pi);
+    }
   } catch (err) {
     if (!SEARCH_REFUSALS.has((err as { type?: string }).type ?? "")) throw err;
     logEvent("order_payment_search_refused", { error: errorMessage(err) }, { level: "warn" });

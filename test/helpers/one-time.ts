@@ -131,18 +131,17 @@ vi.mock("~/lib/stripe/client", () => ({
           .filter((pi) => !params.customer || pi.customer === params.customer),
       }),
       // Reads the query's `metadata["key"]:"value"` terms.
-      search: async ({ query }: { query: string }) => {
+      // Iterable over every page, as stripe-node's list and search results are.
+      search: async function* ({ query }: { query: string }) {
         if (harness.searchError) {
           throw Object.assign(new Error("search refused"), { type: harness.searchError });
         }
         const terms = [...query.matchAll(/metadata\["(\w+)"\]:"((?:\\.|[^"\\])*)"/g)];
-        return {
-          data: Object.keys(pis)
-            .map(paymentIntent)
-            .filter((pi) =>
-              terms.every(([, key, value]) => pi.metadata[key] === value.replace(/\\(.)/g, "$1")),
-            ),
-        };
+        yield* Object.keys(pis)
+          .map(paymentIntent)
+          .filter((pi) =>
+            terms.every(([, key, value]) => pi.metadata[key] === value.replace(/\\(.)/g, "$1")),
+          );
       },
     },
     checkout: {
