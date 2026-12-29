@@ -32,6 +32,8 @@ interface FakePi {
   declined?: string;
   amount?: number;
   metadata?: Record<string, string>;
+  /** The charge was refunded in full. */
+  refunded?: boolean;
 }
 
 const world = vi.hoisted(() => ({
@@ -91,6 +93,7 @@ function paymentIntent(id: string) {
       outcome: pi.blocked
         ? { type: "blocked", reason: "highest_risk_level" }
         : { type: "issuer_declined", reason: pi.declined ?? "insufficient_funds" },
+      refunded: pi.refunded ?? false,
       balance_transaction: { id: "txn_1", fee: 59, net: 1941, currency: "usd" },
     },
   };
@@ -127,19 +130,17 @@ vi.mock("~/lib/stripe/client", () => ({
           .map(paymentIntent)
           .filter((pi) => !params.customer || pi.customer === params.customer),
       }),
-      // Reads the query's `metadata['key']:'value'` terms; every query asks for succeeded ones.
+      // Reads the query's `metadata["key"]:"value"` terms.
       search: async ({ query }: { query: string }) => {
         if (harness.searchError) {
           throw Object.assign(new Error("search refused"), { type: harness.searchError });
         }
-        const terms = [...query.matchAll(/metadata\['(\w+)'\]:'((?:\\.|[^'\\])*)'/g)];
+        const terms = [...query.matchAll(/metadata\["(\w+)"\]:"((?:\\.|[^"\\])*)"/g)];
         return {
           data: Object.keys(pis)
             .map(paymentIntent)
-            .filter(
-              (pi) =>
-                pi.status === "succeeded" &&
-                terms.every(([, key, value]) => pi.metadata[key] === value.replace(/\\(.)/g, "$1")),
+            .filter((pi) =>
+              terms.every(([, key, value]) => pi.metadata[key] === value.replace(/\\(.)/g, "$1")),
             ),
         };
       },
@@ -229,6 +230,7 @@ beforeEach(() => {
   harness.db = null;
   harness.seen = new Set<string>();
   harness.stripeDown = false;
+  harness.searchError = "";
   for (const key of Object.keys(pis)) delete pis[key];
   harness.customers = {};
   harness.invoices = {};

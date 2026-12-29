@@ -3,6 +3,7 @@ import type { PaymentKind } from "~/lib/recovery/payment-kind";
 import type { WinbackRefusal } from "~/lib/recovery/winback-offer";
 import type { BillingPeriod } from "~/lib/recovery/schedule";
 import type { DisputeFundsMovement, DisputeLiveFields } from "~/lib/disputes/stripe-dispute";
+import type { StoreOrder } from "~/lib/webhooks/store-order";
 import type { SubscriptionChange } from "~/lib/intelligence/subscription-change";
 import type { AccountHealth } from "~/lib/stripe/account-health";
 
@@ -51,6 +52,7 @@ export type WebhookIntent =
       amountCents: number;
       currency: string;
       paidAt: Date | null;
+      order: StoreOrder | null;
     }
   | {
       /** It can never be paid now. */

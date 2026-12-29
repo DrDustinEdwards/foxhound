@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, lte, or, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte, or, sql, type SQL } from "drizzle-orm";
 
 import { failedPayments, getDb } from "~/db";
 import { DAY_MS, RECOVERABLE_FAILED_PAYMENT_STATUSES } from "~/lib/constants";
@@ -75,6 +75,35 @@ export async function findSameAmountOneTimes(
     )
     .orderBy(desc(failedPayments.detectedAt))
     .limit(20);
+}
+
+/** Failures one Stripe customer or email has open in the window, newest first, whatever their amount. */
+export async function findPayerOneTimes(
+  env: Env,
+  accountId: string,
+  payer: { customerId: string | null; email: string | null },
+  paidAt: Date,
+): Promise<{ id: string; paymentIntentId: string }[]> {
+  const email = payer.email?.trim().toLowerCase();
+  const theirs = or(
+    payer.customerId ? eq(failedPayments.stripeCustomerId, payer.customerId) : undefined,
+    email ? eq(sql`lower(${failedPayments.customerEmail})`, email) : undefined,
+  );
+  if (!theirs) return [];
+  return getDb(env)
+    .select({ id: failedPayments.id, paymentIntentId: failedPayments.stripeInvoiceId })
+    .from(failedPayments)
+    .where(
+      oneTimeOf(
+        accountId,
+        stillOwed,
+        theirs,
+        lte(failedPayments.detectedAt, paidAt),
+        gte(failedPayments.detectedAt, new Date(paidAt.getTime() - SAME_PURCHASE_WINDOW_MS)),
+      ),
+    )
+    .orderBy(desc(failedPayments.detectedAt))
+    .limit(5);
 }
 
 /**

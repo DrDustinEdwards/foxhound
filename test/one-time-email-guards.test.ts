@@ -350,7 +350,7 @@ describe("the check before a one-time payment email is sent", () => {
     expect(row.processorPaymentId).toBe("pi_2");
   });
 
-  const order = { site_url: "https://shop.example.com/o'brien", order_id: "1001" };
+  const order = { site_url: 'https://shop.example.com/"quoted"', order_id: "1001" };
 
   it("records the recovery when the store's order was paid on a new payment, by anyone, for any amount", async () => {
     const db = await seed();
@@ -390,6 +390,54 @@ describe("the check before a one-time payment email is sent", () => {
     harness.searchError = "StripeAPIError";
     expect(await held()).toBe(true);
     expect((await payments(db))[0].status).toBe("active");
+  });
+
+  it("holds the email while the order's new payment is clearing, and stops once it was refunded", async () => {
+    const db = await seed();
+    pis.pi_1 = { status: "requires_payment_method", metadata: order };
+    await failed("pi_1", { receipt_email: "buyer@example.com" });
+    const due = await dueRow();
+    const hold = () => holdUnowedEmail({} as Env, due, dueAt);
+    pis.pi_2 = { status: "processing", metadata: order };
+    expect(await hold()).toBe(true);
+    expect((await payments(db))[0].status).toBe("active");
+    pis.pi_2 = { status: "succeeded", refunded: true, metadata: order };
+    expect(await hold()).toBe(true);
+    expect((await payments(db))[0].status).toBe("cancelled");
+  });
+
+  it("records one recovery when two failed attempts at an order were paid by a third", async () => {
+    const db = await seed();
+    pis.pi_1 = { status: "requires_payment_method", metadata: order };
+    pis.pi_2 = { status: "requires_payment_method", metadata: order };
+    await failed("pi_1", { receipt_email: "buyer@example.com" });
+    await failed("pi_2", { receipt_email: "buyer@example.com" });
+    pis.pi_3 = { status: "succeeded", metadata: order };
+    const first = await dueRow();
+    for (const row of await payments(db)) {
+      const due = { ...first, failedPaymentId: row.id, invoiceId: row.stripeInvoiceId };
+      await holdUnowedEmail({} as Env, due, dueAt);
+    }
+    expect(await recoveries(db)).toHaveLength(1);
+    expect((await payments(db)).map((p) => p.status).sort()).toEqual(["cancelled", "recovered"]);
+  });
+
+  it("records the recovery from the succeeded event of a new payment for the order, whatever its amount", async () => {
+    const db = await seed();
+    pis.pi_1 = { status: "requires_payment_method", metadata: order };
+    await failed("pi_1", { receipt_email: "buyer@example.com" });
+    pis.pi_2 = { status: "succeeded", metadata: order };
+    await processConnectedWebhook(
+      {} as Env,
+      piEvent(
+        "succeeded",
+        "pi_2",
+        { amount_received: 1800, receipt_email: "buyer@example.com", metadata: order },
+        NOW_S + 60,
+      ),
+      NOW,
+    );
+    expect((await recoveries(db))[0]).toMatchObject({ amountCents: 1800 });
   });
 
   it("stops the recovery of a payment the merchant canceled, when that event never arrived", async () => {

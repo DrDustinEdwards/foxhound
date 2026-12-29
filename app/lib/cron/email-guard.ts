@@ -16,12 +16,8 @@ import {
   EMAIL_SKIPPED_UNCONFIRMED,
 } from "~/lib/recovery/step-state";
 import { canReachConnection, reachConnection } from "~/lib/stripe/connection-client";
-import {
-  findSettlingPayment,
-  PAYING_CHARGE,
-  settlementOf,
-  storeOrderOf,
-} from "~/lib/webhooks/one-time-reads";
+import { findSettlingPayment, PAYING_CHARGE, settlementOf } from "~/lib/webhooks/one-time-reads";
+import { storeOrderOf } from "~/lib/webhooks/store-order";
 import { type PaidPayment, recordSettlement } from "~/lib/webhooks/recovery-write";
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 
@@ -97,6 +93,8 @@ export async function readVerdict(stripe: Stripe, row: OwedPayment, now: Date): 
     },
     now,
   );
+  if (payment === "pending") return { is: "unconfirmed", why: "order payment pending" };
+  if (payment === "refunded") return { is: "canceled" };
   return payment ? { is: "paid", payment } : { is: "owed" };
 }
 
