@@ -54,7 +54,11 @@ export const DISPUTES_EXTENSION = {
 export const DISPUTES_PRICING = {
   price: pct,
   priceLabel: `of won disputes, capped at ${DISPUTE_FEE_CAP_LABEL} each`,
-  points: ["Nothing on disputes you lose or accept", "Invoiced monthly with the Recovery fee"],
+  points: [
+    "No Foxhound fee on disputes you lose or accept",
+    "Stripe still charges its own dispute fees",
+    "Invoiced monthly with the Recovery fee",
+  ],
   included: [
     "Evidence drafted automatically from your Stripe records and recovery emails",
     "Triage score from 0 to 100 with a fight or accept recommendation",

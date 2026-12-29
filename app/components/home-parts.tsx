@@ -228,7 +228,7 @@ const DISPUTE_STEPS: { title: string; body: React.ReactNode }[] = [
   },
   {
     title: `You Pay ${DISPUTE_FEE} of a Dispute You Win`,
-    body: `The fee is capped at ${DISPUTE_FEE_CAP} per dispute. A dispute you lose costs nothing.`,
+    body: `The fee is capped at ${DISPUTE_FEE_CAP} per dispute. Foxhound charges nothing for a dispute you lose. Stripe still charges its own dispute fees.`,
   },
 ];
 

@@ -146,7 +146,7 @@ export const DISPUTES_GUIDE: Omit<DocGuide, "datePublished"> = {
       heading: "Billing",
       body: [
         `Foxhound charges ${DISPUTE_FEE_PERCENT}% of each dispute it wins. The fee is capped at ${DISPUTE_FEE_CAP_LABEL} per dispute.`,
-        "Nothing is charged on a dispute you lose or a dispute you accept. Nothing is charged on a dispute you handled yourself outside Foxhound. The Fees owed card on the disputes dashboard shows what is still owed.",
+        "Nothing is charged on a dispute you lose or a dispute you accept. Nothing is charged on a dispute you handled yourself outside Foxhound. Stripe still charges its own dispute fees. The Fees owed card on the disputes dashboard shows what is still owed.",
       ],
     },
   ],

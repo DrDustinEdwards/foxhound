@@ -64,7 +64,8 @@ export const PRICING_CARDS: PricingCard[] = [
       "Recovery emails included as evidence",
       "Nothing is submitted without your approval",
       "Auto-submit before the deadline is off until you turn it on",
-      "No fee on a dispute you lose",
+      "No Foxhound fee on a dispute you lose",
+      "Stripe still charges its own dispute fees",
     ],
   },
   {
@@ -91,11 +92,11 @@ export const PRICING_FAQS: PricingFaq[] = [
   {
     question: "Is There a Free Trial?",
     answer:
-      "The Audit is always free and needs no account. Recovery and Disputes need no trial. They charge only on results. You pay nothing if Foxhound recovers nothing.",
+      "The Audit is always free and needs no account. Recovery and Disputes need no trial. They charge only on results. You pay Foxhound nothing if it recovers nothing.",
   },
   {
     question: 'What Counts as a "Recovered" Payment?',
-    answer: `A payment is recovered when Foxhound work came before it. That means a scheduled retry succeeded, the customer clicked or otherwise engaged with a recovery email, or the customer updated the card on a Foxhound page. The same rule covers every kind of failed payment. A customer who pays without any of that is free. A click counts only within ${EMAIL_ENGAGEMENT_WINDOW_DAYS} days before the payment. A click that looks automated, such as a mail scanner following links, is shown on the ledger and never billed. A payment that Stripe Smart Retries recover is recorded as free.`,
+    answer: `A payment is recovered when Foxhound work came before it. That means a scheduled retry succeeded, the customer clicked a link in a recovery email, or the customer updated the card on a Foxhound page. The same rule covers every kind of failed payment. A customer who pays without any of that is free. A click counts only within ${EMAIL_ENGAGEMENT_WINDOW_DAYS} days before the payment. A click that looks automated, such as a mail scanner following links, is shown on the ledger and never billed. A payment that Stripe Smart Retries recover is recorded as free.`,
   },
   {
     question: "When Am I Actually Billed?",
