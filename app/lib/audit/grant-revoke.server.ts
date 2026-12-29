@@ -20,17 +20,23 @@ const AUDIT_GRANT_REVOKE_KIND = "audit-grant-revoke";
 interface AuditGrantRevokeMessage {
   kind: typeof AUDIT_GRANT_REVOKE_KIND;
   stripeAccountId: string;
+  /** How many times the revoke has been queued again after failing; absent on the first. */
+  round?: number;
 }
+
+/** A revoke Stripe keeps failing is queued again every 12 hours (the queue's longest delay) for a week. */
+const REVOKE_AGAIN_SECONDS = 12 * 60 * 60;
+const REVOKE_ROUNDS = 14;
 
 type AuditGrantRevokeOutcome = "revoked" | "skipped_live_connection" | "failed";
 
 /** The message body, or null when it is not a revoke message. */
 export function parseAuditGrantRevokeMessage(body: unknown): AuditGrantRevokeMessage | null {
   if (typeof body !== "object" || body === null) return null;
-  const { kind, stripeAccountId } = body as Record<string, unknown>;
+  const { kind, stripeAccountId, round } = body as Record<string, unknown>;
   if (kind !== AUDIT_GRANT_REVOKE_KIND) return null;
   if (typeof stripeAccountId !== "string" || !stripeAccountId.startsWith("acct_")) return null;
-  return { kind, stripeAccountId };
+  return { kind, stripeAccountId, round: typeof round === "number" ? round : 0 };
 }
 
 /**
@@ -76,9 +82,23 @@ export async function processAuditGrantRevokeMessage(
     console.info(`audit grant revoke: ${outcome}`);
     return "ack";
   }
-  const retry = attempts <= 1;
-  console.error(
-    `audit grant revoke: failed on attempt ${attempts}${retry ? ", retrying once" : ", giving up"}`,
-  );
-  return retry ? "retry" : "ack";
+  if (attempts <= 1) {
+    console.error("audit grant revoke: failed, retrying once");
+    return "retry";
+  }
+  // Not dropped: a read_write grant would stay on a stranger's Stripe account with nothing left to revoke it.
+  const round = (message.round ?? 0) + 1;
+  if (round > REVOKE_ROUNDS) {
+    console.error(`audit grant revoke: still failing after ${REVOKE_ROUNDS} rounds, giving up`);
+    return "ack";
+  }
+  console.error(`audit grant revoke: failed, queued again (round ${round})`);
+  try {
+    await env.AUDIT_QUEUE.send({ ...message, round } satisfies AuditGrantRevokeMessage, {
+      delaySeconds: REVOKE_AGAIN_SECONDS,
+    });
+    return "ack";
+  } catch {
+    return "retry";
+  }
 }
