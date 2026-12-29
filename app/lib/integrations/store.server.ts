@@ -83,6 +83,10 @@ export async function addWebhook(
   return id === null ? null : { id, secret };
 }
 
+/** Whole rows, for accounts about to be scrubbed: the tokens that remove Foxhound from Slack and Intercom go with them. */
+export const toolsOf = (db: Db, accountIds: string[]): Promise<Integration[]> =>
+  db.select().from(integrations).where(inArray(integrations.accountId, accountIds));
+
 export function listIntegrations(db: Db, accountId: string) {
   return db
     .select({

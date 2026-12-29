@@ -46,7 +46,7 @@ const TIMEOUT_MS = 10_000;
 const RUN_MS = 40_000;
 /** Cloudflare lets one run wait on six answers at a time, and a seventh would spend its ten seconds in line. */
 const AT_ONCE = 6;
-/** Tools served in one run, longest-waiting first, and events each. */
+/** Tools served in one run, and events each. */
 const TOOLS_PER_RUN = 50;
 const EVENTS_PER_TOOL = 20;
 
@@ -232,6 +232,14 @@ async function serveTool(env: Env, db: Db, tool: Integration, now: Date, timeLef
     ]);
     if (gone || now.getTime() - failingSince.getTime() >= OFF_AFTER_MS) {
       await turnOff(env, db, tool, gone, now);
+    } else {
+      // The rest are due again next minute, behind every tool that has waited longer.
+      await db
+        .update(eventDeliveries)
+        .set({ nextAttemptAt: new Date(now.getTime() + MINUTE_MS) })
+        .where(
+          and(eq(eventDeliveries.integrationId, tool.id), lte(eventDeliveries.nextAttemptAt, now)),
+        );
     }
     return { sent, failed: 1 };
   }
@@ -253,7 +261,8 @@ export async function deliverEvents(env: Env, now = new Date()): Promise<CronJob
       ),
     )
     .groupBy(integrations.id)
-    .orderBy(asc(min(eventDeliveries.nextAttemptAt)))
+    // One that is failing goes after every one that is not, so it can spend only the time they leave.
+    .orderBy(asc(isNotNull(integrations.failingSince)), asc(min(eventDeliveries.nextAttemptAt)))
     .limit(TOOLS_PER_RUN);
 
   let sent = 0;

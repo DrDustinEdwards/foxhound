@@ -119,6 +119,6 @@
     "0118_recovery_started.sql": "9afc8569439950a55bb771cad890df44bc8b8ba916754aa5b667c34057653aaa",
     "0119_history_read.sql": "4e754a027261241255a16bd90cee1f6cf9c3d783891d983da551cce09bbcb907",
     "0120_signup_source.sql": "d737fce23ba5e929c195cdd4bf1c2c99849af829aa868526dc2c90f33356095b",
-    "0121_integrations.sql": "c38b9d4f48b75242992f7a49dec81818cff4e4e0570ea13a670e1326d1280963"
+    "0121_integrations.sql": "409202c76b59bf4f49fc30085e1ced3f66c587f4b59cdcc2c4125a9a76daa8ed"
   }
 }

@@ -200,6 +200,24 @@ describe("a failure", () => {
     expect(email.send).toHaveBeenCalledTimes(1);
   });
 
+  it("a dead endpoint with a backlog goes behind every other tool", async () => {
+    addAccount(sqlite, { id: "acct_2" });
+    await addTool(sqlite, {}, { url: "https://dead.example.com/in", secret: SECRET });
+    fail();
+    fail();
+    fail();
+    status(500);
+    await deliver();
+    await addTool(sqlite, { id: "int_2", accountId: "acct_2" });
+    addFailedPayment(sqlite, { id: "fp_b", accountId: "acct_2", detectedAt: new Date() });
+    fetched.mockClear();
+    await deliver(2 * 60_000);
+    expect(fetched.mock.calls.map(([url]) => url)).toEqual([
+      "https://hooks.example.com/in",
+      "https://dead.example.com/in",
+    ]);
+  });
+
   it("one endpoint that cannot be opened does not stop another account's", async () => {
     addAccount(sqlite, { id: "acct_2" });
     await addTool(sqlite, { sealedConfig: "v1:broken" });

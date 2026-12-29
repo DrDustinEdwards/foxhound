@@ -9,7 +9,6 @@ import {
   apiKeys,
   disputeApprovals,
   getDb,
-  integrations,
   oauthAuthorizationCodes,
   oauthGrants,
   passkey,
@@ -21,8 +20,8 @@ import {
 } from "~/db";
 import { logAdminAction } from "~/lib/admin/audit.server";
 import { clearAccountEvidenceFiles } from "~/lib/disputes/evidence-retention.server";
-import { leaveTool } from "~/lib/integrations/oauth.server";
-import type { Integration } from "~/lib/integrations/store.server";
+import { leaveTools } from "~/lib/integrations/oauth.server";
+import { type Integration, toolsOf } from "~/lib/integrations/store.server";
 import { deauthorizeConnectedAccount } from "~/lib/stripe/connect";
 import {
   type DeauthorizeFailure,
@@ -221,11 +220,7 @@ export async function deleteUserAccountLocal(
 ): Promise<DeleteAccountLocalResult> {
   const plan = await readDeletionPlan(db, userId);
   if (!plan) return { status: "not_found" };
-  // Read first: the batch deletes them, and with them the tokens that remove Foxhound from Slack and Intercom.
-  const tools = await db
-    .select()
-    .from(integrations)
-    .where(inArray(integrations.accountId, plan.ownedAccountIds));
+  const tools = await toolsOf(db, plan.ownedAccountIds);
   await db.batch(buildAccountDeletionBatch(db, plan, now));
   return {
     status: "deleted",
@@ -306,8 +301,6 @@ export function accountDeletionHooks(env: Env, deps: Partial<DeleteAccountDeps> 
         await clearAccountEvidenceFiles(env, accountId, deps.deleteEvidenceFiles);
       }
       toClear.delete(deleted.id);
-      for (const tool of toLeave.get(deleted.id) ?? []) await leaveTool(env, getDb(env), tool);
-      toLeave.delete(deleted.id);
       await dropIdentities(
         env,
         connections.flatMap((c) => c.senderDomain ?? []),
@@ -327,6 +320,8 @@ export function accountDeletionHooks(env: Env, deps: Partial<DeleteAccountDeps> 
           );
         }
       }
+      await leaveTools(env, getDb(env), toLeave.get(deleted.id) ?? []);
+      toLeave.delete(deleted.id);
     },
   };
 }

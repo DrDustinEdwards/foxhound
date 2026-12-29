@@ -202,10 +202,12 @@ describe("each change writes its event, once, for the tools listening", () => {
 describe("nothing is written when nobody is told", () => {
   it("a step whose address was suppressed, or a payment closed for its age", async () => {
     FIRED_BY["payment.email_sent"].before!();
+    // A one-time payment held behind another to the same customer, with no steps.
+    pay({ id: "fp_2", status: "waiting" });
     await addTool(sqlite);
     run().update(emailSends).set({ status: "suppressed" }).run();
     run().update(recoverySteps).set({ result: SKIPPED_TOO_OLD }).run();
-    paymentTo("failed_unrecovered");
+    run().update(failedPayments).set({ status: "failed_unrecovered" }).run();
     expect(events()).toEqual([]);
   });
 

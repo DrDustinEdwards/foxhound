@@ -59,7 +59,8 @@ END;
 --> statement-breakpoint
 CREATE TRIGGER `event_payment_unrecovered` AFTER UPDATE OF `status` ON `failed_payments`
 WHEN NEW.status = 'failed_unrecovered' AND OLD.status <> NEW.status
-  -- Turning recovery on closes payments already too old for it, which is not news.
+  -- Turning recovery on closes payments already too old for it, which is not news. Nothing else closes a waiting one.
+  AND OLD.status <> 'waiting'
   AND NOT EXISTS (SELECT 1 FROM `recovery_steps` s WHERE s.failed_payment_id = NEW.id AND s.result = 'skipped_too_old')
   AND EXISTS (SELECT 1 FROM `integrations` i WHERE i.account_id = NEW.account_id AND i.disabled_at IS NULL AND instr(i.events, '"payment.unrecovered"') > 0)
 BEGIN

@@ -16,6 +16,8 @@ import {
   stripeConnections,
 } from "~/db";
 import { clearAccountEvidenceFiles } from "~/lib/disputes/evidence-retention.server";
+import { leaveTools } from "~/lib/integrations/oauth.server";
+import { toolsOf } from "~/lib/integrations/store.server";
 import { executeMoneyWrite } from "~/lib/money/execute";
 
 import { findActiveMembership } from "./account";
@@ -165,6 +167,7 @@ export async function removeTestAccount(
   if (!isOwner(membership)) return { status: "not_owner" };
   if (!(await isRemovableTestAccount(db, accountId))) return { status: "not_test" };
 
+  const tools = await toolsOf(db, [accountId]);
   try {
     await executeMoneyWrite(env, {
       accountId,
@@ -192,5 +195,6 @@ export async function removeTestAccount(
   }
 
   await clearAccountEvidenceFiles(env, accountId);
+  await leaveTools(env, db, tools);
   return { status: "removed" };
 }

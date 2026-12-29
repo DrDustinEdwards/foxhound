@@ -240,14 +240,16 @@ describe("account deletion: what the person is told and what an admin can retry"
 
   it("removes Foxhound from the person's Slack once the user is gone", async () => {
     const { me } = await seedBoth();
-    await db.insert(schema.integrations).values({
-      accountId: me.accountId,
-      kind: "slack",
-      label: "#billing",
-      externalId: "T1:C1",
-      sealedConfig: await encryptToken(ENCRYPTION, JSON.stringify({ token: "xoxb-1" })),
-      createdAt: OLD,
-    });
+    // Two channels of one workspace, which is left once.
+    for (const channel of ["C1", "C2"])
+      await db.insert(schema.integrations).values({
+        accountId: me.accountId,
+        kind: "slack",
+        label: "#billing",
+        externalId: `T1:${channel}`,
+        sealedConfig: await encryptToken(ENCRYPTION, JSON.stringify({ token: "xoxb-1" })),
+        createdAt: OLD,
+      });
     const asked: string[] = [];
     vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
       asked.push(`${url} ${String(init.body)}`);

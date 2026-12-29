@@ -374,6 +374,11 @@ describe("what a tool sends", () => {
     const removed = () => post("intercom/uninstalled", '{"app_id":"wk_1"}', {});
     await removed();
     expect(rows()).toHaveLength(1);
+    const { fetch } = globalThis;
+    vi.stubGlobal("fetch", async () => new Response(null, { status: 429 }));
+    await expect(removed()).rejects.toThrow("429");
+    expect(rows()).toHaveLength(1);
+    vi.stubGlobal("fetch", fetch);
     delete answers["https://api.eu.intercom.io/me"];
     await removed();
     expect(rows()).toEqual([]);
