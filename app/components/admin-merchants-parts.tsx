@@ -21,6 +21,7 @@ import {
   toggleMessage,
   type MerchantView,
   type ToggleIntent,
+  type ToggleMessage,
 } from "~/lib/admin/merchants";
 import type { AdminMerchantRow } from "~/lib/admin/merchants.server";
 import { plural } from "@drdustinedwards/site-helpers/text";
@@ -199,7 +200,7 @@ function Figure({ label, figure, detail }: { label: string; figure: string; deta
   );
 }
 
-type UndoPost = (intent: ToggleIntent, accountId: string, value: boolean) => Promise<void>;
+type UndoPost = (undo: NonNullable<ToggleMessage["undo"]>) => Promise<void>;
 
 /** Undo posts the other value through one shared fetcher and settles when the
  *  answer is back, so Capsomer's message can say it was undone, or why not. */
@@ -209,8 +210,11 @@ function useUndoPost(action: string): UndoPost {
     busyMessage: "Another Undo is still running. Try again in a moment.",
   });
   return useCallback(
-    async (intent, accountId, value) => {
-      const answer = await post({ intent, accountId, value: String(value), undo: "1" }, { action });
+    async ({ intent, accountId, value, at }) => {
+      const answer = await post(
+        { intent, accountId, value: String(value), undo: "1", at: String(at) },
+        { action },
+      );
       if (answer?.ok) return;
       throw new Error(
         answer && !answer.ok ? answer.error : "The server did not answer. Try again.",
@@ -248,9 +252,7 @@ function MerchantRow({
     const { undo } = message;
     say(
       message.said,
-      undo && message.undone
-        ? { undo: () => undoPost(undo.intent, undo.accountId, undo.value), undone: message.undone }
-        : {},
+      undo && message.undone ? { undo: () => undoPost(undo), undone: message.undone } : {},
     );
   }, [answer, say, fail, undoPost]);
 
@@ -429,6 +431,7 @@ function PostedResult({ result, action }: { result: ActionData; action: string }
             <input type="hidden" name="accountId" value={message.undo.accountId} />
             <input type="hidden" name="value" value={String(message.undo.value)} />
             <input type="hidden" name="undo" value="1" />
+            <input type="hidden" name="at" value={message.undo.at} />
             <button type="submit" className="cap-btn">
               Undo
             </button>

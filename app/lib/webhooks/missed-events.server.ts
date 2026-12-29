@@ -139,9 +139,17 @@ export function pickForReplay(
   const opens = (e: Stripe.Event) => OPENING_EVENT_TYPES.includes(e.type);
   const objectId = (e: Stripe.Event) => (e.data.object as { id?: string }).id;
   const opened = new Set(events.filter(opens).map(objectId));
+  // The object itself, or the payment, invoice or charge it names: a refund's object is the charge, which names
+  // the failed payment it undoes.
+  const about = (e: Stripe.Event) => {
+    const o = e.data.object as unknown as Record<string, unknown>;
+    return [o.id, o.payment_intent, o.invoice, o.charge].map((v) =>
+      typeof v === "string" ? v : (v as { id?: string } | null | undefined)?.id,
+    );
+  };
   const tier = (e: Stripe.Event) => {
     if (opens(e)) return 0;
-    return e.type === PAYMENT_SUCCEEDED || opened.has(objectId(e)) ? 1 : 2;
+    return e.type === PAYMENT_SUCCEEDED || about(e).some((id) => opened.has(id)) ? 1 : 2;
   };
   const ranked = [...events].sort((x, y) => tier(x) - tier(y) || y.created - x.created);
   return {

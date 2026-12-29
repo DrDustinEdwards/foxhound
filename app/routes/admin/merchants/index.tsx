@@ -16,7 +16,7 @@ import {
   merchantViewPath,
   type ToggleResult,
 } from "~/lib/admin/merchants";
-import { getMerchantActionTarget } from "~/lib/admin/merchants.server";
+import { changedSince, getMerchantActionTarget } from "~/lib/admin/merchants.server";
 import {
   setBillingExempt,
   setProcessingPausedIfChanged,
@@ -111,6 +111,19 @@ export async function action({ context, request }: Route.ActionArgs) {
   // An Undo (undo=1) writes only where the flag still holds what was set, and resumes only a manual pause, never the brake's.
   const undo = form.get("undo") === "1";
   const who = target.name ?? target.id;
+  const actions =
+    intent === "billing-exempt"
+      ? ["merchant.billing_exempt.enable", "merchant.billing_exempt.disable"]
+      : ["merchant.processing.pause", "merchant.processing.resume"];
+  // The flag holding the same value is not enough: paused, resumed and paused again by someone else reads the same
+  // as the first pause. An Undo is for the change it was offered on, so a later change to the flag refuses it.
+  if (undo && (await changedSince(db, accountId, actions, Number(form.get("at"))))) {
+    return refuse(
+      intent,
+      `Not undone: ${who} has changed since, so the Undo would not put back what was there. Nothing was changed.`,
+      409,
+    );
+  }
   const wasBrakePause =
     !value && target.processingPaused && target.pauseReason === PAUSE_REASON_BRAKE;
   // Read before the guarded write so a no-op says so in its audit row.
@@ -157,6 +170,7 @@ export async function action({ context, request }: Route.ActionArgs) {
     value,
     changed,
     wasBrakePause: changed && wasBrakePause,
+    at: Date.now(),
   });
 }
 

@@ -16,7 +16,9 @@ import {
 import { PAUSE_REASON_BRAKE, PAUSE_REASON_MANUAL } from "~/lib/admin/brake";
 import { adminContext } from "~/lib/admin/context";
 import { toggleMessage } from "~/lib/admin/merchants";
+import { logAdminAction } from "~/lib/admin/audit.server";
 import {
+  changedSince,
   getMerchantDetail,
   getMerchantFigures,
   listAdminMerchants,
@@ -506,6 +508,7 @@ describe("the action: Foxhound's writers, each with its audit row", () => {
       accountId: "acct_north",
       value: "false",
       undo: "1",
+      at: String(Date.now()),
     });
     expect(undo.init?.status).toBe(409);
     expect(undo.data.ok).toBe(false);
@@ -513,6 +516,48 @@ describe("the action: Foxhound's writers, each with its audit row", () => {
       processingPaused: true,
       pauseReason: PAUSE_REASON_BRAKE,
     });
+  });
+
+  it("refuses an Undo once someone has changed the flag again, though it holds the same value", async () => {
+    const pause = { intent: "processing-paused", accountId: "acct_north" };
+    const first = await post({ ...pause, value: "true" });
+    const { at } = toggleUndo(first.data)!;
+    // Someone else resumes it and pauses it again: paused, as the first Undo expects, but not its pause.
+    await new Promise((r) => setTimeout(r, 5));
+    await post({ ...pause, value: "false" });
+    await post({ ...pause, value: "true" });
+
+    const stale = await post({ ...pause, value: "false", undo: "1", at: String(at) });
+    expect(stale.init?.status).toBe(409);
+    expect((await account(seeded.db, "acct_north")).processingPaused).toBe(true);
+    // An Undo that does not say which change it is for is refused too.
+    expect((await post({ ...pause, value: "false", undo: "1" })).init?.status).toBe(409);
+
+    // A change made on the merchant's own page counts: its audit row does not say `changed`.
+    await logAdminAction(seeded.db, {
+      actorEmail: "admin@example.com",
+      action: "merchant.processing.resume",
+      metadata: { accountId: "acct_north" },
+    });
+    expect(
+      await changedSince(
+        seeded.db,
+        "acct_north",
+        ["merchant.processing.resume"],
+        Date.now() - 1000,
+      ),
+    ).toBe(true);
+
+    const latest = await post({ ...pause, value: "true" });
+    expect(latest.data).toMatchObject({ changed: false });
+    const again = await post({ ...pause, value: "false" });
+    const back = await post({
+      ...pause,
+      value: "true",
+      undo: "1",
+      at: String(toggleUndo(again.data)!.at),
+    });
+    expect(back.data).toMatchObject({ ok: true, changed: true });
   });
 
   it("records in the audit row whether the toggle changed anything", async () => {
@@ -526,7 +571,13 @@ describe("the action: Foxhound's writers, each with its audit row", () => {
       .set({ processingPaused: true, pauseReason: PAUSE_REASON_BRAKE })
       .where(eq(accounts.id, "acct_north"));
     await post({ intent: "processing-paused", accountId: "acct_north", value: "true" });
-    await post({ intent: "processing-paused", accountId: "acct_north", value: "false", undo: "1" });
+    await post({
+      intent: "processing-paused",
+      accountId: "acct_north",
+      value: "false",
+      undo: "1",
+      at: String(Date.now()),
+    });
     const rows = await seeded.db
       .select({ action: adminAuditLog.action, metadata: adminAuditLog.metadata })
       .from(adminAuditLog);

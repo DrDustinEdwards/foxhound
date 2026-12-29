@@ -108,13 +108,15 @@ export interface ToggleResult {
   changed: boolean;
   /** A resume that took a merchant off the emergency brake's books. */
   wasBrakePause: boolean;
+  /** When the change was written. Its Undo carries this, and is refused once a later change to the same flag exists. */
+  at: number;
 }
 
 export interface ToggleMessage {
   said: string;
   undone: string | null;
   /** The post that undoes it, or null when there is no Undo. */
-  undo: { intent: ToggleIntent; accountId: string; value: boolean } | null;
+  undo: { intent: ToggleIntent; accountId: string; value: boolean; at: number } | null;
 }
 
 /**
@@ -129,7 +131,7 @@ export interface ToggleMessage {
  */
 export function toggleMessage(r: Omit<ToggleResult, "ok">): ToggleMessage {
   const who = r.name ?? r.accountId;
-  const undo = { intent: r.intent, accountId: r.accountId, value: !r.value };
+  const undo = { intent: r.intent, accountId: r.accountId, value: !r.value, at: r.at };
   if (!r.changed) {
     const already =
       r.intent === "billing-exempt"

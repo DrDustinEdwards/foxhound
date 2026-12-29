@@ -2,11 +2,12 @@
 // writes are in merchant-controls.server.ts and merchant-cancel.server.ts, and
 // adjustments in app/lib/billing/adjustment.ts.
 
-import { and, asc, count, desc, eq, gte, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, isNull, ne, sql } from "drizzle-orm";
 import {
   type Db,
   accountMembers,
   accounts,
+  adminAuditLog,
   billingInvoices,
   billingLineItems,
   disputes,
@@ -378,4 +379,29 @@ export async function getMerchantActionTarget(
     .where(eq(accounts.id, accountId))
     .limit(1);
   return rows[0] ?? null;
+}
+
+/** Whether one of `actions` changed this merchant after `at` (a change's own audit row is written before its `at`).
+ *  True for a time that cannot be read, so an Undo that does not say when its change was made is refused. */
+export async function changedSince(
+  db: Db,
+  accountId: string,
+  actions: string[],
+  at: number,
+): Promise<boolean> {
+  if (!Number.isFinite(at)) return true;
+  const [later] = await db
+    .select({ id: adminAuditLog.id })
+    .from(adminAuditLog)
+    .where(
+      and(
+        inArray(adminAuditLog.action, actions),
+        gt(adminAuditLog.createdAt, new Date(at)),
+        sql`json_extract(${adminAuditLog.metadata}, '$.accountId') = ${accountId}`,
+        // The merchant's own page writes a row only for a real change and does not say `changed`.
+        sql`coalesce(json_extract(${adminAuditLog.metadata}, '$.changed'), 1) = 1`,
+      ),
+    )
+    .limit(1);
+  return later !== undefined;
 }

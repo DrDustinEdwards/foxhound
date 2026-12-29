@@ -232,6 +232,26 @@ describe("the send", () => {
     expect(harness.sent[0].html.includes("/p/")).toBe(page === null);
   });
 
+  it("speaks for the connection whose customer it is, and waits while that one is disconnected", async () => {
+    seedAccount({ enabled: null });
+    addConnection(sqlite, {
+      id: "c2",
+      stripeUserId: "acct_second",
+      stripeAccessToken: "cipher",
+      senderName: "Second Store",
+      isPrimary: false,
+    });
+    seedCandidate({ stripeConnectionId: "c2" });
+
+    await sendExpiringCardAlerts(env, NOW);
+    expect(harness.sent.map((m) => m.from.name)).toEqual(["Second Store"]);
+
+    seedCandidate({ id: "al_2", stripeCustomerId: "cus_2", stripeConnectionId: "c2" });
+    sqlite.prepare("UPDATE stripe_connections SET disconnected_at = 5 WHERE id = 'c2'").run();
+    await sendExpiringCardAlerts(env, NOW);
+    expect(harness.sent).toHaveLength(1);
+  });
+
   it("the outcome is recorded on a send", async () => {
     seedAccount({ enabled: null });
     seedCandidate();
