@@ -26,10 +26,12 @@ export function activeStripeAccountWhere(stripeUserId: string, livemode: boolean
 
 /** What a disconnect writes on a connection row. A Stripe App install's sealed tokens go with it: Foxhound cannot
  *  uninstall the app at Stripe, so they would stay usable; a reinstall writes new ones. A Connect token stays, because
- *  its grant is revoked at Stripe instead (deauthorize-retry.server.ts). */
+ *  its grant is revoked at Stripe instead (deauthorize-retry.server.ts). The revoke is owed from this write, so a
+ *  crash before the call still leaves it to the retry cron; the revoke clears the stamp. */
 export function disconnectedColumns(now: Date) {
   return {
     disconnectedAt: now,
+    deauthorizeFailedAt: now,
     stripeAccessToken: sql<
       string | null
     >`case when ${stripeConnections.kind} = 'app' then null else ${stripeConnections.stripeAccessToken} end`,

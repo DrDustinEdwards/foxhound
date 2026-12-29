@@ -40,7 +40,7 @@ async function stampRetry(env: Env, connectionId: string, now: Date): Promise<bo
   return false;
 }
 
-/** Never throws and never undoes the disconnect: a failure is stamped for the retry cron and returned. */
+/** Never undoes the disconnect: a revoke that went through clears the stamp the disconnect wrote, and a failure keeps it for the retry cron and is returned. */
 export async function revokeDisconnectedGrants(
   env: Env,
   connections: ReadonlyArray<{ id: string; stripeUserId: string }>,
@@ -53,9 +53,14 @@ export async function revokeDisconnectedGrants(
     connections.map((c) => c.id),
   );
   for (const c of connections) {
-    if (installs.has(c.id)) continue;
-    const result = await deauthorize(env, c.stripeUserId);
-    if (result.ok) continue;
+    const result = installs.has(c.id) ? { ok: true } : await deauthorize(env, c.stripeUserId);
+    if (result.ok) {
+      // A stamp left behind only makes the cron revoke again.
+      await clearPending(getDb(env), c.id).catch((err) =>
+        console.error(`could not clear the deauthorize stamp for connection ${c.id}:`, err),
+      );
+      continue;
+    }
     const error = result.error ?? "unknown error";
     const queued = await stampRetry(env, c.id, now);
     console.error(

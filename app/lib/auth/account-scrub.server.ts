@@ -192,6 +192,8 @@ export function buildAccountScrubStatements(
         brandVoiceNetwork: null,
         brandVoiceFraud: null,
         brandVoiceSamples: null,
+        // A connection live until now owes its revoke from this write (disconnectedColumns).
+        deauthorizeFailedAt: sql`case when ${stripeConnections.disconnectedAt} is null then ${nowMs} else ${stripeConnections.deauthorizeFailedAt} end`,
         disconnectedAt: sql`coalesce(${stripeConnections.disconnectedAt}, ${nowMs})`,
       })
       .where(eq(stripeConnections.accountId, accountId)),

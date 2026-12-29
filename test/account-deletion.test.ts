@@ -216,6 +216,23 @@ describe("account deletion: what the person is told and what an admin can retry"
     expect(JSON.stringify(rows[0])).not.toContain(OWNER_EMAIL);
   });
 
+  it("owes the Stripe revoke from the deletion itself, so a crash before the call leaves it to the retry", async () => {
+    const { me } = await seedBoth();
+    const hooks = accountDeletionHooks({} as Env, { deauthorize: async () => ({ ok: true }) });
+    const owed = async () =>
+      (
+        await db
+          .select({ at: schema.stripeConnections.deauthorizeFailedAt })
+          .from(schema.stripeConnections)
+          .where(eq(schema.stripeConnections.id, "me-conn"))
+      )[0].at;
+    await hooks.beforeDelete({ id: me.userId });
+    expect(await owed()).not.toBeNull();
+    await db.delete(user).where(eq(user.id, me.userId));
+    await hooks.afterDelete({ id: me.userId });
+    expect(await owed()).toBeNull();
+  });
+
   it("removes each owned account's evidence files once the user is gone, and a failed removal never undoes it", async () => {
     const { me } = await seedBoth();
     const cleared: string[] = [];
