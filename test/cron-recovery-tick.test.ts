@@ -111,6 +111,25 @@ describe("recovery tick: dispatch, isolation, telemetry", () => {
     expect(result.message).toMatch(/1 failed/);
   });
 
+  it("charges a retry as its row stands when its turn comes, and not at all once it is no longer due", async () => {
+    const charged: (string | null)[] = [];
+    const result = await runRecoveryTick({} as Env, {
+      query: async () => [
+        row({ stepId: "still_due", failedPaymentId: "fp_1", stepType: "retry_early" }),
+        row({ stepId: "since_paid", failedPaymentId: "fp_2", stepType: "retry_early" }),
+      ],
+      current: async (_env, due) =>
+        due.stepId === "since_paid" ? null : { ...due, paymentMethodId: "pm_new" },
+      checkGuards: allowAll,
+      runRetry: async (_env, ctx) => {
+        charged.push(ctx.paymentMethodId ?? null);
+        return { recovered: false };
+      },
+    });
+    expect(charged).toEqual(["pm_new"]);
+    expect(result.message).toMatch(/1 retries .* 1 skipped/);
+  });
+
   it("skips a retry step with no connected token instead of charging blind, and records the attempt", async () => {
     const due = [
       row({
