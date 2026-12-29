@@ -71,6 +71,15 @@ vi.mock("~/lib/stripe/client", () => ({
   },
 }));
 
+vi.mock("cloudflare:workers", () => ({
+  DurableObject: class {
+    constructor(
+      readonly ctx: unknown,
+      readonly env: Env,
+    ) {}
+  },
+}));
+
 // The money DO, modeled with its seen-set.
 vi.mock("~/lib/money/execute", async () => ({
   executeMoneyWrite: (await import("./helpers/inmemory-db")).moneyWriteOn(
@@ -82,6 +91,13 @@ vi.mock("~/lib/money/execute", async () => ({
 const { issueCreditNoteForEvidence, findCreditableFeeLine, creditOwedFeeLines } =
   await import("~/lib/billing/credit-note");
 const schema = await import("~/db/schema");
+const { MoneyWriteDurableObject } = await import("../workers/money-writer");
+
+/** The account's real money-write Durable Object, which is where a credit note is made. */
+const writer = new MoneyWriteDurableObject({ storage: {} } as never, {} as Env);
+const ENV = {
+  MONEY_WRITER: { idFromName: (name: string) => name, get: () => writer },
+} as never as Env;
 
 /** `invoiced` false: the ledger row exists but nothing reached Stripe. */
 async function seed(opts: { invoiced?: boolean; kind?: "recovery" | "dispute" } = {}) {
@@ -175,7 +191,7 @@ describe("a refund AFTER the fee was invoiced", () => {
     const db = await seed();
     await refund(db);
 
-    const outcome = await issueCreditNoteForEvidence({} as Env, RECOVERY_EVIDENCE, OPTS);
+    const outcome = await issueCreditNoteForEvidence(ENV, RECOVERY_EVIDENCE, OPTS);
     expect(outcome.credited).toBe(true);
 
     expect(harness.creditNoteCalls).toHaveLength(1);
@@ -200,9 +216,9 @@ describe("a second refund event on the same line", () => {
   it("yields no second note and no second line", async () => {
     const db = await seed();
     await refund(db);
-    await issueCreditNoteForEvidence({} as Env, RECOVERY_EVIDENCE, OPTS);
+    await issueCreditNoteForEvidence(ENV, RECOVERY_EVIDENCE, OPTS);
 
-    const second = await issueCreditNoteForEvidence({} as Env, RECOVERY_EVIDENCE, OPTS);
+    const second = await issueCreditNoteForEvidence(ENV, RECOVERY_EVIDENCE, OPTS);
 
     expect(second).toEqual({ credited: false, reason: "nothing_owed" });
     expect(harness.creditNoteCalls).toHaveLength(1);
@@ -216,7 +232,7 @@ describe("the failure shape", () => {
     await refund(db);
     harness.failCreditNote = true;
 
-    const outcome = await issueCreditNoteForEvidence({} as Env, RECOVERY_EVIDENCE, OPTS);
+    const outcome = await issueCreditNoteForEvidence(ENV, RECOVERY_EVIDENCE, OPTS);
 
     expect(outcome).toEqual({ credited: false, reason: "credit_note_failed" });
     expect(await lines(db)).toHaveLength(0);
@@ -227,7 +243,7 @@ describe("the daily credit-note-retry sweep", () => {
   it("credits a fee the webhook failed to credit, exactly once", async () => {
     const db = await seed();
     // Not refunded: nothing is owed, so the sweep must not touch it.
-    expect(await creditOwedFeeLines({} as Env, REFUNDED_AT)).toEqual({
+    expect(await creditOwedFeeLines(ENV, REFUNDED_AT)).toEqual({
       credited: 0,
       failed: [],
       full: false,
@@ -235,12 +251,12 @@ describe("the daily credit-note-retry sweep", () => {
 
     await refund(db);
     harness.failCreditNote = true;
-    await issueCreditNoteForEvidence({} as Env, RECOVERY_EVIDENCE, OPTS);
+    await issueCreditNoteForEvidence(ENV, RECOVERY_EVIDENCE, OPTS);
     expect(await lines(db)).toHaveLength(0);
 
     harness.failCreditNote = false;
-    expect((await creditOwedFeeLines({} as Env, REFUNDED_AT)).credited).toBe(1);
-    expect((await creditOwedFeeLines({} as Env, REFUNDED_AT)).credited).toBe(0);
+    expect((await creditOwedFeeLines(ENV, REFUNDED_AT)).credited).toBe(1);
+    expect((await creditOwedFeeLines(ENV, REFUNDED_AT)).credited).toBe(0);
     expect(await lines(db)).toHaveLength(1);
   });
 
@@ -251,10 +267,10 @@ describe("the daily credit-note-retry sweep", () => {
       .set({ disputedAt: REFUNDED_AT })
       .where(eq(schema.recoveredPayments.id, RECOVERY));
 
-    expect((await creditOwedFeeLines({} as Env, REFUNDED_AT)).credited).toBe(1);
+    expect((await creditOwedFeeLines(ENV, REFUNDED_AT)).credited).toBe(1);
     // A refund on the same payment later is the same fee line: no second credit.
     await refund(db);
-    expect((await creditOwedFeeLines({} as Env, REFUNDED_AT)).credited).toBe(0);
+    expect((await creditOwedFeeLines(ENV, REFUNDED_AT)).credited).toBe(0);
     expect(await lines(db)).toHaveLength(1);
   });
 
@@ -270,7 +286,7 @@ describe("the daily credit-note-retry sweep", () => {
       metadata: { fee_line_item_id: FEE_LINE },
     });
 
-    expect((await creditOwedFeeLines({} as Env, REFUNDED_AT)).credited).toBe(1);
+    expect((await creditOwedFeeLines(ENV, REFUNDED_AT)).credited).toBe(1);
     expect(harness.creditNoteCalls).toHaveLength(0);
     const credits = await lines(db);
     expect(credits).toHaveLength(1);
@@ -288,7 +304,7 @@ describe("the daily credit-note-retry sweep", () => {
       metadata: { fee_line_item_id: FEE_LINE },
     });
 
-    const result = await creditOwedFeeLines({} as Env, REFUNDED_AT);
+    const result = await creditOwedFeeLines(ENV, REFUNDED_AT);
     expect(result.failed.map((f) => f.lineItemId)).toEqual([FEE_LINE]);
     expect(harness.creditNoteCalls).toHaveLength(0);
     expect(await lines(db)).toHaveLength(0);
@@ -301,29 +317,27 @@ describe("a partial refund after the fee was invoiced credits the refunded share
 
     // 2,500 of 10,000 refunded: the fee on the 7,500 kept is 1,500, so 500 back.
     await refund(db, 2_500);
-    expect((await issueCreditNoteForEvidence({} as Env, RECOVERY_EVIDENCE, OPTS)).credited).toBe(
-      true,
-    );
+    expect((await issueCreditNoteForEvidence(ENV, RECOVERY_EVIDENCE, OPTS)).credited).toBe(true);
     // Half refunded in all: 1,000 owed back, 500 of it new.
     await refund(db, 5_000);
-    expect((await creditOwedFeeLines({} as Env, REFUNDED_AT)).credited).toBe(1);
+    expect((await creditOwedFeeLines(ENV, REFUNDED_AT)).credited).toBe(1);
     // All of it: the whole fee.
     await refund(db, 10_000);
-    expect((await creditOwedFeeLines({} as Env, REFUNDED_AT)).credited).toBe(1);
+    expect((await creditOwedFeeLines(ENV, REFUNDED_AT)).credited).toBe(1);
 
     expect(harness.creditNoteCalls.map((c) => c.args.credit_amount)).toEqual([500, 500, 1_000]);
     const credits = await lines(db);
     expect(credits).toHaveLength(1);
     expect(credits[0].amountCents).toBe(-FEE_CENTS);
     // Settled: nothing more is owed or found.
-    expect((await creditOwedFeeLines({} as Env, REFUNDED_AT)).credited).toBe(0);
+    expect((await creditOwedFeeLines(ENV, REFUNDED_AT)).credited).toBe(0);
     expect(harness.creditNoteCalls).toHaveLength(3);
   });
 
   it("a credit line another run raised while this one was at Stripe still ends at the larger total", async () => {
     const db = await seed();
     await refund(db, 2_500);
-    await issueCreditNoteForEvidence({} as Env, RECOVERY_EVIDENCE, OPTS);
+    await issueCreditNoteForEvidence(ENV, RECOVERY_EVIDENCE, OPTS);
     await refund(db, 5_000);
     const set = (amountCents: number) =>
       db
@@ -331,21 +345,36 @@ describe("a partial refund after the fee was invoiced credits the refunded share
         .set({ amountCents })
         .where(eq(schema.billingLineItems.type, "credit"));
     harness.whileAtStripe = () => set(-700);
-    await creditOwedFeeLines({} as Env, REFUNDED_AT);
+    await creditOwedFeeLines(ENV, REFUNDED_AT);
     expect((await lines(db))[0].amountCents).toBe(-1_000);
 
     // And a smaller total landing last never lowers it.
     await refund(db, 10_000);
     harness.whileAtStripe = () => set(-5_000);
-    await creditOwedFeeLines({} as Env, REFUNDED_AT);
+    await creditOwedFeeLines(ENV, REFUNDED_AT);
     expect((await lines(db))[0].amountCents).toBe(-5_000);
+  });
+
+  it("two credits for one fee line at once end at the larger total, not their sum", async () => {
+    await seed();
+    // Long enough at Stripe that, run together, both would read "nothing credited yet".
+    harness.whileAtStripe = () => new Promise((resolve) => setTimeout(resolve, 5));
+    const note = (creditedTotalCents: number) =>
+      writer.createCreditNote({
+        stripeInvoiceId: "in_platform_1",
+        feeLineItemId: FEE_LINE,
+        creditedTotalCents,
+        memo: "Refunded recovery: fee credited",
+      });
+    await Promise.all([note(500), note(1_000)]);
+    expect(harness.stripeNotes.map((n) => n.amount)).toEqual([500, 500]);
   });
 
   it("a refund too small to move the fee credits nothing and stops being looked for", async () => {
     const db = await seed();
     await refund(db, 1);
 
-    expect(await issueCreditNoteForEvidence({} as Env, RECOVERY_EVIDENCE, OPTS)).toEqual({
+    expect(await issueCreditNoteForEvidence(ENV, RECOVERY_EVIDENCE, OPTS)).toEqual({
       credited: false,
       reason: "nothing_owed",
     });

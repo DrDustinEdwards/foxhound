@@ -1,5 +1,12 @@
 import { sql } from "drizzle-orm";
-import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import {
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 
 import { id, ts, bool, json } from "./columns";
 import { accounts, accountRef, optionalAccountRef } from "./tenancy";
@@ -75,6 +82,19 @@ export const aiOutcomes = sqliteTable("ai_outcomes", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
 });
+
+/** Every money write's idempotency key, inserted in the write's own batch (app/lib/money/execute.ts), so the key and
+ *  the data it guards commit together or not at all. `scope` is the name of the money-write Durable Object the write
+ *  went through; the same key may stand under two scopes. */
+export const moneyWriteKeys = sqliteTable(
+  "money_write_keys",
+  {
+    scope: text("scope").notNull(),
+    key: text("key").notNull(),
+    createdAt: ts("created_at").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.scope, t.key] })],
+);
 
 export const adminAuditLog = sqliteTable("admin_audit_log", {
   id: id(),

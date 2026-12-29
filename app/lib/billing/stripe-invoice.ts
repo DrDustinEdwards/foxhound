@@ -206,14 +206,17 @@ export async function createPlatformInvoice(
 }
 
 /**
- * Find an existing platform invoice by the metadata createPlatformInvoice stamps; null when none.
+ * Find an existing platform invoice: by its Stripe id when our row holds one, else by the metadata createPlatformInvoice stamps; null when none.
  * Needed because idempotency keys expire after 24 hours and the retry sweep runs monthly: a key-only retry of a stranded row (Stripe charged, our ref write failed) would double-charge.
+ * The id is read directly because Stripe's search can lag behind a write, and a miss here reads as "nothing to adopt, create one".
  */
 export async function findPlatformInvoiceByBillingId(
   env: Env,
   billingInvoiceId: string,
+  stripeInvoiceId?: string | null,
 ): Promise<Stripe.Invoice | null> {
   const stripe = getStripe(env);
+  if (stripeInvoiceId) return stripe.invoices.retrieve(stripeInvoiceId);
   const results = await stripe.invoices.search({
     query: `metadata['billing_invoice_id']:'${billingInvoiceId}'`,
     limit: 1,

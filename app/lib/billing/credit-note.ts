@@ -4,11 +4,12 @@ import { alias } from "drizzle-orm/sqlite-core";
 import type { Db, MoneyWriteBatch } from "~/db";
 import { billingInvoices, billingLineItems, disputes, getDb, recoveredPayments } from "~/db";
 import { buildInvoiceTotalFromLines } from "~/db/billable";
+import { moneyWriterOf } from "~/lib/bindings.server";
 import { DEMO_ACCOUNT_ID_PREFIX } from "~/lib/constants";
 import { executeMoneyWrite } from "~/lib/money/execute";
 
 import { feeForCurrency, recoveryFeeCents, unrefundedCents } from "./fees";
-import { createCreditNote, creditNoteIdempotencyKey } from "./stripe-invoice";
+import { creditNoteIdempotencyKey } from "./stripe-invoice";
 
 import { inList } from "@dustinedwards/site-runtime/d1";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
@@ -328,7 +329,10 @@ async function creditFeeLine(
     return { credited: false, reason: "nothing_owed" };
   }
 
-  const { creditNoteId } = await createCreditNote(env, {
+  // In the account's money-write Durable Object, which runs one credit note at a time.
+  const writer = moneyWriterOf(env);
+  if (!writer) throw new Error("Durable Object binding 'MONEY_WRITER' is not available");
+  const { creditNoteId } = await writer.get(writer.idFromName(line.accountId)).createCreditNote({
     stripeInvoiceId: line.stripeInvoiceId,
     creditedTotalCents: line.owedCents,
     feeLineItemId: line.lineItemId,

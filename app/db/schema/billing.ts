@@ -40,6 +40,7 @@ export const billingLineItems = sqliteTable(
     invoiceId: text("invoice_id")
       .notNull()
       .references(() => billingInvoices.id),
+    // The invoice's own account, and below its own currency: the billing_line_items_matches_invoice trigger (migration 0123) refuses any other.
     accountId: accountRef(),
     // recovery_fee | dispute_fee | subscription | adjustment | credit (PRICING.md)
     type: text("type").notNull(),

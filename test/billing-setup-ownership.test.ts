@@ -61,4 +61,33 @@ describe("billing-setup finalize rejects a session it does not own", () => {
     expect(result.ok).toBe(true);
     expect(calls).toEqual([{ customerId: "cus_A", paymentMethodId: "pm_A" }]);
   });
+
+  it("an older session's return URL, or one already applied, does not replace the newer card", async () => {
+    const applied: string[] = [];
+    const finalize = (created: number, paymentMethod: string, appliedCreated: string | undefined) =>
+      finalizeBillingSetupSession(
+        {} as Env,
+        { sessionId: "cs_A", expectedCustomerId: "cus_A" },
+        {
+          retrieveSession: async () =>
+            ({
+              status: "complete",
+              created,
+              customer: { id: "cus_A", metadata: { setup_session_created: appliedCreated } },
+              setup_intent: { payment_method: paymentMethod },
+            }) as never,
+          setDefaultPaymentMethod: async (_customerId, paymentMethodId, sessionCreated) => {
+            applied.push(`${paymentMethodId}@${sessionCreated}`);
+          },
+        },
+      );
+
+    // A customer with no session applied yet, then a newer session: both set the card and stamp their time.
+    expect((await finalize(100, "pm_first", undefined)).ok).toBe(true);
+    expect((await finalize(200, "pm_newer", "100")).ok).toBe(true);
+    // The first session's URL opened again, and the newer one's webhook after its return: neither writes.
+    expect((await finalize(100, "pm_first", "200")).ok).toBe(true);
+    expect((await finalize(200, "pm_newer", "200")).ok).toBe(true);
+    expect(applied).toEqual(["pm_first@100", "pm_newer@200"]);
+  });
 });

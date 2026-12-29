@@ -216,10 +216,17 @@ export function assertSessionBelongsToAccount(
   return { ok: true, customerId };
 }
 
+/** Customer metadata: the `created` of the setup session whose card is the default. */
+const SETUP_SESSION_CREATED = "setup_session_created";
+
 /** Injectable IO for tests. */
 export interface FinalizeSetupDeps {
   retrieveSession: (sessionId: string) => Promise<Stripe.Checkout.Session>;
-  setDefaultPaymentMethod: (customerId: string, paymentMethodId: string) => Promise<void>;
+  setDefaultPaymentMethod: (
+    customerId: string,
+    paymentMethodId: string,
+    sessionCreated: number,
+  ) => Promise<void>;
 }
 
 /** The success_url return: makes the collected card the customer's default, for `charge_automatically` invoices. */
@@ -233,12 +240,14 @@ export async function finalizeBillingSetupSession(
   const stripe = () => (stripeClient ??= getStripe(env));
   const retrieveSession =
     deps?.retrieveSession ??
-    ((id: string) => stripe().checkout.sessions.retrieve(id, { expand: ["setup_intent"] }));
+    ((id: string) =>
+      stripe().checkout.sessions.retrieve(id, { expand: ["setup_intent", "customer"] }));
   const setDefaultPaymentMethod =
     deps?.setDefaultPaymentMethod ??
-    (async (customerId: string, paymentMethodId: string) => {
+    (async (customerId: string, paymentMethodId: string, sessionCreated: number) => {
       await stripe().customers.update(customerId, {
         invoice_settings: { default_payment_method: paymentMethodId },
+        metadata: { [SETUP_SESSION_CREATED]: String(sessionCreated) },
       });
     });
 
@@ -254,7 +263,12 @@ export async function finalizeBillingSetupSession(
   if (!paymentMethodId) {
     return { ok: false, error: "no payment method attached to setup intent" };
   }
-  await setDefaultPaymentMethod(owned.customerId, paymentMethodId);
+  // The customer carries the newest session applied to it. An old return URL opened again, or one applied already,
+  // changes nothing, so an older card never replaces a newer one.
+  const customer = typeof session.customer === "object" ? session.customer : null;
+  const applied = customer && !customer.deleted ? customer.metadata?.[SETUP_SESSION_CREATED] : null;
+  if (Number(applied ?? 0) >= session.created) return { ok: true };
+  await setDefaultPaymentMethod(owned.customerId, paymentMethodId, session.created);
   return { ok: true };
 }
 

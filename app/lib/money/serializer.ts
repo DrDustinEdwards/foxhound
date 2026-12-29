@@ -1,8 +1,9 @@
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
 // The serialization core (workers/money-writer.ts supplies D1 and storage). One account's DO runs one commit at a
-// time. The DB's UNIQUE keys are the exactly-once guarantee; the storage "seen" set is only a fast path, and a
-// batch that fails otherwise is not marked seen, so a retry is safe. See docs/engine/money-writes.md.
+// time. The DB's UNIQUE keys are the exactly-once guarantee, the write's own row in money_write_keys among them; the
+// storage "seen" set is only a fast path, and a batch that fails otherwise is not marked seen, so a retry is safe.
+// See docs/engine/money-writes.md.
 
 export interface CompiledStatement {
   sql: string;
@@ -44,6 +45,8 @@ function constraintName(err: unknown): string {
  *  unique key is a real conflict and throws, or a caller would read it as "already done". Named as SQLite names
  *  them; add a unique index here when a money batch relies on it for exactly-once. */
 const REPLAY_KEYS: ReadonlySet<string> = new Set([
+  // Every write's own key (executeMoneyWrite).
+  "money_write_keys.scope, money_write_keys.key",
   "outcomes.idempotency_key",
   "webhook_events.stripe_event_id",
   "billing_invoices.idempotency_key",

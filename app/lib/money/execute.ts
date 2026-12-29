@@ -1,5 +1,5 @@
 import { moneyWriterOf } from "~/lib/bindings.server";
-import { getDb } from "~/db";
+import { getDb, moneyWriteKeys } from "~/db";
 import type { MoneyWrite } from "~/db/money-write";
 
 import type { CommitResult, CompiledStatement } from "./serializer";
@@ -13,7 +13,14 @@ interface SqlWrapper {
 
 export async function executeMoneyWrite(env: Env, write: MoneyWrite): Promise<CommitResult> {
   const db = getDb(env);
-  const batch = write.build(db);
+  // The write's key rides in its own batch, so the key and the data commit together: a write whose Durable Object lost
+  // the "seen" mark after its batch landed is refused by this row and reported as a replay.
+  const batch = [
+    ...write.build(db),
+    db
+      .insert(moneyWriteKeys)
+      .values({ scope: write.accountId, key: write.idempotencyKey, createdAt: new Date() }),
+  ];
   const statements: CompiledStatement[] = batch.map((item) => {
     const { sql, params } = (item as unknown as SqlWrapper).toSQL();
     return { sql, params };

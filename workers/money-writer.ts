@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 
+import { createCreditNote, type CreditNoteInput } from "~/lib/billing/stripe-invoice";
 import {
   refreshStoredTokens,
   type AppCredential,
@@ -16,6 +17,7 @@ import {
 export class MoneyWriteDurableObject extends DurableObject<Env> {
   private readonly committer: SerialMoneyCommitter;
   private readonly refreshes = serialQueue();
+  private readonly creditNotes = serialQueue();
 
   constructor(state: DurableObjectState, env: Env) {
     super(state, env);
@@ -39,6 +41,11 @@ export class MoneyWriteDurableObject extends DurableObject<Env> {
 
   commit(request: CommitRequest): Promise<CommitResult> {
     return this.committer.commit(request);
+  }
+
+  /** One credit note at a time for the account: each reads what Stripe already holds for the fee line and creates the rest, so two at once would both create from the same reading. */
+  createCreditNote(input: CreditNoteInput): Promise<{ creditNoteId: string }> {
+    return this.creditNotes(() => createCreditNote(this.env, input));
   }
 
   /** One Stripe App token refresh at a time: each rolls the refresh token, so two at once leave one with a dead one. */

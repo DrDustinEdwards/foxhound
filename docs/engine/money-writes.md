@@ -32,8 +32,11 @@ Closures and Drizzle internals never cross the DO boundary; only compiled
 
 ## Idempotency (two layers)
 
-1. **Database (authoritative).** Money batches include a row carrying a UNIQUE
-   idempotency key (e.g. `outcomes.idempotency_key`, `outcomes_idempotency_uq`).
+1. **Database (authoritative).** `executeMoneyWrite` adds the write's own key
+   to every batch as a `money_write_keys` row (primary key: the Durable Object's
+   name and the idempotency key), so the key commits with the data or not at
+   all. Many batches also carry their own UNIQUE row
+   (e.g. `outcomes.idempotency_key`, `outcomes_idempotency_uq`).
    A replay makes the whole atomic batch fail the constraint and roll back. The
    committer catches that specific failure and reports `applied: false`, but
    only for the designed replay keys listed in `REPLAY_KEYS`
@@ -71,8 +74,8 @@ can safely retry.
     update `stripe_connections` directly: account state, not money.
 - The `idempotencyKey` must be stable for a given logical event (so a retry
   collapses) and unique across distinct events.
-- The batch must include the row whose UNIQUE key enforces exactly-once, or
-  idempotency degrades to the DO fast-path only.
+- The batch needs no key row of its own: `executeMoneyWrite` adds the
+  `money_write_keys` row that enforces exactly-once.
 
 ## Testing
 
