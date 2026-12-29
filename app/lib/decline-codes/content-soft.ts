@@ -2,6 +2,8 @@ import type { DeclineCodeContent } from "./content";
 
 export const SOFT_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   insufficient_funds: {
+    metaDescription:
+      "insufficient_funds means the card was short on money or credit when Stripe charged it. A retry after payday often clears it, so retry before you email.",
     guide: "stripe-insufficient-funds",
     meaning:
       "`insufficient_funds` means the available balance or credit limit was lower than the charge amount when Stripe attempted it. The card is valid and the account is real. The customer generally intends to pay. It is a soft decline and one of the most reliably retryable codes.",
@@ -38,6 +40,8 @@ export const SOFT_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   do_not_honor: {
+    metaDescription:
+      "do_not_honor means the bank declined the charge and did not say why. Retry hours later, not right away, and email the customer only if the retries fail.",
     guide: "stripe-do-not-honor",
     meaning:
       '`do_not_honor` means the issuing bank declined the charge without telling Stripe why. It is a soft decline and the most common decline reason on the card networks. It maps to response code "05" in the ISO 8583 standard. Banks use it as a catch-all. It does not mean the card is closed or the account is fraudulent.',
@@ -76,6 +80,8 @@ export const SOFT_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   generic_decline: {
+    metaDescription:
+      "generic_decline means the card was declined with no specific reason. Space your retries over hours or days, then ask the customer to update the card.",
     guide: "stripe-generic-decline",
     meaning:
       "`generic_decline` means the card issuer declined the charge without giving Stripe a specific reason. It can also mean that Stripe Radar or Adaptive Acceptance blocked the payment before it reached the network. It is a soft decline. It does not mean the card is closed or stolen. Banks use it as a catch-all for temporary situations such as a fraud flag that clears within hours or a short hold on the account.",
@@ -114,6 +120,8 @@ export const SOFT_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   card_declined: {
+    metaDescription:
+      "card_declined is Stripe's error code for any declined card. The real reason is in decline_code, so read that before you retry or email the customer.",
     meaning:
       "`card_declined` is the Stripe error code for a declined card. The reason is in the separate `decline_code` field. A payment that shows `card_declined` alone came back without one. Foxhound treats it as a soft decline. Stripe sometimes returns a Radar risk_level in the raw event data alongside it. That risk_level is separate metadata and not part of the decline code. `generic_decline` is the broader unknown-reason label and includes declines made by Stripe Radar or Adaptive Acceptance. Treat both codes the same way.",
     whyItHappens:
@@ -150,6 +158,8 @@ export const SOFT_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   transaction_not_allowed: {
+    metaDescription:
+      "transaction_not_allowed means the bank declined the charge for an unstated reason. Ask your customer to call the bank or use a different card.",
     guide: "stripe-transaction-not-allowed",
     meaning:
       "`transaction_not_allowed` is the Stripe label for a decline the issuing bank returned without a specific stated reason. It often appears when the bank has restricted the type of transaction attempted. It also appears when the card does not support that type of transaction. It does not mean the account is closed.",
@@ -187,6 +197,8 @@ export const SOFT_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   withdrawal_count_limit_exceeded: {
+    metaDescription:
+      "withdrawal_count_limit_exceeded means the card has hit its balance or credit limit. Retry after a payday or reload, then ask for another card.",
     meaning:
       "`withdrawal_count_limit_exceeded` means the customer has exceeded the balance or credit limit available on the card. That is the official Stripe definition. The name comes from debit and prepaid card terminology. It is a soft decline.",
     whyItHappens:

@@ -20,6 +20,8 @@ export const AUDIT_GUIDE: Omit<DocGuide, "datePublished"> = {
   slug: "audit",
   title: "Audit",
   description: "The free audit shows what failed in your Stripe account and what is still unpaid.",
+  metaDescription:
+    "The free Foxhound audit shows what failed in your Stripe account and what is still unpaid. See what it reads, how to run it, and what the results mean.",
   heading: "Audit",
   sections: [
     {

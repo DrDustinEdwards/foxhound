@@ -2,6 +2,8 @@ import type { DeclineCodeContent } from "./content";
 
 export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   processing_error: {
+    metaDescription:
+      "processing_error means something broke between Stripe and the bank. Retry after a few hours and again the next day before you bother the customer.",
     guide: "stripe-processing-error",
     meaning:
       "`processing_error` means an error occurred while processing the card. Something broke between Stripe and the issuing bank during the transaction. The issuer did not reject the card. It is not a fraud flag or an expired card.",
@@ -41,6 +43,8 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   card_error: {
+    metaDescription:
+      "card_error is a Stripe error type, not a decline code. Check decline_code for the reason, and retry after a short delay when a payment came back without one.",
     meaning:
       "`card_error` is the Stripe error type for a card payment that failed. It is not a decline code. The reason for the failure is in the separate `decline_code` field. A payment that shows `card_error` alone came back without one.",
     whyItHappens:
@@ -76,6 +80,8 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   issuer_not_available: {
+    metaDescription:
+      "issuer_not_available means Stripe couldn't reach the bank that issued the card. It's usually brief, so retry in a few hours before you contact the customer.",
     meaning:
       "`issuer_not_available` means Stripe could not reach the card issuer. The payment could not be authorized. The bank did not say no. The bank did not respond at all.",
     whyItHappens:
@@ -111,6 +117,8 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   try_again_later: {
+    metaDescription:
+      "try_again_later is a deprecated Stripe decline code for an unknown, usually temporary block. Retry after a few hours and again the next day.",
     meaning:
       "`try_again_later` means the card was declined for an unknown reason. Stripe marks this code as deprecated. The bank gave no specific reason such as insufficient funds or fraud. In practice it works as a temporary block. It is not a final verdict on the card.",
     whyItHappens:
@@ -148,6 +156,8 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   service_unavailable: {
+    metaDescription:
+      "service_unavailable means a payment system was down when you charged the card. Retry within a few hours and again the next day. The card is not at fault.",
     meaning:
       "`service_unavailable` means a payment system was temporarily unavailable when the charge was attempted. Stripe does not list it in the decline code table. It says nothing about the card or the cardholder.",
     whyItHappens:
@@ -185,6 +195,8 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   card_not_supported: {
+    metaDescription:
+      "card_not_supported means the card can't be used for this kind of purchase, often a recurring charge. Ask your customer for a different card.",
     meaning:
       "`card_not_supported` means the card does not support this type of purchase. It shows up on some prepaid cards and certain international card products. The card may work for other purchases but is not set up for recurring billing.",
     whyItHappens:
@@ -223,6 +235,8 @@ export const NETWORK_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   reenter_transaction: {
+    metaDescription:
+      "reenter_transaction means the bank could not process the payment and gave no reason. Retry in a few hours before you ask the customer for a new card.",
     meaning:
       "`reenter_transaction` means the issuer could not process the payment for an unknown reason. It carries no specific reason such as insufficient funds or fraud. Something did not go through cleanly at the issuer. Submitting the transaction again is the expected next step.",
     whyItHappens:

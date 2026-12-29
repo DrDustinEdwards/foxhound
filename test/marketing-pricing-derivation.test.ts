@@ -36,6 +36,6 @@ describe("/pricing follows the engine constants", () => {
     const description = tags.find((t) => (t as { name?: string }).name === "description") as
       | { content?: string }
       | undefined;
-    expect(description?.content).toContain("held a recovery for 45 days");
+    expect(description?.content).toContain("kept it 45 days");
   });
 });

@@ -41,13 +41,13 @@ export function meta({ loaderData }: Route.MetaArgs) {
     {
       title: guide.title,
       suffix: " - Foxhound Docs",
-      description: guide.description,
+      description: guide.metaDescription,
       path: `/docs/${guide.slug}`,
     },
     (url) => [
       techArticleJsonLd(url, {
         headline: guide.heading,
-        description: guide.description,
+        description: guide.metaDescription,
         path: `/docs/${guide.slug}`,
         datePublished: guide.datePublished,
       }),

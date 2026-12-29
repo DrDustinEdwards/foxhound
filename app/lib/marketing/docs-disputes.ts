@@ -13,6 +13,8 @@ export const DISPUTES_GUIDE: Omit<DocGuide, "datePublished"> = {
   slug: "disputes",
   title: "Disputes",
   description: "Foxhound drafts the evidence. You approve each submission or turn on auto-submit.",
+  metaDescription:
+    "Foxhound drafts the evidence for each Stripe dispute. You approve every submission or turn on auto-submit. See how triage and deadlines work.",
   heading: "Disputes",
   sections: [
     {

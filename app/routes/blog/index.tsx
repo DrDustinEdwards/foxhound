@@ -37,7 +37,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return pageMeta(loaderData, {
     title: "Stripe Payment Recovery and Dispute Guides",
     description:
-      "Guides on Stripe payment recovery, dispute handling, and subscription intelligence.",
+      "Guides on recovering failed Stripe payments, answering disputes and chargebacks, reading decline codes, and keeping subscribers from churning.",
     path: "/blog",
     pageType: "CollectionPage",
   });

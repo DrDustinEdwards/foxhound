@@ -24,6 +24,8 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
   title: "Recovery",
   description:
     "What Foxhound recovers, how to manage failed payments, and what each dashboard number means.",
+  metaDescription:
+    "What Foxhound recovers, how to manage failed Stripe payments, how retries and emails work, and what each number on your dashboard means.",
   heading: "Recovery Sequences",
   sections: [
     {

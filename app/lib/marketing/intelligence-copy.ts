@@ -35,7 +35,7 @@ const signalsExplained = listText(
 );
 
 export const INTELLIGENCE_META_DESCRIPTION =
-  "Churn risk scores and MRR trends for your Stripe customers. Free on every Foxhound account.";
+  "See churn risk scores and monthly recurring revenue trends for your Stripe customers. Intelligence is free on every Foxhound account.";
 
 export const INTELLIGENCE_HERO = {
   headline: "Churn Risk Scores for Your Stripe Customers",

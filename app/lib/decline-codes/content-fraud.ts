@@ -3,6 +3,8 @@ import type { DeclineCodeContent } from "./content";
 
 export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   fraudulent: {
+    metaDescription:
+      "fraudulent means the payment was flagged as likely fraud. Don't retry it, and check the account before you ask the customer to pay again.",
     guide: "stripe-fraudulent-decline",
     meaning:
       'Stripe blocked this payment because its fraud checks flagged it. Stripe says "the payment was declined because Stripe suspects that it\'s fraudulent." The block comes from Stripe Radar and not from the issuing bank. The card may be valid and the cardholder may be the real owner. Something about the attempt tripped a rule. A mismatched billing address or a card-testing pattern can do that.',
@@ -40,6 +42,8 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   lost_card: {
+    metaDescription:
+      "lost_card means the cardholder reported the card lost and the bank closed it. Stop retrying, and ask your customer for a new card without saying why.",
     guide: "stripe-lost-card",
     meaning:
       'The cardholder reported this card lost. Stripe says "the payment was declined because the card is reported lost." The bank shut the card down. This is not a temporary hold or a balance problem. The block on that card number is permanent.',
@@ -78,6 +82,8 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   stolen_card: {
+    metaDescription:
+      "stolen_card means the card was reported stolen and blocked for good. Stop all retries and check the account for fraud before you email anyone.",
     guide: "stripe-stolen-card",
     meaning:
       "The card on file was reported stolen. The issuing bank blocked it for good and no charge against it will succeed. A stolen card carries more risk than a lost card. The card number may be compromised. The subscription may also have been set up using a card that belongs to someone else.",
@@ -115,6 +121,8 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   pickup_card: {
+    metaDescription:
+      "pickup_card is a hard block, possibly because the card was reported lost or stolen. Stop retrying and check the account before you ask for a new card.",
     meaning:
       "The card network considers this card unsafe to use. Stripe says \"the customer can't use this card to make this payment (it's possible it was reported lost or stolen).\" `pickup_card` is a card network response code from in-person payments. It once told a payment terminal to keep the card. An online business has no card to retrieve.",
     whyItHappens:
@@ -151,6 +159,8 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   restricted_card: {
+    metaDescription:
+      "restricted_card means the bank limited this card, so it will keep failing. Stop retrying, check the account, and ask the customer for another card.",
     meaning:
       "The issuing bank placed a restriction on this card. Stripe says \"the customer can't use this card to make this payment (it's possible it was reported lost or stolen).\" `restricted_card` and `pickup_card` describe much the same situation. `pickup_card` is the network instruction to retrieve the card. `restricted_card` is the bank restricting the card from further use. This card will not work.",
     whyItHappens:
@@ -187,6 +197,8 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   security_violation: {
+    metaDescription:
+      "security_violation means the bank blocked the payment over a security concern. Don't retry rapidly. Ask your customer to update or verify their card.",
     meaning:
       'The issuing bank blocked this payment over a security concern. Stripe defines the code as "the card was declined for an unknown reason." Banks do not share the details behind most declines. This code generally means the bank believes it detected compromised card data or a fraudulent pattern. It is not a balance or limit problem.',
     whyItHappens:
@@ -224,6 +236,8 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   revocation_of_authorization: {
+    metaDescription:
+      "revocation_of_authorization means your customer told their bank to stop your recurring charges. Stop retrying and contact the customer directly.",
     guide: "stripe-revocation-of-authorization",
     meaning:
       'The cardholder told the bank to stop authorizing recurring charges from your business. Stripe defines the code as "the card was declined for an unknown reason." This is not a card problem or a balance problem. The card may still work everywhere else. It will not work for you.',
@@ -261,6 +275,8 @@ export const FRAUD_DECLINE_CONTENT: Record<string, DeclineCodeContent> = {
   },
 
   do_not_try_again: {
+    metaDescription:
+      "do_not_try_again means the card network says not to retry this charge. Stripe has deprecated the code. Ask your customer for another payment method.",
     guide: "stripe-do-not-try-again",
     meaning:
       'The card network attached an instruction to this decline that says not to try the charge again. Stripe defines the code as "the card was declined for an unknown reason." Stripe marks this code as deprecated. The network does not disclose the exact reason to you. Treat the decline as permanent.',
