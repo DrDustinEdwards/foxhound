@@ -79,6 +79,13 @@ const integrationApi: GatewayStep<Env> = async (request, env, _ctx, kit) => {
   return integrationApiReply(request, env, kit.url);
 };
 
+/** What a connected tool sends us itself: a Slack command, an Intercom inbox card. Each is proved by the tool's signature. */
+const toolCalls: GatewayStep<Env> = async (request, env, _ctx, kit) => {
+  if (!kit.url.pathname.startsWith("/api/tools/")) return undefined;
+  const { toolReply } = await import("~/lib/integrations/calls.server");
+  return toolReply(request, env, kit.url.pathname);
+};
+
 /** The merchant MCP endpoint. The path is checked before the import, keeping the tool graph off marketing requests; the cache policy classes /mcp private (no-store). */
 const mcp: GatewayStep<Env> = async (request, env, _ctx, kit) => {
   if (kit.url.pathname !== "/mcp") return undefined;
@@ -105,7 +112,7 @@ const site = defineSite<Env>({
   files: siteFiles,
   speculationExclude: SPECULATION_OPTIONS.exclude,
   // limitPublicActions runs first. Sign-in, signup, reset and Better Auth's endpoints are limited inside their actions, where a ".data" spelling of the path cannot slip past.
-  steps: [limitPublicActions, carrel, operator, mcp, stripeApp, integrationApi],
+  steps: [limitPublicActions, carrel, operator, mcp, stripeApp, integrationApi, toolCalls],
   // Cross-site writes are refused, except Better Auth's endpoints and the Stripe App's backend, whose null-origin calls carry no cookie and are proved by Stripe's signature.
   crossSiteExempt: ["/api/auth/", "/api/stripe-app/"],
   publicCookies: [THEME_COOKIE, VIA_COOKIE],

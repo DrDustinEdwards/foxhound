@@ -1,0 +1,33 @@
+{
+  "display_information": {
+    "name": "Foxhound",
+    "description": "Failed Stripe payments, recoveries, and disputes in the channel your team watches.",
+    "long_description": "Foxhound recovers failed Stripe payments and answers disputes. This app tells a Slack channel when a payment fails, when it is recovered, when a dispute opens or closes, and when a customer's card is about to expire. You choose which.\n\nType /foxhound in that channel to see what is being recovered, or /foxhound and a customer's email address to see their failed payments and disputes. Only you see the answer.\n\nIt only reads. Nothing typed in Slack can charge a card, email a customer, or answer a dispute, and the app does not read your messages.\n\nYou need a Foxhound account connected to Stripe.",
+    "background_color": "#7a4a00"
+  },
+  "features": {
+    "bot_user": { "display_name": "Foxhound", "always_online": false },
+    "slash_commands": [
+      {
+        "command": "/foxhound",
+        "url": "https://foxhoundapp.com/api/tools/slack/command",
+        "description": "See failed payments and disputes, or look up a customer",
+        "usage_hint": "[email or help]",
+        "should_escape": false
+      }
+    ]
+  },
+  "oauth_config": {
+    "redirect_urls": ["https://foxhoundapp.com/settings/integrations/slack/callback"],
+    "scopes": { "bot": ["incoming-webhook", "commands"] }
+  },
+  "settings": {
+    "event_subscriptions": {
+      "request_url": "https://foxhoundapp.com/api/tools/slack/events",
+      "bot_events": ["app_uninstalled"]
+    },
+    "org_deploy_enabled": false,
+    "socket_mode_enabled": false,
+    "token_rotation_enabled": false
+  }
+}

@@ -108,6 +108,7 @@ export default [
       index("./routes/app/billing/index.tsx"),
       route("invoices/:id", "./routes/app/billing/invoice.tsx"),
     ]),
+    route("settings/integrations/:tool/:step?", "./routes/app/settings/integrations-connect.ts"),
     // Every entry below is a link on the settings hub.
     layout("./layouts/settings.tsx", [
       ...prefix("settings", [

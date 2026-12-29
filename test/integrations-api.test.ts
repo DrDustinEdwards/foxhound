@@ -166,3 +166,22 @@ describe("reads", () => {
     expect((await call(method, path, method === "POST" ? { body: {} } : {})).status).toBe(404),
   );
 });
+
+describe("a Plain customer card", () => {
+  const ask = (email: string) =>
+    call("POST", "cards/plain", { body: { cardKeys: ["a", "b"], customer: { email } } });
+
+  it("answers every key, and with nothing to show for a stranger", async () => {
+    addFailedPayment(sqlite, { customerEmail: "ada@example.com", amountCents: 2400 });
+    const known = JSON.stringify((await ask("ada@example.com")).body);
+    expect(known).toContain("$24.00 failed payment");
+    expect(known).toContain("linkButtonUrl");
+    expect((await ask("new@example.com")).body).toEqual({
+      cards: [
+        { key: "a", components: null },
+        { key: "b", components: null },
+      ],
+    });
+    expect((await call("POST", "cards/plain", { body: {} })).status).toBe(400);
+  });
+});

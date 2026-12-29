@@ -56,6 +56,13 @@ interface Env extends SiteSecrets {
 
   EMAIL?: EmailSendBinding;
 
+  // The Slack app's and the Intercom app's own credentials. Settings, Integrations offers each only when its secrets are set.
+  SLACK_CLIENT_ID?: string;
+  SLACK_CLIENT_SECRET?: string;
+  SLACK_SIGNING_SECRET?: string;
+  INTERCOM_CLIENT_ID?: string;
+  INTERCOM_CLIENT_SECRET?: string;
+
   // Amazon SES, for merchants' own domains. With any of the three unset, /settings/email says it is unavailable and all mail goes through EMAIL.
   SES_ACCESS_KEY_ID?: string;
   SES_SECRET_ACCESS_KEY?: string;

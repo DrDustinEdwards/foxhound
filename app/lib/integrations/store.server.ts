@@ -1,7 +1,7 @@
 import { toBase64 } from "@dustinedwards/site-runtime/encoding";
 import { and, desc, eq, isNotNull, isNull } from "drizzle-orm";
 
-import { accountEvents, apiKeys, eventDeliveries, integrations, type Db } from "~/db";
+import { accountEvents, accounts, apiKeys, eventDeliveries, integrations, type Db } from "~/db";
 import { countRows } from "~/db/scope";
 import { decryptToken, encryptToken } from "~/lib/stripe/encryption";
 
@@ -86,6 +86,8 @@ export function listIntegrations(db: Db, accountId: string) {
       lastDeliveredAt: integrations.lastDeliveredAt,
       failingSince: integrations.failingSince,
       disabledAt: integrations.disabledAt,
+      /** Made by a key, so its events are that tool's to choose. */
+      apiKeyId: integrations.apiKeyId,
     })
     .from(integrations)
     .where(eq(integrations.accountId, accountId))
@@ -101,6 +103,23 @@ export async function getIntegration(db: Db, accountId: string, id: string) {
   return row ?? null;
 }
 
+/** The connection a tool's own call speaks for. */
+export async function findByExternalId(db: Db, kind: IntegrationKind, externalId: string) {
+  const [row] = await db
+    .select({ id: integrations.id, accountId: integrations.accountId })
+    .from(integrations)
+    .innerJoin(accounts, eq(accounts.id, integrations.accountId))
+    .where(
+      and(
+        eq(integrations.kind, kind),
+        eq(integrations.externalId, externalId),
+        isNull(accounts.cancelledAt),
+      ),
+    )
+    .limit(1);
+  return row ?? null;
+}
+
 /** Its deliveries go with it. False when it is not this account's. */
 export async function removeIntegration(db: Db, accountId: string, id: string): Promise<boolean> {
   if (!(await getIntegration(db, accountId, id))) return false;
@@ -111,6 +130,15 @@ export async function removeIntegration(db: Db, accountId: string, id: string): 
     db.delete(integrations).where(own(accountId, id)),
   ]);
   return true;
+}
+
+export async function setIntegrationEvents(
+  db: Db,
+  accountId: string,
+  id: string,
+  events: EventType[],
+): Promise<void> {
+  await db.update(integrations).set({ events }).where(own(accountId, id));
 }
 
 /** Turned back on after failing: what it missed while off is not sent. */

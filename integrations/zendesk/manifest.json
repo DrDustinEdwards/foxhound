@@ -1,0 +1,22 @@
+{
+  "name": "Foxhound",
+  "author": {
+    "name": "Foxhound",
+    "email": "support@foxhoundapp.com",
+    "url": "https://foxhoundapp.com/?via=zendesk"
+  },
+  "version": "1.0.0",
+  "frameworkVersion": "2.0",
+  "defaultLocale": "en",
+  "private": false,
+  "singleInstall": true,
+  "location": {
+    "support": {
+      "ticket_sidebar": { "url": "assets/iframe.html", "flexible": true }
+    }
+  },
+  "domainWhitelist": ["foxhoundapp.com"],
+  "parameters": [
+    { "name": "key", "type": "text", "required": true, "secure": true, "scopes": ["header"] }
+  ]
+}

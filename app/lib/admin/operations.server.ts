@@ -207,6 +207,12 @@ export function getEnvSanity(env: Env): EnvSanityRow[] {
     ["GOOGLE_CLIENT_ID", "secret"],
     ["GOOGLE_CLIENT_SECRET", "secret"],
     ["TURNSTILE_SECRET_KEY", "secret"],
+    // Unset, Settings, Integrations does not offer that tool.
+    ["SLACK_CLIENT_ID", "secret"],
+    ["SLACK_CLIENT_SECRET", "secret"],
+    ["SLACK_SIGNING_SECRET", "secret"],
+    ["INTERCOM_CLIENT_ID", "secret"],
+    ["INTERCOM_CLIENT_SECRET", "secret"],
     ["SENTRY_DSN", "secret"],
     // Read back by /admin/platform/errors: optional, unset means the page says
     // it cannot read Sentry and names what is missing.

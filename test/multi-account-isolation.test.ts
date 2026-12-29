@@ -48,6 +48,7 @@ const disputesIndex = await import("~/routes/app/disputes/index");
 const billing = await import("~/routes/app/billing/index");
 const settingsHub = await import("~/routes/app/settings/hub");
 const settingsTeam = await import("~/routes/app/settings/team");
+const settingsConnect = await import("~/routes/app/settings/integrations-connect");
 const settingsIntegrations = await import("~/routes/app/settings/integrations");
 const settingsApiKeys = await import("~/routes/app/settings/api-keys");
 const settingsNotifications = await import("~/routes/app/settings/notifications");
@@ -393,6 +394,26 @@ describe("/open, a link into one of the person's accounts", () => {
     const refused = (await open("acct_gamma")) as { data: unknown; init: { status: number } };
     expect(refused.init.status).toBe(404);
     expect(refused.data).toEqual({ kind: "elsewhere", email: expect.any(String) });
+  });
+});
+
+describe("connecting a tool", () => {
+  it("connects nothing to Alpha when it was started for Beta", async () => {
+    const run = async (loader: typeof settingsConnect.loader) =>
+      (await loader({
+        context: contextOver(sqlite, A, "Alpha Ltd", {
+          SLACK_CLIENT_ID: "id",
+          SLACK_CLIENT_SECRET: "shh",
+          SLACK_SIGNING_SECRET: "sign",
+        }),
+        request: new Request(`https://foxhoundapp.test/?code=c1&state=${B}.1`, {
+          headers: { Cookie: `__Host-fh_tool_state=${B}.1` },
+        }),
+        params: { tool: "slack", step: "callback" },
+      } as never)) as Response;
+    const answer = await run(settingsConnect.loader);
+    expect(answer.headers.get("location")).toContain("outcome=switched");
+    expect(sqlite.prepare("SELECT 1 FROM integrations WHERE kind = 'slack'").all()).toEqual([]);
   });
 });
 

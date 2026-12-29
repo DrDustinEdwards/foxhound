@@ -23,6 +23,7 @@ import { sendEvent } from "~/lib/integrations/deliver.server";
 import { ENDPOINT_ERROR, ENDPOINT_MAX_LENGTH, readEndpoint } from "~/lib/integrations/endpoint";
 import { EVENT_LABELS, EVENT_TYPES, isEventType, readEventTypes } from "~/lib/integrations/events";
 import { createIntegrationKey, listIntegrationKeys } from "~/lib/integrations/keys.server";
+import { disconnectTool, offeredTools } from "~/lib/integrations/oauth.server";
 import {
   addWebhook,
   enableIntegration,
@@ -30,9 +31,9 @@ import {
   listIntegrations,
   openConfig,
   recentDeliveries,
-  removeIntegration,
   resendDelivery,
   revokeIntegrationKey,
+  setIntegrationEvents,
 } from "~/lib/integrations/store.server";
 import { noindexMeta } from "~/lib/seo/noindex";
 import { API_KEY_LABEL_MAX_LENGTH } from "~/lib/settings/api-key-label";
@@ -47,14 +48,14 @@ export const meta = noindexMeta("Integrations - Foxhound");
 const OWNER_ONLY = "Only the account owner can manage integrations.";
 
 export async function loader({ context }: Route.LoaderArgs) {
-  const { auth, db, accountId } = accountScope(context);
+  const { env, auth, db, accountId } = accountScope(context);
   if (!isOwner(auth.membership)) return { owner: false as const };
   const [connected, keys, deliveries] = await Promise.all([
     listIntegrations(db, accountId),
     listIntegrationKeys(db, accountId),
     recentDeliveries(db, accountId),
   ]);
-  return { owner: true as const, connected, keys, deliveries };
+  return { owner: true as const, connected, keys, deliveries, tools: offeredTools(env) };
 }
 
 interface ActionResult {
@@ -109,8 +110,17 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (!tool) return refuse(403, "That connection is not on this account.");
 
   if (intent === "remove") {
-    await removeIntegration(db, accountId, id);
+    await disconnectTool(env, db, tool);
     return done({ message: "Removed." });
+  }
+  if (intent === "set_events") {
+    // A key's webhook is that tool's own, and a helpdesk is sent nothing.
+    if (tool.apiKeyId || tool.events === null)
+      return refuse(403, "That connection's events are not chosen here.");
+    const events = readEventTypes(form.getAll("events"));
+    if (events.length === 0) return refuse(400, "Choose at least one event.");
+    await setIntegrationEvents(db, accountId, id, events);
+    return done({ message: `${tool.label} is updated.` });
   }
   if (intent === "enable") {
     await enableIntegration(db, accountId, id);
@@ -130,11 +140,23 @@ export async function action({ request, context }: Route.ActionArgs) {
   return refuse(400, "Unknown settings action.");
 }
 
-const KIND_LABELS: Record<string, string> = {
-  webhook: "Webhook",
-  slack: "Slack",
-  intercom: "Intercom",
+/** What the row above "Add webhook" offers for each tool, and what coming back from it says. */
+const TOOL_NAMES = { slack: "Slack", intercom: "Intercom" } as const;
+const isToolName = (value: string | null): value is keyof typeof TOOL_NAMES =>
+  value !== null && Object.hasOwn(TOOL_NAMES, value);
+
+const OUTCOMES: Record<string, (tool: string) => string> = {
+  connected: (tool) => `${tool} is connected.`,
+  canceled: (tool) => `${tool} was not connected.`,
+  refused: (tool) => `${tool} did not accept the connection. Try again.`,
+  expired: () => "That took too long, or was started in another browser. Try again.",
+  switched: () => "You changed accounts on the way. Try again.",
+  taken: (tool) => `That ${tool} connection belongs to another Foxhound account.`,
+  full: () => "This account has as many connections as it can. Remove one first.",
+  owner: () => OWNER_ONLY,
 };
+
+const KIND_LABELS: Record<string, string> = { webhook: "Webhook", ...TOOL_NAMES };
 
 const eventName = (type: string) => (isEventType(type) ? EVENT_LABELS[type] : type);
 
@@ -173,11 +195,14 @@ function AddForm({
   title,
   intent,
   submit,
+  id,
   children,
 }: {
   title: string;
   intent: string;
   submit: string;
+  /** The connection it changes, for one that is not new. */
+  id?: string;
   children: ReactNode;
 }) {
   const navigation = useNavigation();
@@ -186,6 +211,7 @@ function AddForm({
     <Panel title={title}>
       <DemoForm method="post" className="cap-stack" data-gap="5">
         <input type="hidden" name="_action" value={intent} />
+        {id ? <input type="hidden" name="id" value={id} /> : null}
         {children}
         <div className="cap-cluster" data-gap="4">
           <Button type="submit" variant="primary" pending={pending}>
@@ -197,6 +223,28 @@ function AddForm({
         </div>
       </DemoForm>
     </Panel>
+  );
+}
+
+/** One box for each event, with `chosen` ticked: every one, for a new webhook. */
+function EventBoxes({ chosen = EVENT_TYPES }: { chosen?: readonly string[] }) {
+  return (
+    <fieldset className="cap-field">
+      <legend className="cap-field-label">Events</legend>
+      <div className="cap-cluster" data-gap="4">
+        {EVENT_TYPES.map((type) => (
+          <label key={type} className="cap-check">
+            <input
+              type="checkbox"
+              name="events"
+              value={type}
+              defaultChecked={chosen.includes(type)}
+            />{" "}
+            {EVENT_LABELS[type]}
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 
@@ -214,17 +262,7 @@ function WebhookForm({ error }: { error?: string }) {
         required
         error={error}
       />
-      <fieldset className="cap-field">
-        <legend className="cap-field-label">Events</legend>
-        <div className="cap-cluster" data-gap="4">
-          {EVENT_TYPES.map((type) => (
-            <label key={type} className="cap-check">
-              <input type="checkbox" name="events" value={type} defaultChecked />{" "}
-              {EVENT_LABELS[type]}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <EventBoxes />
     </AddForm>
   );
 }
@@ -308,6 +346,11 @@ function Connected({ rows }: { rows: Owned["connected"] }) {
               ) : row.events !== null ? (
                 <RowAction intent="test" id={row.id} label="Send test" about={row.label} />
               ) : null}
+              {row.events !== null && !row.apiKeyId ? (
+                <ButtonLink to={`?edit=${row.id}`} size="xs">
+                  Events<span className="cap-sr-only"> {row.label}</span>
+                </ButtonLink>
+              ) : null}
               <RowAction intent="remove" id={row.id} label="Remove" about={row.label} />
             </div>
           </td>
@@ -363,7 +406,10 @@ function Deliveries({ rows }: { rows: Owned["deliveries"] }) {
 }
 
 export default function IntegrationSettings({ loaderData, actionData }: Route.ComponentProps) {
-  const adding = useSearchParams()[0].get("new");
+  const [query] = useSearchParams();
+  const adding = query.get("new");
+  const cameFrom = query.get("tool");
+  const outcome = query.get("outcome") ?? "";
   if (!loaderData.owner) {
     return (
       <SettingsLayout renderLink={routerRenderLink} title="Integrations">
@@ -373,7 +419,8 @@ export default function IntegrationSettings({ loaderData, actionData }: Route.Co
       </SettingsLayout>
     );
   }
-  const { connected, keys, deliveries } = loaderData;
+  const { connected, keys, deliveries, tools } = loaderData;
+  const editing = connected.find((row) => row.id === query.get("edit"));
   const result = actionData as ActionResult | undefined;
   const errorOf = (intent: string) => (result?.action === intent ? result.error : undefined);
   const inForm = result?.action === "add_webhook" || result?.action === "create_key";
@@ -382,6 +429,11 @@ export default function IntegrationSettings({ loaderData, actionData }: Route.Co
     <SettingsLayout renderLink={routerRenderLink} title="Integrations">
       {result?.error && !inForm ? <Alert tone="crit">{result.error}</Alert> : null}
       {result?.message ? <Alert tone="ok">{result.message}</Alert> : null}
+      {!result && isToolName(cameFrom) && Object.hasOwn(OUTCOMES, outcome) ? (
+        <Alert tone={outcome === "connected" ? "ok" : "crit"}>
+          {OUTCOMES[outcome]!(TOOL_NAMES[cameFrom])}
+        </Alert>
+      ) : null}
       {result?.secret ? (
         result.action === "add_webhook" ? (
           <NewApiKey rawKey={result.secret} title="Your Signing Secret" noun="secret" />
@@ -392,6 +444,16 @@ export default function IntegrationSettings({ loaderData, actionData }: Route.Co
         <WebhookForm error={errorOf("add_webhook")} />
       ) : adding === "key" ? (
         <KeyForm error={errorOf("create_key")} />
+      ) : editing && !result?.ok ? (
+        <AddForm
+          key={editing.id}
+          title={`Events for ${editing.label}`}
+          intent="set_events"
+          submit="Save"
+          id={editing.id}
+        >
+          <EventBoxes chosen={editing.events ?? []} />
+        </AddForm>
       ) : null}
 
       <Panel title="Connections">
@@ -400,7 +462,15 @@ export default function IntegrationSettings({ loaderData, actionData }: Route.Co
             Foxhound tells these when a payment fails or is recovered, a dispute changes, or a card
             is about to expire.
           </p>
-          <ButtonLink to="?new=webhook">Add webhook</ButtonLink>
+          <div className="cap-cluster" data-gap="2">
+            {tools.map((tool) => (
+              // A whole page load: the address redirects to the tool's own site.
+              <ButtonLink key={tool} to={`/settings/integrations/${tool}`} reloadDocument>
+                {tool === "slack" ? "Add to Slack" : `Connect ${TOOL_NAMES[tool]}`}
+              </ButtonLink>
+            ))}
+            <ButtonLink to="?new=webhook">Add webhook</ButtonLink>
+          </div>
         </div>
         <Connected rows={connected} />
       </Panel>

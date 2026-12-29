@@ -2,7 +2,7 @@ import { EVENT_LABELS } from "./events";
 import type { EventData, OutboundEvent } from "./payload.server";
 
 /** Slack reads these three as markup (https://docs.slack.dev/messaging/formatting-message-text#escaping). */
-const plain = (text: string) =>
+export const plain = (text: string) =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
 function lines(data: EventData): string[] {

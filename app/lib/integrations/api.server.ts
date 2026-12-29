@@ -78,6 +78,32 @@ async function recentEvents(caller: Caller, type: string): Promise<Response> {
   return reply({ events: events.filter((event) => event.data) });
 }
 
+/** A Plain customer card (https://www.plain.com/docs/customer-cards/protocol): one card for each key asked for, and
+ *  null components for a customer with nothing to show, which Plain hides. */
+async function plainCards(caller: Caller, request: Request): Promise<Response> {
+  const body = (await readJson(request, BODY_MAX_BYTES)) as {
+    cardKeys?: unknown;
+    customer?: { email?: unknown };
+  } | null;
+  const email = body?.customer?.email;
+  if (!Array.isArray(body?.cardKeys) || typeof email !== "string")
+    return refuse(400, "cardKeys and customer.email are required");
+  const { lines } = await customerByEmail(caller.db, caller.accountId, caller.origin, email);
+  const components = lines.flatMap(({ title, detail, url }) => [
+    { componentPlainText: { plainText: title } },
+    { componentPlainText: { plainText: detail, plainTextSize: "S", plainTextColor: "MUTED" } },
+    ...(url
+      ? [{ componentLinkButton: { linkButtonLabel: "Open in Foxhound", linkButtonUrl: url } }]
+      : []),
+  ]);
+  return reply({
+    cards: body.cardKeys.map((key: unknown) => ({
+      key,
+      components: components.length > 0 ? components : null,
+    })),
+  });
+}
+
 async function route(caller: Caller, request: Request, url: URL): Promise<Response> {
   const [resource, id, view, ...rest] = url.pathname.slice(API_PREFIX.length).split("/");
   const call = `${request.method} ${resource}`;
@@ -89,6 +115,7 @@ async function route(caller: Caller, request: Request, url: URL): Promise<Respon
       if (!email) return refuse(400, "email is required");
       return reply(await customerByEmail(caller.db, caller.accountId, caller.origin, email));
     }
+    if (call === "POST cards" && id === "plain" && !view) return plainCards(caller, request);
     if (call === "GET events" && id && view === "recent") return recentEvents(caller, id);
     if (call === "POST webhooks" && !id) return createWebhook(caller, request);
     if (call === "DELETE webhooks" && id && !view) return deleteWebhook(caller, id);
