@@ -66,6 +66,15 @@ interface ActionResult {
 }
 
 // Every action here writes an admin_audit_log row.
+/** A switch's posted value, or null: a missing or mangled one must not read as "off". */
+function postedSwitch(form: FormData, field: string): boolean | null {
+  const posted = form.get(field);
+  return posted === "true" ? true : posted === "false" ? false : null;
+}
+
+const staleForm = () =>
+  data<ActionResult>({ ok: false, error: "Reload the page and try again." }, { status: 400 });
+
 export async function action({ context, request, params }: Route.ActionArgs) {
   const { env } = context.get(cloudflareContext);
   const auth = context.get(adminContext);
@@ -86,7 +95,8 @@ export async function action({ context, request, params }: Route.ActionArgs) {
 
   // Change and audit row commit as one batch. A toggle the flag already holds changes and records nothing.
   if (intent === "toggle-billing-exempt") {
-    const nextExempt = String(form.get("nextExempt") ?? "") === "true";
+    const nextExempt = postedSwitch(form, "nextExempt");
+    if (nextExempt === null) return staleForm();
     if (target.billingExempt === nextExempt) return data<ActionResult>({ ok: true });
     await setBillingExempt(env, accountId, nextExempt, new Date(), {
       actorEmail: auth.email,
@@ -97,7 +107,8 @@ export async function action({ context, request, params }: Route.ActionArgs) {
   }
 
   if (intent === "toggle-processing-paused") {
-    const nextPaused = String(form.get("nextPaused") ?? "") === "true";
+    const nextPaused = postedSwitch(form, "nextPaused");
+    if (nextPaused === null) return staleForm();
     if (target.processingPaused === nextPaused) return data<ActionResult>({ ok: true });
     await setProcessingPaused(db, accountId, nextPaused, {
       actorEmail: auth.email,

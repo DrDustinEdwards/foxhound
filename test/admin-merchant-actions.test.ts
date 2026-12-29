@@ -102,6 +102,13 @@ describe("the merchant page's pause and exempt toggles", () => {
     expect(await post({ intent, [field]: "true" })).toEqual({ ok: true, audit: [] });
   });
 
+  it.each([
+    ["toggle-billing-exempt", "nextExempt"],
+    ["toggle-processing-paused", "nextPaused"],
+  ])("%s with no value changes nothing", async (intent, field) => {
+    expect(await post({ intent, [field]: "" })).toEqual({ ok: false, audit: [] });
+  });
+
   it("a real change writes its audit row", async () => {
     expect(await post({ intent: "toggle-processing-paused", nextPaused: "false" })).toEqual({
       ok: true,
