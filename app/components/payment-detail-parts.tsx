@@ -51,7 +51,12 @@ export function PaymentActionBar({
 }: {
   isDemo: boolean;
   actionsVisible: boolean;
-  visibleActions: { intent: string; label: string; variant: string }[];
+  visibleActions: {
+    intent: string;
+    label: string;
+    variant: string;
+    hidden: Record<string, string>;
+  }[];
   busy: boolean;
   pressedIntent: FormDataEntryValue | null;
   demoReasonId: string;
@@ -80,6 +85,9 @@ export function PaymentActionBar({
             ) : (
               <Form key={a.intent} method="post">
                 <input type="hidden" name="intent" value={a.intent} />
+                {Object.entries(a.hidden).map(([name, value]) => (
+                  <input key={name} type="hidden" name={name} value={value} />
+                ))}
                 <button
                   type="submit"
                   className="cap-btn"

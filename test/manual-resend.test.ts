@@ -102,7 +102,7 @@ const unusedTrigger = {
 
 const NOW = new Date("2026-10-16T12:00:00.000Z");
 
-function resend() {
+function resend(over: { token?: string; now?: Date } = {}) {
   return dispatchManualAction({
     db,
     accountId: ACCOUNT,
@@ -112,6 +112,7 @@ function resend() {
     trigger: unusedTrigger,
     resend: resendDepsFor(env),
     now: NOW,
+    ...over,
   });
 }
 
@@ -127,6 +128,23 @@ function only(): SentMessage {
 }
 
 describe("the manual resend", () => {
+  it("one page's press mails once however often it is submitted, and a new page's press mails again", async () => {
+    seed();
+    const later = new Date(NOW.getTime() + 2000);
+    const steps = () =>
+      sqlite
+        .prepare("select count(*) as n from recovery_steps where step_type = 'email_resend'")
+        .get();
+    expect(await resend({ token: "1792152000000" })).toMatchObject({ ok: true });
+    expect(await resend({ token: "1792152000000", now: later })).toMatchObject({ ok: true });
+    expect(harness.sent).toHaveLength(1);
+    expect(steps()).toEqual({ n: 1 });
+    // A token that is not a page's load time is no token: each submit is its own send, as before.
+    await resend({ token: "1792152060000", now: later });
+    await resend({ token: "x", now: new Date(later.getTime() + 2000) });
+    expect(harness.sent).toHaveLength(3);
+  });
+
   it("resends the newest step's stored copy as it was, with no regeneration", async () => {
     seed();
     await resend();

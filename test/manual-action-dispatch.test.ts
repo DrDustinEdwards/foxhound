@@ -327,6 +327,15 @@ describe("trigger", () => {
     });
   });
 
+  it("a press that names a step no longer next is refused, and one that names the next goes on", async () => {
+    const { sqlite, db } = seed({
+      steps: [{ id: "step_pending", stepType: "card_update_signal" }],
+    });
+    const press = (step: string) => dispatchManualAction({ ...triggerReq(db, sqlite, {}), step });
+    expect(await press("step_already_run")).toEqual({ ok: false, reason: "step_changed" });
+    expect(await press("step_pending")).toMatchObject({ reason: "unknown_step_type" });
+  });
+
   it("a declined retry is still a 200", async () => {
     const { sqlite, db } = seed({ steps: [{ id: "step_pending", stepType: "retry_4hr" }] });
     const out = await dispatchManualAction(

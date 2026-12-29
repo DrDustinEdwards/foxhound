@@ -17,6 +17,7 @@ vi.mock("~/db", async (importOriginal) => ({
 
 const { checkTickGuards } = await import("~/lib/cron/tick-guards");
 const { engageBrake } = await import("~/lib/admin/brake.server");
+const { triggerDepsFor } = await import("~/lib/recovery/manual-action-deps.server");
 const { RECOVERY_TICK_CRON_NAME } = await import("~/lib/constants");
 const schema = await import("~/db/schema");
 
@@ -71,6 +72,17 @@ describe("the real mid-run guard reads live state", () => {
       .values({ cronName: RECOVERY_TICK_CRON_NAME, enabled: false, updatedAt: T0 });
 
     expect((await checkTickGuards({} as Env, ACCOUNT_ID)).tickEnabled).toBe(false);
+  });
+
+  it("the stopped loop stops a merchant's own Trigger press too", async () => {
+    const db = await seed();
+    const { loadStep } = triggerDepsFor({} as Env, db);
+    expect((await loadStep(ACCOUNT_ID, "step_1"))?.stepId).toBe("step_1");
+
+    await db
+      .insert(schema.cronConfig)
+      .values({ cronName: RECOVERY_TICK_CRON_NAME, enabled: false, updatedAt: T0 });
+    expect(await loadStep(ACCOUNT_ID, "step_1")).toBeNull();
   });
 });
 

@@ -5,6 +5,7 @@ import { BUSINESS_ADDRESS } from "@dustinedwards/site-runtime/business";
 import { accounts, type Db, failedPayments, getDb, recoverySteps, stripeConnections } from "~/db";
 import { senderNameOrAccountName, verifiedSender } from "~/lib/stripe/connections.server";
 import { queryRunnableStep, type DueStepRow } from "~/lib/cron/due-steps";
+import { checkTickGuards } from "~/lib/cron/tick-guards";
 import { loadOwedAlsoDue } from "~/lib/cron/email-guard";
 import {
   executeEmailStep,
@@ -30,11 +31,14 @@ export interface TriggerDeps {
 
 export interface ResendSendInput {
   accountId: string;
+  failedPaymentId: string;
   recoveryStepId: string;
   to: string;
   subject: string;
   bodyHtml: string;
   now: Date;
+  /** The page's token for this press, or null (a bulk action): then each submit is its own send. */
+  press: string | null;
 }
 
 export interface ResendDeps {
@@ -91,7 +95,10 @@ export function resendDepsFor(env: Env): ResendDeps {
         unsubscribeToken,
         physicalAddress: BUSINESS_ADDRESS,
         footerNote: resendFooterNote(sender.senderName, input.now.getUTCFullYear()),
-        idempotencyKey: `resend:${input.recoveryStepId}:${input.now.getTime()}`,
+        // Keyed on the payment, not the step: the first submit's own timeline row is the newest email by the second.
+        idempotencyKey: input.press
+          ? `resend:${input.failedPaymentId}:${input.press}`
+          : `resend:${input.recoveryStepId}:${input.now.getTime()}`,
       };
       return processEmailJob(env, job);
     },
@@ -100,7 +107,11 @@ export function resendDepsFor(env: Env): ResendDeps {
 
 export function triggerDepsFor(env: Env, db: Db): TriggerDeps {
   return {
-    loadStep: (accountId, stepId) => queryRunnableStep(db, accountId, stepId),
+    // The admin's stop of the recovery loop stops a merchant's press too.
+    loadStep: async (accountId, stepId) =>
+      (await checkTickGuards(env, accountId)).tickEnabled
+        ? queryRunnableStep(db, accountId, stepId)
+        : null,
     runRetry: (ctx) => executeRetryStep(env, ctx),
     runEmail: (ctx) => executeEmailStep(env, ctx, { alsoDue: loadOwedAlsoDue }),
   };
