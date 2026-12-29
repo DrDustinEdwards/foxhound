@@ -146,8 +146,7 @@ export async function dispatchManualAction(req: ManualActionRequest): Promise<Ma
     // The same selector the button renders from, so the server fires the step the merchant was offered.
     const pending = nextPendingStep(detail.steps);
     if (pending === null) return { ok: false, reason: "no_pending_step" };
-    if (typeof req.step === "string" && req.step !== pending.id)
-      return { ok: false, reason: "step_changed" };
+    if (req.step != null && req.step !== pending.id) return { ok: false, reason: "step_changed" };
     return triggerNextStep(req, pending.id, pending.stepType);
   }
 
@@ -233,6 +232,7 @@ async function resendLastEmail(
   try {
     result = await req.resend.send({
       accountId: req.accountId,
+      failedPaymentId: req.failedPaymentId,
       recoveryStepId: step.id,
       to: customerEmail,
       subject,

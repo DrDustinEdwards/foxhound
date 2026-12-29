@@ -31,6 +31,7 @@ export interface TriggerDeps {
 
 export interface ResendSendInput {
   accountId: string;
+  failedPaymentId: string;
   recoveryStepId: string;
   to: string;
   subject: string;
@@ -94,7 +95,10 @@ export function resendDepsFor(env: Env): ResendDeps {
         unsubscribeToken,
         physicalAddress: BUSINESS_ADDRESS,
         footerNote: resendFooterNote(sender.senderName, input.now.getUTCFullYear()),
-        idempotencyKey: `resend:${input.recoveryStepId}:${input.press ?? input.now.getTime()}`,
+        // Keyed on the payment, not the step: the first submit's own timeline row is the newest email by the second.
+        idempotencyKey: input.press
+          ? `resend:${input.failedPaymentId}:${input.press}`
+          : `resend:${input.recoveryStepId}:${input.now.getTime()}`,
       };
       return processEmailJob(env, job);
     },
