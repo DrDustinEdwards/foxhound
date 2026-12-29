@@ -5,18 +5,26 @@ import { SecretReveal } from "capsomer/react/secret-reveal";
 import "capsomer/copy.css";
 import "capsomer/secret-reveal.css";
 
-/** The new key, shown once, in Capsomer's SecretReveal, with Capsomer's CopyButton beside the Done link. */
-export function NewApiKey({ rawKey }: { rawKey: string }) {
+/** A new key or signing secret, shown once, in Capsomer's SecretReveal, with Capsomer's CopyButton beside the Done link. */
+export function NewApiKey({
+  rawKey,
+  title = "Your New API Key",
+  noun = "key",
+}: {
+  rawKey: string;
+  title?: string;
+  noun?: string;
+}) {
   return (
     <Panel>
       <SecretReveal
-        title="Your New API Key"
+        title={title}
         secret={rawKey}
-        note="This key will not be shown again. Copy it now and store it somewhere safe."
+        note={`This ${noun} will not be shown again. Copy it now and store it somewhere safe.`}
         copy={
           <div className="cap-cluster" data-gap="4">
             <CopyButton text={rawKey} variant="default">
-              Copy key
+              Copy {noun}
             </CopyButton>
             <ButtonLink to="?" variant="quiet">
               Done

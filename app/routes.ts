@@ -119,6 +119,7 @@ export default [
         route("audit", "./routes/app/settings/audit.tsx"),
         route("notifications", "./routes/app/settings/notifications.tsx"),
         route("team", "./routes/app/settings/team.tsx"),
+        route("integrations", "./routes/app/settings/integrations.tsx"),
         route("api-keys", "./routes/app/settings/api-keys.tsx"),
         route("account", "./routes/app/settings/account.tsx"),
       ]),

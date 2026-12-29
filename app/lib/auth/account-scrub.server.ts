@@ -9,6 +9,7 @@ import { suppressionAccount } from "~/lib/email/suppression";
 import { NO_SENDER_DOMAIN } from "~/lib/settings/sender-domain";
 import {
   type Db,
+  accountEvents,
   accountMembers,
   accounts,
   aiCalls,
@@ -28,9 +29,11 @@ import {
   emailSends,
   emailSuppressions,
   engagementEvents,
+  eventDeliveries,
   expiringCardAlerts,
   failedPayments,
   healthScoreHistory,
+  integrations,
   intelligenceReports,
   mrrSnapshots,
   oauthAuthorizationCodes,
@@ -145,6 +148,11 @@ export function buildAccountScrubStatements(
   const wonSubmission = and(eq(disputes.state, "resolved_won"), isNotNull(disputes.submittedAt));
 
   return [
+    // First, so nothing below is told to a tool; they come before the keys that made them.
+    db.delete(eventDeliveries).where(eq(eventDeliveries.accountId, accountId)),
+    db.delete(accountEvents).where(eq(accountEvents.accountId, accountId)),
+    db.delete(integrations).where(eq(integrations.accountId, accountId)),
+
     db
       .update(accounts)
       .set({

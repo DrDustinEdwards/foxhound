@@ -11,3 +11,4 @@ export * from "./audit";
 export * from "./platform";
 export * from "./content";
 export * from "./media";
+export * from "./integrations";

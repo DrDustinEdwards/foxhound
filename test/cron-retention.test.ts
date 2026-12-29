@@ -2,6 +2,7 @@ import type Database from "better-sqlite3";
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  accountEvents,
   adminApiCalls,
   aiCalls,
   aiCallsMonthly,
@@ -116,6 +117,16 @@ const SWEEPERS: Record<string, SweeperCase> = {
       score: 50,
       horizonDays: 30,
       predictedAt: when,
+    }),
+  },
+  sweepAccountEvents: {
+    table: accountEvents,
+    row: (tag, _i, when) => ({
+      id: tag,
+      accountId: "acct_1",
+      type: "payment.failed",
+      subjectId: "fp_1",
+      occurredAt: when,
     }),
   },
   sweepAdminApiCalls: {

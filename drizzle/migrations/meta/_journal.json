@@ -820,6 +820,13 @@
       "when": 1798499600695,
       "tag": "0120_signup_source",
       "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "6",
+      "when": 1798539321560,
+      "tag": "0121_integrations",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,7 @@
 import { privacyPolicy } from "@drdustinedwards/site-helpers/privacy";
 import { BUSINESS_ADDRESS } from "@dustinedwards/site-runtime/business";
 import {
+  RETENTION_ACCOUNT_EVENTS_DAYS,
   RETENTION_AI_CALLS_DAYS,
   RETENTION_DISPUTE_FILES_DAYS,
   RETENTION_EMAIL_SENDS_DAYS,
@@ -22,7 +23,7 @@ export const policy = privacyPolicy({
   site: "Foxhound",
   host: "foxhoundapp.com",
   email: SUPPORT_EMAIL,
-  updated: "2026-12-28",
+  updated: "2026-12-29",
   operator: LEGAL_NAME,
   address: BUSINESS_ADDRESS,
   // cloudflare.config.ts: logs on every request, traces one in ten.
@@ -83,6 +84,7 @@ export const policy = privacyPolicy({
       title: "Apps You Connect",
       blocks: [
         "When you connect an AI app such as Claude to Foxhound, or give it an API key, the app receives what it asks for from that account: payments, disputes, invoices, settings, and reports. Foxhound leaves out your customers’ names and your payment notes, and masks your customers’ email addresses. What the app does with it is covered by its maker’s own privacy policy. You can revoke it under Settings and API keys.",
+        "When you connect another tool under Settings and Integrations, such as a webhook, Zapier, Slack, or your helpdesk, Foxhound sends it what you chose: payments, disputes, and expiring cards, with your customers’ names and email addresses. It stops when you remove the connection.",
       ],
     },
     {
@@ -127,7 +129,7 @@ export const policy = privacyPolicy({
     ...(name === "Stripe" ? { policy: "https://stripe.com/privacy" } : {}),
   })),
   retention: [
-    `Email opens and clicks: ${RETENTION_ENGAGEMENT_DAYS} days. Records of the emails Foxhound sent: ${RETENTION_EMAIL_SENDS_DAYS} days. Stripe event logs: ${RETENTION_WEBHOOK_EVENTS_DAYS} days. Records of AI calls: ${RETENTION_AI_CALLS_DAYS} days.`,
+    `Email opens and clicks: ${RETENTION_ENGAGEMENT_DAYS} days. Records of the emails Foxhound sent: ${RETENTION_EMAIL_SENDS_DAYS} days. Stripe event logs: ${RETENTION_WEBHOOK_EVENTS_DAYS} days. Records of AI calls: ${RETENTION_AI_CALLS_DAYS} days. Records of events sent to tools you connect: ${RETENTION_ACCOUNT_EVENTS_DAYS} days.`,
     `Files you upload as dispute evidence: ${RETENTION_DISPUTE_FILES_DAYS} days after the dispute closes, or when you delete your account. Stripe keeps its own copy of what it was sent.`,
     "Your account information: while the account is open. When you delete it, Foxhound deletes your login and personal data and, for each account you own, your customers’ names and email addresses. It keeps the amounts, dates, and Stripe IDs of the payments it recovered and the disputes it billed, because its fees are billed on them.",
   ],

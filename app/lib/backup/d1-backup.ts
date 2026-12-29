@@ -52,6 +52,7 @@ const BACKUP_CREDENTIAL_ALLOW: Record<string, string> = {
   "mcp_writes.api_key_id": "a row id, not a key",
   "mcp_calls.api_key_id": "a row id, not a key",
   "admin_api_calls.api_key_id": "a row id, not a key",
+  "integrations.api_key_id": "a row id, not a key",
 };
 
 /** Tables that must be in every dump; their absence means the dump is not real. */

@@ -48,6 +48,7 @@ const disputesIndex = await import("~/routes/app/disputes/index");
 const billing = await import("~/routes/app/billing/index");
 const settingsHub = await import("~/routes/app/settings/hub");
 const settingsTeam = await import("~/routes/app/settings/team");
+const settingsIntegrations = await import("~/routes/app/settings/integrations");
 const settingsApiKeys = await import("~/routes/app/settings/api-keys");
 const settingsNotifications = await import("~/routes/app/settings/notifications");
 const settingsBrandVoice = await import("~/routes/app/settings/brand-voice");
@@ -101,6 +102,10 @@ const SURFACES: {
   { name: "billing/index", run: (c) => call(billing.loader, c, "/billing") },
   { name: "settings/hub", run: (c) => call(settingsHub.loader, c, "/settings") },
   { name: "settings/team", run: (c) => call(settingsTeam.loader, c, "/settings/team") },
+  {
+    name: "settings/integrations",
+    run: (c) => call(settingsIntegrations.loader, c, "/settings/integrations"),
+  },
   { name: "settings/api-keys", run: (c) => call(settingsApiKeys.loader, c, "/settings/api-keys") },
   {
     name: "settings/notifications",

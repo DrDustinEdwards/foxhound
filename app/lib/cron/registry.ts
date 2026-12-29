@@ -25,6 +25,7 @@ import {
 import { runBlogMaintenance } from "~/lib/carrel/handler.server";
 import { DEMO_BUSINESSES, DEMO_RESET_CRON_NAME } from "~/lib/demo/constants";
 import { seedDemoAccount } from "~/lib/demo/seed";
+import { deliverEvents } from "~/lib/integrations/deliver.server";
 import { runIntelligenceAiForAllAccounts } from "~/lib/intelligence/ai-run.server";
 import { runAlertsForAllAccounts } from "~/lib/intelligence/alert-run.server";
 import { runIntelligenceSyncForAllAccounts } from "~/lib/intelligence/sync.server";
@@ -66,6 +67,7 @@ import { alertCronFailure, billingFailureError, runCronHealthCheck } from "./ale
 import { runRecoveryTick } from "./recovery-tick";
 import { cronSteps, type CronHandler } from "./run";
 import {
+  sweepAccountEvents,
   sweepAdminApiCalls,
   sweepAiCalls,
   sweepEmailSends,
@@ -307,6 +309,7 @@ const retention = cronSteps([
   { name: "engagement-events", handler: sweepEngagementEvents },
   { name: "email-sends", handler: sweepEmailSends },
   { name: "webhook-events", handler: sweepWebhookEvents },
+  { name: "account-events", handler: sweepAccountEvents },
   { name: "deleted-customer-events", handler: sweepDeletedCustomerEvents },
   { name: "health-score", handler: sweepHealthScoreHistory },
   { name: "predictions", handler: sweepPredictions },
@@ -361,6 +364,7 @@ export const CRON_JOBS: CronJob[] = [
   { name: "alerts-evaluate", schedule: CRON_SCHEDULE_RECOVERY_TICK, handler: alertsEvaluate },
   { name: "weekly-digest", schedule: CRON_SCHEDULE_WEEKLY, handler: weeklyDigest },
   { name: "site-api-maintenance", schedule: CRON_SCHEDULE_MINUTE, handler: siteApiMaintenance },
+  { name: "deliver-events", schedule: CRON_SCHEDULE_MINUTE, handler: (env) => deliverEvents(env) },
   { name: "cron-health", schedule: CRON_SCHEDULE_DAILY, handler: cronHealth },
   { name: "expiring-cards", schedule: CRON_SCHEDULE_EXPIRING_CARDS, handler: expiringCards },
   { name: "backup", schedule: CRON_SCHEDULE_DAILY, handler: backup },

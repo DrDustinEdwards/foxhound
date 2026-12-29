@@ -255,6 +255,27 @@ export function seedAccount(
         "INSERT INTO api_keys (id, account_id, label, key_hash, scope, created_at) VALUES (?, ?, ?, ?, 'mcp_merchant', ?)",
       )
       .run(`key_${px}_${i}`, accountId, `Key ${px} ${i}`, `hash_${px}_${i}`, NOW - DAY);
+    // A connected tool that has been turned off, the key that made it, and an event it was sent.
+    sqlite
+      .prepare(
+        "INSERT INTO api_keys (id, account_id, label, key_hash, scope, created_at) VALUES (?, ?, ?, ?, 'integration', ?)",
+      )
+      .run(`ikey_${px}_${i}`, accountId, `Tool ${px} ${i}`, `ihash_${px}_${i}`, NOW - DAY);
+    sqlite
+      .prepare(
+        "INSERT INTO integrations (id, account_id, kind, label, sealed_config, created_at, disabled_at) VALUES (?, ?, 'webhook', ?, 'enc', ?, ?)",
+      )
+      .run(`int_${px}_${i}`, accountId, `${px}${i}.test`, NOW - DAY, NOW - DAY);
+    sqlite
+      .prepare(
+        "INSERT INTO account_events (id, account_id, type, subject_id, occurred_at) VALUES (?, ?, 'payment.failed', ?, ?)",
+      )
+      .run(`aev_${px}_${i}`, accountId, fpId, NOW - DAY * i);
+    sqlite
+      .prepare(
+        "INSERT INTO event_deliveries (id, account_id, event_id, integration_id, attempts, delivered_at, last_result) VALUES (?, ?, ?, ?, 1, ?, '200')",
+      )
+      .run(`dlv_${px}_${i}`, accountId, `aev_${px}_${i}`, `int_${px}_${i}`, NOW - DAY * i);
 
     sqlite
       .prepare(

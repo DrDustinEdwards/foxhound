@@ -225,6 +225,8 @@ export const RECOVERY_TICK_CRON_NAME = "recovery-tick";
 export const RETENTION_ENGAGEMENT_DAYS = 180;
 export const RETENTION_EMAIL_SENDS_DAYS = 180;
 export const RETENTION_WEBHOOK_EVENTS_DAYS = 90;
+/** Events sent to connected tools, and their deliveries. */
+export const RETENTION_ACCOUNT_EVENTS_DAYS = 30;
 export const RETENTION_HEALTH_SCORE_DAYS = 90;
 export const RETENTION_PREDICTIONS_DAYS = 180;
 export const RETENTION_CRON_LOG_DAYS = 90;

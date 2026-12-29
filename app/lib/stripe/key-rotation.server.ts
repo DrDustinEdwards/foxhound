@@ -1,7 +1,7 @@
 import { eq, isNotNull } from "drizzle-orm";
 
 import type { Db } from "~/db/client";
-import { accounts, stripeConnections } from "~/db/schema";
+import { accounts, integrations, stripeConnections } from "~/db/schema";
 import { keyIdOf, loadKeyring, reencryptToken } from "~/lib/stripe/encryption";
 
 // The re-encrypt step of a key rotation (encryption.ts). NEVER LOGS A TOKEN, plaintext or
@@ -50,7 +50,7 @@ export async function reencryptDkimKeys(env: Env, db: Db): Promise<RotationRepor
   });
 }
 
-/** The same for the sealed Slack webhook URLs, which share the keyring: a rotation is done only when all three report
+/** The same for the sealed Slack webhook URLs, which share the keyring: a rotation is done only when all four report
  *  zero failures. `connectionId` in the report carries the account id here. */
 export async function reencryptSlackWebhooks(env: Env, db: Db): Promise<RotationReport> {
   const keyring = loadKeyring(env);
@@ -60,6 +60,17 @@ export async function reencryptSlackWebhooks(env: Env, db: Db): Promise<Rotation
     .where(isNotNull(accounts.slackWebhookUrl));
   return reencryptRows(env, keyring.activeId, rows, async (id, next) => {
     await db.update(accounts).set({ slackWebhookUrl: next }).where(eq(accounts.id, id));
+  });
+}
+
+/** The same for the connected tools' addresses, signing secrets and tokens. */
+export async function reencryptIntegrations(env: Env, db: Db): Promise<RotationReport> {
+  const keyring = loadKeyring(env);
+  const rows = await db
+    .select({ id: integrations.id, token: integrations.sealedConfig })
+    .from(integrations);
+  return reencryptRows(env, keyring.activeId, rows, async (id, next) => {
+    await db.update(integrations).set({ sealedConfig: next }).where(eq(integrations.id, id));
   });
 }
 
