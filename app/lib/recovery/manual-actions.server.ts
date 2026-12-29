@@ -59,6 +59,8 @@ export type ManualActionOutcome =
   | { ok: false; reason: "not_found" }
   | { ok: false; reason: "not_active"; intent: ManualIntent }
   | { ok: false; reason: "no_pending_step" }
+  /** The step the merchant was offered has run since; the next one is not what they pressed. */
+  | { ok: false; reason: "step_changed" }
   | { ok: false; reason: "no_email_to_resend" }
   | { ok: false; reason: "unknown_step_type"; stepType: string }
   | { ok: false; reason: "processing_paused" }
@@ -115,6 +117,10 @@ export interface ManualActionRequest {
   intent: unknown;
   /** Untrusted form value. */
   note?: unknown;
+  /** Untrusted form value: the step the Trigger button named. Absent from a bulk action, which runs whatever is next. */
+  step?: unknown;
+  /** Untrusted form value: the page's one-time token for Resend, so one page's press mails once however often it is submitted. */
+  token?: unknown;
   commit: ManualActionCommit;
   trigger: TriggerDeps;
   resend: ResendDeps;
@@ -140,6 +146,8 @@ export async function dispatchManualAction(req: ManualActionRequest): Promise<Ma
     // The same selector the button renders from, so the server fires the step the merchant was offered.
     const pending = nextPendingStep(detail.steps);
     if (pending === null) return { ok: false, reason: "no_pending_step" };
+    if (typeof req.step === "string" && req.step !== pending.id)
+      return { ok: false, reason: "step_changed" };
     return triggerNextStep(req, pending.id, pending.stepType);
   }
 
@@ -200,6 +208,8 @@ async function markRecovered(
   return { ok: true, intent: "mark_recovered" };
 }
 
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
 /** Through the same send path the engine uses. */
 async function resendLastEmail(
   req: ManualActionRequest,
@@ -227,6 +237,7 @@ async function resendLastEmail(
       subject,
       bodyHtml,
       now,
+      press: typeof req.token === "string" && UUID.test(req.token) ? req.token : null,
     });
   } catch (err) {
     console.error("manual action resend: send failed", err);
@@ -240,6 +251,8 @@ async function resendLastEmail(
   if (result.status === "blocked") {
     return { ok: false, reason: "live_sends_disabled" };
   }
+  // The same press submitted again: its first submit mailed and wrote the timeline row.
+  if (result.status === "duplicate") return { ok: true, intent: "resend", subject };
   if (result.status !== "sent") {
     return { ok: false, reason: "resend_failed", detail: result.error };
   }

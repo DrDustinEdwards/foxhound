@@ -327,6 +327,15 @@ describe("trigger", () => {
     });
   });
 
+  it("a press that names a step no longer next is refused, and one that names the next goes on", async () => {
+    const { sqlite, db } = seed({
+      steps: [{ id: "step_pending", stepType: "card_update_signal" }],
+    });
+    const press = (step: string) => dispatchManualAction({ ...triggerReq(db, sqlite, {}), step });
+    expect(await press("step_already_run")).toEqual({ ok: false, reason: "step_changed" });
+    expect(await press("step_pending")).toMatchObject({ reason: "unknown_step_type" });
+  });
+
   it("a declined retry is still a 200", async () => {
     const { sqlite, db } = seed({ steps: [{ id: "step_pending", stepType: "retry_4hr" }] });
     const out = await dispatchManualAction(
@@ -531,6 +540,24 @@ describe("resend", () => {
       ai_body_html: string;
     }[];
   }
+
+  it("one page's press mails once: its token reaches the send, and a repeat submit adds no timeline step", async () => {
+    const { sqlite, db } = seed({ steps: [SENT_EMAIL] });
+    const sent: ResendSendInput[] = [];
+    const token = "0b9c2a1e-5d6f-4a7b-8c9d-0e1f2a3b4c5d";
+    await dispatchManualAction(resendReq(db, sqlite, fakeSend({}, sent), [], { token }));
+    await dispatchManualAction(resendReq(db, sqlite, fakeSend({}, sent), [], { token: "x" }));
+    expect(sent.map((s) => s.press)).toEqual([token, null]);
+
+    const before = resendSteps(sqlite).length;
+    const again = await dispatchManualAction(
+      resendReq(db, sqlite, fakeSend({ status: "duplicate", providerMessageId: null }), [], {
+        token,
+      }),
+    );
+    expect(again).toEqual({ ok: true, intent: "resend", subject: "Subject" });
+    expect(resendSteps(sqlite)).toHaveLength(before);
+  });
 
   it("sends the last email and records it as its own timeline step", async () => {
     const { sqlite, db } = seed({ steps: [SENT_EMAIL] });

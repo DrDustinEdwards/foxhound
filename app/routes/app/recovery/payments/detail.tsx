@@ -112,6 +112,8 @@ export async function loader({ context, params }: Route.LoaderArgs) {
     ...detail,
     steps,
     nextStepLabel,
+    nextStepId: next?.id ?? null,
+    resendToken: crypto.randomUUID(),
     canResend,
     nowMs,
     prediction,
@@ -133,6 +135,8 @@ export async function action({ context, params, request }: Route.ActionArgs) {
       failedPaymentId: params.id,
       intent,
       note: form.get("note"),
+      step: form.get("step"),
+      token: form.get("token"),
       commit: moneyWriteCommit(env),
       trigger: triggerDepsFor(env, db),
       resend: resendDepsFor(env),
@@ -173,6 +177,11 @@ export async function action({ context, params, request }: Route.ActionArgs) {
       return data({ error: "Payment is not active" }, { status: 400 });
     case "no_pending_step":
       return data({ error: "No pending steps" }, { status: 400 });
+    case "step_changed":
+      return data(
+        { error: "That step has already run. The button now shows the next one." },
+        { status: 409 },
+      );
     case "no_email_to_resend":
       return data({ error: "No email to resend" }, { status: 400 });
     case "unknown_step_type":
@@ -264,6 +273,8 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
     estimatedLtvCents,
     openDisputes,
     nextStepLabel,
+    nextStepId,
+    resendToken,
     customerLink,
     canResend,
     nowMs,
@@ -298,6 +309,11 @@ export default function PaymentDetail({ loaderData, actionData }: Route.Componen
   ).map((a) => ({
     ...a,
     label: a.intent === "trigger" ? `Trigger ${nextStepLabel} now` : a.label,
+    hidden: (a.intent === "trigger" && nextStepId
+      ? { step: nextStepId }
+      : a.intent === "resend"
+        ? { token: resendToken }
+        : {}) as Record<string, string>,
   }));
 
   return (
