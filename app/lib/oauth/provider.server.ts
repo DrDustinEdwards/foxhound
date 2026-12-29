@@ -230,7 +230,11 @@ export async function checkAuthorizeRequest(
       message: "This client is not registered with Foxhound.",
     };
   }
-  if (!isRegisteredRedirect(redirectUri, client.redirectUris)) {
+  // A metadata document's URIs never went through registration, so the scheme rules are applied here too.
+  if (
+    !isRegisteredRedirect(redirectUri, client.redirectUris) ||
+    !isAcceptableRedirectUri(redirectUri)
+  ) {
     return {
       ok: false,
       title: "Invalid redirect URI",
@@ -244,7 +248,7 @@ export async function checkAuthorizeRequest(
   return {
     ok: true,
     clientId,
-    clientName: client.clientName,
+    clientName: client.clientName.slice(0, MAX_CLIENT_NAME),
     redirectUris: client.redirectUris,
     redirectUri,
     state,

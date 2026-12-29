@@ -2,6 +2,7 @@ import { exportAuditLog } from "@dustinedwards/site-runtime/audit-log";
 import { pruneNotFound } from "@dustinedwards/site-runtime/not-found";
 
 import { getDb } from "~/db";
+import { deleteStaleSignupSourceHolds } from "~/lib/signup-source.server";
 import { sweepClosedDisputeFiles } from "~/lib/disputes/evidence-retention.server";
 import { describeMonthlyAuditRun, enqueueMonthlyAudits } from "~/lib/audit/monthly.server";
 import {
@@ -298,6 +299,10 @@ const retentionStripeAppClaims: CronHandler = async (env) => ({
   rowsProcessed: (await deleteStaleClaims(env)) + (await deleteStaleHeldInstalls(env)),
 });
 
+const retentionSignupSourceHolds: CronHandler = async (env) => ({
+  rowsProcessed: await deleteStaleSignupSourceHolds(getDb(env)),
+});
+
 const retention = cronSteps([
   { name: "engagement-events", handler: sweepEngagementEvents },
   { name: "email-sends", handler: sweepEmailSends },
@@ -312,6 +317,7 @@ const retention = cronSteps([
   { name: "dispute-files", handler: retentionDisputeFiles },
   { name: "tool-call-log", handler: toolCallLogExport },
   { name: "stripe-app-claims", handler: retentionStripeAppClaims },
+  { name: "signup-source-holds", handler: retentionSignupSourceHolds },
 ]);
 
 /** A lost sending domain moves its mail to Foxhound's address. */

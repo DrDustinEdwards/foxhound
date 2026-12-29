@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "com.foxhoundapp/foxhound",
   "title": "Foxhound",
-  "description": "Failed Stripe payments and disputes: see what is at risk, recover it, and answer disputes.",
-  "version": "1.0.0",
+  "description": "Read failed Stripe payments and disputes, and change recovery settings and alerts.",
+  "version": "2.0.0",
   "websiteUrl": "https://foxhoundapp.com/?via=mcp",
   "remotes": [{ "type": "streamable-http", "url": "https://foxhoundapp.com/mcp" }]
 }

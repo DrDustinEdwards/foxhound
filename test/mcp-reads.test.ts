@@ -12,6 +12,7 @@ import {
   recoverySteps,
   winBackSequences,
 } from "~/db/schema";
+import { customerContext } from "~/db/schema";
 import { maskEmail, redactToolResult } from "~/lib/mcp/redact";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
@@ -94,6 +95,7 @@ async function seed(extraPayments = 0) {
       customerEmail: email,
       // foxhound_get_payment returns the whole row, so a null name would leave it nothing to hide.
       customerName: name,
+      notes: `Called ${name} at ${email}`,
       amountCents: 9900,
       detectedAt: NOW,
     });
@@ -183,11 +185,23 @@ describe("customer names and addresses never leave", () => {
     // The step is there, so the absence below is the projection and not an empty list.
     const steps = data.steps as Record<string, unknown>[];
     expect(steps.map((step) => step.id)).toEqual([`rs_${MINE}`]);
+    expect(failedPayment.notes).toBeNull();
     for (const field of ["aiSubject", "aiBodyHtml", "customBody", "lastAttemptError"]) {
       expect(text, field).not.toContain(field);
     }
     expect(text).not.toContain(MY_NAME);
     expect(text).not.toContain(MY_EMAIL);
+  });
+
+  it("foxhound_get_customer replaces a name inside a stored assessment", async () => {
+    const { db, tokens } = await seed();
+    await db.update(customerContext).set({ aiAssessment: `${MY_NAME} is likely to leave.` });
+    const { text, isError } = await callTool(tokens[MINE], "foxhound_get_customer", {
+      stripe_customer_id: `cus_${MINE}`,
+    });
+    expect(isError, text).toBe(false);
+    expect(text).toContain(`cus_${MINE} is likely to leave.`);
+    expect(text).not.toContain(MY_NAME);
   });
 
   it("the walk: masks fail closed, keeps Dates as Dates, and a cycle terminates redacted", () => {

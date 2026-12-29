@@ -30,6 +30,8 @@ const BACKUP_EXCLUDED_TABLES = [
   "stripe_app_link_claims",
   // A Stripe install approved before its person signed in: the same sealed tokens, held thirty minutes for that browser.
   "stripe_app_held_installs",
+  // A hash of an address and where its browser came from, held a day for a signup.
+  "signup_source_holds",
 ] as const;
 
 /** Columns whose names read as credentials but are safe in a dump, each with the reason. */

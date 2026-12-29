@@ -95,7 +95,9 @@ export const GET_CUSTOMER_TOOL: McpTool = {
       "stripe_customer_id",
       "Take one from foxhound_list_customers.",
     );
-    const customer = await getCustomerHealthDetail(ctx.db, ctx.accountId, customerId);
+    const customer = await getCustomerHealthDetail(ctx.db, ctx.accountId, customerId, {
+      forAgent: true,
+    });
     if (!customer) {
       throw new ToolInputError(
         `No customer ${customerId} on this account. Take an id from foxhound_list_customers.`,

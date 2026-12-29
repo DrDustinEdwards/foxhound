@@ -156,6 +156,7 @@ export async function getCustomerHealthDetail(
   db: Db,
   accountId: string,
   stripeCustomerId: string,
+  options: { forAgent?: boolean } = {},
 ): Promise<CustomerHealthDetail | null> {
   const rows = await db
     .select({
@@ -233,7 +234,11 @@ export async function getCustomerHealthDetail(
     healthScore: row.healthScore,
     healthFactors: (row.healthFactors as HealthFactor[] | null) ?? [],
     healthScoreCalculatedAt: row.healthScoreCalculatedAt,
-    aiAssessment: row.aiAssessment,
+    // An older stored assessment may name the customer, and the field redactor cannot see into text.
+    aiAssessment:
+      options.forAgent && row.aiAssessment
+        ? narrativeWithCustomerIds(row.aiAssessment, [row])
+        : row.aiAssessment,
     aiAssessmentGeneratedAt: row.aiAssessmentGeneratedAt,
     history,
     predictions: predictionRows,

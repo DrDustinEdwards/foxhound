@@ -1,14 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 
+import registryEntry from "../server.json";
 import { siteLink } from "../extension/site-link";
 import { countSignupSources } from "~/lib/admin/users.server";
 import { userHooks } from "~/lib/auth/auth.server";
-import { holdSignupSource } from "~/lib/signup-source.server";
+import { MCP_SERVER_INFO } from "~/lib/mcp/server";
+import { deleteStaleSignupSourceHolds, holdSignupSource } from "~/lib/signup-source.server";
 import { rememberVia, sourceOfMcpClient, VIA_COOKIE, viaOf } from "~/lib/signup-source";
-import { accountMembers, user } from "~/db";
+import { accountMembers, accounts, signupSourceHolds, stripeConnections, user } from "~/db";
 
 import { createInMemoryDb, d1Over } from "./helpers/inmemory-db";
-import { addAccount } from "./helpers/seed";
+import { addAccount, addConnection } from "./helpers/seed";
 
 const page = (path: string, cookie?: string) =>
   new Request(`https://foxhoundapp.com${path}`, cookie ? { headers: { cookie } } : undefined);
@@ -74,6 +76,40 @@ describe("a signup", () => {
     expect(await sourceWritten(await askedForALink(email, yesterday))).toBeNull();
   });
 
+  it("keeps the latest browser to ask, and the hold goes once read", async () => {
+    const { db, sqlite } = createInMemoryDb();
+    const env = { DB: d1Over(sqlite) } as unknown as Env;
+    await holdSignupSource(env, page("/signup", `${VIA_COOKIE}=zapier`), email);
+    await holdSignupSource(env, page("/signup", `${VIA_COOKIE}=slack`), email);
+    expect(await sourceWritten(db)).toBe("slack");
+    expect(await db.select().from(signupSourceHolds)).toEqual([]);
+  });
+
+  it("sweeps holds older than a day and no others", async () => {
+    const { db, sqlite } = createInMemoryDb();
+    const env = { DB: d1Over(sqlite) } as unknown as Env;
+    const asked = page("/signup", `${VIA_COOKIE}=zapier`);
+    await holdSignupSource(env, asked, "old@example.com", Date.now() - 25 * 60 * 60 * 1000);
+    await holdSignupSource(env, asked, email);
+    expect(await deleteStaleSignupSourceHolds(db)).toBe(1);
+    expect(await db.select().from(signupSourceHolds)).toHaveLength(1);
+  });
+
+  it("is counted as having connected and recovered after disconnecting", async () => {
+    const { db, sqlite } = createInMemoryDb();
+    await db.insert(user).values({ id: "u1", name: "Jane", email, signupSource: "slack" });
+    addAccount(sqlite, { id: "acc_1" });
+    await db
+      .insert(accountMembers)
+      .values({ id: "m_1", accountId: "acc_1", userId: "u1", role: "owner", status: "active" });
+    addConnection(sqlite, { id: "sc_1", accountId: "acc_1" });
+    await db.update(stripeConnections).set({ livemode: true, disconnectedAt: new Date() });
+    await db.update(accounts).set({ recoveryStartedAt: new Date() });
+    expect(await countSignupSources(db)).toEqual([
+      { source: "Slack", signedUp: 1, connected: 1, recovering: 1 },
+    ]);
+  });
+
   it("is counted by source with how far it got", async () => {
     const { db, sqlite } = createInMemoryDb();
     await db.insert(user).values({ id: "u1", name: "Jane", email, signupSource: "woocommerce" });
@@ -98,6 +134,12 @@ describe("a link from the extension", () => {
       expect(rememberVia(new Request(link), ok()).headers.get("Set-Cookie")).toContain(source);
     }
     vi.unstubAllGlobals();
+  });
+});
+
+describe("the MCP registry entry", () => {
+  it("states the server's own version", () => {
+    expect(registryEntry.version).toBe(MCP_SERVER_INFO.version);
   });
 });
 

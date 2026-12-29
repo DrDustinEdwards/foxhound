@@ -454,6 +454,12 @@ describe("a client known by its metadata document (CIMD)", () => {
       );
       expect(refused.ok, JSON.stringify(bad)).toBe(false);
     }
+
+    // Nor may a document send the code to an operating-system handler.
+    served = doc({ redirect_uris: ["ms-msdt:x"] });
+    const params = authorizeParams(DOC_URL, challenge);
+    params.set("redirect_uri", "ms-msdt:x");
+    expect((await provider.checkAuthorizeRequest(db, params, ORIGIN)).ok).toBe(false);
   });
 });
 

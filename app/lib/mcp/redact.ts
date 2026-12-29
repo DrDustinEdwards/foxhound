@@ -14,6 +14,8 @@ const REDACTED_CUSTOMER_FIELDS: Readonly<Record<string, RedactionRule>> = {
   customerPhone: "drop",
   customerIp: "drop",
   billingAddress: "drop",
+  // A merchant's free text on a payment, which can name its customer.
+  notes: "drop",
 };
 
 /** A Map, because a plain object lookup walks the prototype chain (`constructor` would be nulled). */

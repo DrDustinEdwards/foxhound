@@ -43,6 +43,8 @@ function mcpErrorBody(id: string | number | null, code: number, message: string)
   return { jsonrpc: "2.0", id, error: { code, message } };
 }
 
+const MAX_BATCH = 20;
+
 const AUDIT_SERVER = { name: MCP_SERVER_INFO.name, version: MCP_SERVER_INFO.version };
 
 interface McpAuthContext {
@@ -215,6 +217,10 @@ export async function handleMcpRequest(
     body = JSON.parse(text);
   } catch {
     // Not JSON: no calls to log.
+  }
+  // Refused before anything is logged: the rate limit counts requests, and each call writes to the log.
+  if (Array.isArray(body) && body.length > MAX_BATCH) {
+    return rpcErrorResponse(400, null, MCP_ERROR.INVALID_REQUEST, "Batch too large");
   }
   const calls = toolCallsIn(body);
 

@@ -1,8 +1,10 @@
 // The source a signup is tagged with (signup-source.ts). The emailed link is often opened on another device, which
-// holds no cookie, so the browser that asks for it leaves the source under a hash of the address for a day.
+// holds no cookie, so the browser that asks for it leaves the source under a hash of the address. A hold counts for
+// a day, goes when its signup reads it, and the nightly sweep deletes the rest. Attribution never blocks a sign-in.
 
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
-import { and, eq, gt, lte } from "drizzle-orm";
+import { errorMessage } from "@dustinedwards/site-runtime/log";
+import { eq, lte } from "drizzle-orm";
 
 import { getDb, signupSourceHolds, type Db } from "~/db";
 import { hasHeldInstall } from "~/lib/stripe-app/held-install.server";
@@ -27,13 +29,19 @@ export async function holdSignupSource(
 ): Promise<void> {
   const source = sourceOfBrowser(request);
   if (!source) return;
-  const db = getDb(env);
-  const held = { emailHash: await emailHash(email), source, createdAt: new Date(now) };
-  await db.batch([
-    db.delete(signupSourceHolds).where(lte(signupSourceHolds.createdAt, new Date(now - HOLD_MS))),
-    // The first one stands, as the cookie's does.
-    db.insert(signupSourceHolds).values(held).onConflictDoNothing(),
-  ]);
+  try {
+    const held = { emailHash: await emailHash(email), source, createdAt: new Date(now) };
+    // The latest ask wins: it is the one whose email is about to be opened.
+    await getDb(env)
+      .insert(signupSourceHolds)
+      .values(held)
+      .onConflictDoUpdate({
+        target: signupSourceHolds.emailHash,
+        set: { source, createdAt: held.createdAt },
+      });
+  } catch (error) {
+    console.warn("signup source not held:", errorMessage(error));
+  }
 }
 
 export async function sourceAtSignup(
@@ -43,15 +51,25 @@ export async function sourceAtSignup(
   now = Date.now(),
 ): Promise<SignupSource | null> {
   const here = sourceOfBrowser(request);
-  if (here) return here;
-  const [row] = await db
-    .select({ source: signupSourceHolds.source })
-    .from(signupSourceHolds)
-    .where(
-      and(
-        eq(signupSourceHolds.emailHash, await emailHash(email)),
-        gt(signupSourceHolds.createdAt, new Date(now - HOLD_MS)),
-      ),
-    );
-  return isSignupSource(row?.source) ? row.source : null;
+  try {
+    const [row] = await db
+      .delete(signupSourceHolds)
+      .where(eq(signupSourceHolds.emailHash, await emailHash(email)))
+      .returning();
+    if (here) return here;
+    const fresh = row && row.createdAt.getTime() > now - HOLD_MS;
+    return fresh && isSignupSource(row.source) ? row.source : null;
+  } catch (error) {
+    console.warn("signup source not read:", errorMessage(error));
+    return here;
+  }
+}
+
+/** The nightly retention step: holds nobody signed up with. */
+export async function deleteStaleSignupSourceHolds(db: Db, now = Date.now()): Promise<number> {
+  const gone = await db
+    .delete(signupSourceHolds)
+    .where(lte(signupSourceHolds.createdAt, new Date(now - HOLD_MS)))
+    .returning({ emailHash: signupSourceHolds.emailHash });
+  return gone.length;
 }

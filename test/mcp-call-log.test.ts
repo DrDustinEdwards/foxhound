@@ -77,6 +77,18 @@ function logRows(sqlite: ReturnType<typeof createInMemoryDb>["sqlite"]): LogRow[
 }
 
 describe("every tool call leaves one row", () => {
+  it("an oversized batch is refused before anything is logged", async () => {
+    const { sqlite, token } = await seed();
+    const call = { jsonrpc: "2.0", method: "tools/call", params: { name: "x" } };
+    const request = new Request(mcpRequest({ token, method: "tools/list", params: {} }), {
+      method: "POST",
+      body: JSON.stringify(Array.from({ length: 21 }, (_, id) => ({ ...call, id }))),
+    });
+    const res = await handleMcpRequest(request, env(), MERCHANT_TOOLS);
+    expect(res?.status).toBe(400);
+    expect(logRows(sqlite)).toEqual([]);
+  });
+
   it("a refused call, a schema-rejected call and an unknown tool are each logged; tools/list and an unauthenticated call are not", async () => {
     const { sqlite, token } = await seed();
 

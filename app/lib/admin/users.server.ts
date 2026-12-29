@@ -1,7 +1,7 @@
 // /admin/users data layer: platform users (Better Auth `user`), every business
 // account each one belongs to, and when each last signed in. READ only.
 
-import { and, asc, desc, eq, inArray, isNull, max, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, max, sql } from "drizzle-orm";
 
 import type { Db } from "~/db";
 import { accountMembers, accounts, session, stripeConnections, user } from "~/db";
@@ -134,7 +134,7 @@ export interface SourceCount {
   /** Null for signups no integration or listing sent. */
   source: string | null;
   signedUp: number;
-  /** Own a business with live Stripe connected. */
+  /** Own a business that has connected live Stripe, even if since disconnected. */
   connected: number;
   /** Own a business that has had recovery on. */
   recovering: number;
@@ -161,11 +161,7 @@ export async function countSignupSources(db: Db): Promise<SourceCount[]> {
     .leftJoin(accounts, eq(accounts.id, accountMembers.accountId))
     .leftJoin(
       stripeConnections,
-      and(
-        eq(stripeConnections.accountId, accounts.id),
-        eq(stripeConnections.livemode, true),
-        isNull(stripeConnections.disconnectedAt),
-      ),
+      and(eq(stripeConnections.accountId, accounts.id), eq(stripeConnections.livemode, true)),
     )
     .groupBy(user.signupSource)
     .orderBy(sql`count(distinct ${user.id}) desc`);

@@ -1,6 +1,7 @@
 // Which integration or listing sent a signup. A link there carries ?via=<source>; the first one a browser follows is
-// kept in a first-party cookie and written on the user it signs up, and from the user onto each account they make.
+// kept in a first-party cookie and written on the user it signs up.
 
+import { privateRender } from "@dustinedwards/site-runtime/edge-cache";
 import { cookiePairs } from "@dustinedwards/site-runtime/headers";
 
 import { setHostCookie } from "~/lib/http/cookies";
@@ -50,8 +51,8 @@ export function rememberVia(request: Request, response: Response): Response {
   if (request.method !== "GET") return response;
   const via = new URL(request.url).searchParams.get(VIA_PARAM);
   if (!isSignupSource(via) || viaOf(request)) return response;
-  const tagged = new Response(response.body, response);
+  const tagged = privateRender(new Response(response.body, response));
   tagged.headers.append("Set-Cookie", setHostCookie(VIA_COOKIE, via, VIA_MAX_AGE_SECONDS));
-  tagged.headers.set("Cache-Control", "private, no-store, no-transform");
+  tagged.headers.append("Cache-Control", "no-transform");
   return tagged;
 }
