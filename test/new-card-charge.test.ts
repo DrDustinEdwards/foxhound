@@ -251,6 +251,21 @@ describe("exactly once", () => {
     expect(stripe.paid).toHaveLength(1);
   });
 
+  it("a delivery that died before its charge is finished by the redelivery", async () => {
+    const db = await seed({ payment: { status: "failed_unrecovered", resolvedAt: NOW } });
+    // The first delivery claims the event and then cannot read the card.
+    stripe.customerDefault = null;
+    await send(defaultCardChanged());
+    expect(stripe.paid).toHaveLength(0);
+    stripe.customerDefault = "pm_new";
+    await send(defaultCardChanged());
+    expect(stripe.paid).toHaveLength(1);
+    expect(await result(db)).toBe("retry_succeeded");
+    // And a third changes nothing.
+    await send(defaultCardChanged());
+    expect(stripe.paid).toHaveLength(1);
+  });
+
   it("a charge the worker never finished is run by the tick under the same key", async () => {
     const db = await seed({ payment: { status: "failed_unrecovered", resolvedAt: NOW } });
     stripe.payError = { type: "StripeIdempotencyError" };

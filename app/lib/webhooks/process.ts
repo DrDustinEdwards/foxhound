@@ -99,9 +99,10 @@ export async function processConnectedWebhook(
       (await isDeletedCustomer(env, accountId, customerId));
     if (deleted) ctx.claim = { ...ctx.claim, payload: {} };
     const outcome = await handleIntent(ctx, intent, deleted);
-    // A changed card is charged after the event's own write, and only on first delivery. chargeNewCard never throws.
+    // A changed card is charged after the event's own write. On a redelivery too: the first delivery may have died
+    // between its claim and the charge, and a step another run made is left to that run. chargeNewCard never throws.
     const change = cardChangeOf(event);
-    if (!change || (outcome.status !== "applied" && outcome.status !== "ignored")) return outcome;
+    if (!change || outcome.status === "error") return outcome;
     return (await chargeNewCard(env, accountId, change)) > 0 ? { status: "applied" } : outcome;
   } catch (err) {
     // Money path: surface so the endpoint 500s and Stripe retries (the batch is
