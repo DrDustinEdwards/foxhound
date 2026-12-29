@@ -3,6 +3,7 @@ import {
   type SitemapEntry as PrelumEntry,
 } from "@drdustinedwards/site-helpers/sitemap";
 
+import { extensionImagePath } from "~/components/extension-picture";
 import { getDb } from "~/db";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 import { getAllPublishedPosts } from "~/lib/blog/queries.server";
@@ -10,6 +11,7 @@ import { loadPageDates } from "~/lib/page-dates.server";
 import { DECLINE_CODES, DECLINE_CODES_PATH, declineCodePath } from "~/lib/decline-codes/codes";
 import { DOC_GUIDES } from "~/lib/marketing/docs-content";
 import { siteUrl } from "~/lib/seo/jsonld";
+import { DEFAULT_THEME } from "~/lib/theme";
 
 import type { Route } from "./+types/sitemap";
 
@@ -17,6 +19,15 @@ import type { Route } from "./+types/sitemap";
 
 // Prelum's entry with a path in place of the absolute loc (the origin comes from env).
 type SitemapEntry = Omit<PrelumEntry, "loc"> & { path: string };
+
+/** The pictures a page written in code shows, for the sitemap's image entries (in the default theme, as a crawler sees it). */
+const PAGE_IMAGES: Record<string, string[]> = {
+  "/product/disputes": [extensionImagePath("capture", DEFAULT_THEME)],
+  "/tools/dispute-evidence-extension": [
+    extensionImagePath("capture", DEFAULT_THEME),
+    extensionImagePath("pdf", DEFAULT_THEME),
+  ],
+};
 
 // Every static public route belongs here (test/sitemap.test.ts fails on a missing one). lastmod is the day the text last changed (app/lib/page-dates.server.ts), never this request's time.
 export const STATIC_PAGES: SitemapEntry[] = [
@@ -116,7 +127,11 @@ export async function loader({ context }: Route.LoaderArgs) {
   ];
 
   const xml = sitemapDocument(
-    entries.map(({ path, ...entry }) => ({ loc: `${url}${path}`, ...entry })),
+    entries.map(({ path, ...entry }) => ({
+      loc: `${url}${path}`,
+      images: PAGE_IMAGES[path]?.map((image) => `${url}${image}`),
+      ...entry,
+    })),
     { layout: "expanded", lastmodFormat: "datetime" },
   );
 
