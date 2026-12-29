@@ -24,6 +24,19 @@ vi.mock("~/lib/money/execute", async () => ({
     () => harness.seen,
   ),
 }));
+// Stripe's word on each invoice, for the list's own check.
+const invoices = vi.hoisted(() => ({ status: {} as Record<string, string> }));
+vi.mock("~/lib/stripe/connection-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/stripe/connection-client")>()),
+  reachConnection: async () => ({
+    invoices: {
+      retrieve: async (id: string) => {
+        if (!invoices.status[id]) throw new Error("stripe is down");
+        return { id, status: invoices.status[id] };
+      },
+    },
+  }),
+}));
 // No model: every email is the step's own template.
 vi.mock("~/lib/ai/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/lib/ai/client")>()),
@@ -34,6 +47,8 @@ vi.mock("~/lib/ai/client", async (importOriginal) => ({
 
 const schema = await import("~/db/schema");
 const { runRecoveryTick } = await import("~/lib/cron/recovery-tick");
+const { loadOwedAlsoDue } = await import("~/lib/cron/email-guard");
+const { executeEmailStep } = await import("~/lib/engine/execute-step");
 const { planRecoverySteps } = await import("~/lib/recovery/schedule");
 const { recordClick, recordHoneypot, recordOpen } = await import("~/lib/engagement/record");
 const { findAttributionSignals } = await import("~/lib/recovery/attribution");
@@ -109,6 +124,8 @@ const tick = () =>
   runRecoveryTick(env, {
     checkGuards: async () => ({ tickEnabled: true, accountEligible: true }),
     holdEmail: async () => false,
+    // Stripe is not asked here; the check against it is tested below.
+    runEmail: (e, ctx) => executeEmailStep(e, ctx),
   });
 
 const stepsOf = (id: string) =>
@@ -149,6 +166,21 @@ describe("one email for everything due", () => {
 
     await tick();
     expect(harness.sent).toHaveLength(1);
+  });
+
+  it("lists only what Stripe still says is owed, and nothing it could not read", async () => {
+    await owe("a", 1.1);
+    await owe("b", 1.05);
+    await owe("c", 1.05);
+    await owe("d", 1.05);
+    invoices.status = { in_b: "open", in_c: "paid" };
+    const listed = await loadOwedAlsoDue(
+      env,
+      { accountId: ACCOUNT, failedPaymentId: "a", customerEmail: "jane@example.com" },
+      { stripeConnectionId: "c1", stripeCustomerId: "cus_1" },
+      new Date(),
+    );
+    expect(listed.map((p) => p.failedPaymentId)).toEqual(["b"]);
   });
 
   it("a payment with no email of its own soon is listed, and keeps its schedule", async () => {
@@ -274,6 +306,7 @@ describe("the click", () => {
 describe("withAlsoDue", () => {
   const line = (over = {}) => ({
     failedPaymentId: "b",
+    invoiceId: "in_b",
     kind: "invoice",
     amountCents: 500,
     currency: "usd",
