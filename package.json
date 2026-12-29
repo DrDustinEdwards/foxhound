@@ -64,7 +64,7 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "2.2.3",
-    "@dustinedwards/devkit": "github:DrDustinEdwards/devkit#v1.1.0",
+    "@dustinedwards/devkit": "github:DrDustinEdwards/devkit#v1.1.1",
     "@modelcontextprotocol/conformance": "0.2.0",
     "@react-router/dev": "8.5.5",
     "@types/better-sqlite3": "9.6.0",
