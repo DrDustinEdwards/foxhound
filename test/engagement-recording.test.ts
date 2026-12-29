@@ -201,6 +201,8 @@ describe("recording a click", () => {
     expect(commit.statements.map((s) => s.sql.split(" ").slice(0, 3).join(" "))).toEqual([
       'insert into "engagement_events"',
       'update "recovery_steps" set',
+      // The write's own key, in its batch.
+      'insert into "money_write_keys"',
     ]);
 
     await clickAt(at(95));

@@ -15,7 +15,7 @@ import {
   type AnyColumn,
   type SQL,
 } from "drizzle-orm";
-import { QueryBuilder, type SQLiteSelect } from "drizzle-orm/sqlite-core";
+import { QueryBuilder, type SQLiteColumn, type SQLiteSelect } from "drizzle-orm/sqlite-core";
 
 import {
   BILLABLE_ATTRIBUTION_KINDS,
@@ -186,49 +186,85 @@ export function getUnpricedBillableWins(db: Db, asOfMs: number, limit: number) {
     .limit(limit);
 }
 
-/** Input to the guarded recovery-fee line insert. The fee is a bound constant: rates stay out of SQL (PRICING.md). */
-export interface GuardedRecoveryLineInput {
+/** What every guarded fee-line insert carries. The fee is a bound constant: rates stay out of SQL (PRICING.md). */
+interface GuardedLineInput {
   lineItemId: string;
   invoiceId: string;
   accountId: string;
   currency: string;
-  recoveredPaymentId: string;
   feeCents: number;
-  /** The refunded_cents the fee was computed net of; a refund that changed it selects zero rows. */
-  refundedCents: number;
   description: string;
   createdAt: Date;
   /** The asOf the billable read used, so the batch re-evaluates the same cutoff. */
   asOfMs: number;
 }
 
+export interface GuardedRecoveryLineInput extends GuardedLineInput {
+  recoveredPaymentId: string;
+  /** The refunded_cents the fee was computed net of; a refund that changed it selects zero rows. */
+  refundedCents: number;
+}
+
+export interface GuardedDisputeLineInput extends GuardedLineInput {
+  disputeId: string;
+}
+
+/** A fee line's columns that do not come from the selected row, in table column order around `evidence`. */
+function guardedLineColumns<
+  E extends Record<
+    "recoveredPaymentId" | "disputeId" | "refundedCents",
+    SQLiteColumn | SQL.Aliased
+  >,
+>(
+  input: GuardedLineInput,
+  type: "recovery_fee" | "dispute_fee",
+  /** From the selected row: no surviving row means nothing to point the evidence FK at. */
+  evidence: E,
+) {
+  return {
+    // The `id` $defaultFn does not fire on an insert-select, so the caller supplies the id.
+    id: sql<string>`${input.lineItemId}`.as("id"),
+    invoiceId: sql<string>`${input.invoiceId}`.as("invoice_id"),
+    accountId: sql<string>`${input.accountId}`.as("account_id"),
+    type: sql<string>`${type}`.as("type"),
+    currency: sql<string>`${input.currency}`.as("currency"),
+    amountCents: sql<number>`${input.feeCents}`.as("amount_cents"),
+    feeCents: sql<number>`${input.feeCents}`.as("fee_cents"),
+    recoveredPaymentId: evidence.recoveredPaymentId,
+    disputeId: evidence.disputeId,
+    adminAuditLogId: sql<string | null>`null`.as("admin_audit_log_id"),
+    description: sql<string>`${input.description}`.as("description"),
+    createdAt: sql<number>`${input.createdAt.getTime()}`.as("created_at"),
+    // Both null, but drizzle's insert-select requires every column; an omission is a runtime error.
+    stripeCreditNoteId: sql<string | null>`null`.as("stripe_credit_note_id"),
+    creditsLineItemId: sql<string | null>`null`.as("credits_line_item_id"),
+    refundedCents: evidence.refundedCents,
+  };
+}
+
+/** The account gate every read applies: a pause or exemption landing after the read stops the line. */
+function accountStillBillingEligible(accountId: SQLiteColumn): SQL {
+  return exists(
+    qb
+      .select({ one: sql`1` })
+      .from(accounts)
+      .where(and(eq(accounts.id, accountId), accountBillingEligibleCondition())),
+  );
+}
+
 /**
  * A recovery-fee line item that RE-CHECKS THE BILLABLE PREDICATE AS IT WRITES. The DO serializes writes, not the read, so a refund landing between read and insert would otherwise be invoiced. As an INSERT ... SELECT, an ineligible recovery inserts zero lines.
- * Disputes are deliberately not converted: the unique index on dispute_id already stops the double-bill.
  */
 export function buildGuardedRecoveryLineInsert(db: Db, input: GuardedRecoveryLineInput) {
   return db.insert(billingLineItems).select(
     db
-      .select({
-        // Table column order. The `id` $defaultFn does not fire on an insert-select, so the caller supplies the id.
-        id: sql<string>`${input.lineItemId}`.as("id"),
-        invoiceId: sql<string>`${input.invoiceId}`.as("invoice_id"),
-        accountId: sql<string>`${input.accountId}`.as("account_id"),
-        type: sql<string>`${"recovery_fee"}`.as("type"),
-        currency: sql<string>`${input.currency}`.as("currency"),
-        amountCents: sql<number>`${input.feeCents}`.as("amount_cents"),
-        feeCents: sql<number>`${input.feeCents}`.as("fee_cents"),
-        // From the selected row: no surviving row means nothing to point the evidence FK at.
-        recoveredPaymentId: recoveredPayments.id,
-        disputeId: sql<string | null>`null`.as("dispute_id"),
-        adminAuditLogId: sql<string | null>`null`.as("admin_audit_log_id"),
-        description: sql<string>`${input.description}`.as("description"),
-        createdAt: sql<number>`${input.createdAt.getTime()}`.as("created_at"),
-        // Both null, but drizzle's insert-select requires every column; an omission is a runtime error.
-        stripeCreditNoteId: sql<string | null>`null`.as("stripe_credit_note_id"),
-        creditsLineItemId: sql<string | null>`null`.as("credits_line_item_id"),
-        refundedCents: recoveredPayments.refundedCents,
-      })
+      .select(
+        guardedLineColumns(input, "recovery_fee", {
+          recoveredPaymentId: recoveredPayments.id,
+          disputeId: sql<string | null>`null`.as("dispute_id"),
+          refundedCents: recoveredPayments.refundedCents,
+        }),
+      )
       .from(recoveredPayments)
       .where(
         and(
@@ -236,18 +272,36 @@ export function buildGuardedRecoveryLineInsert(db: Db, input: GuardedRecoveryLin
           eq(recoveredPayments.refundedCents, input.refundedCents),
           billableRecoveryRowConditions(input.accountId, input.asOfMs),
           exemptionDidNotForgiveRecovery(input.asOfMs),
-          // The account gate every read applies: a pause or exemption landing after the read stops the line.
+          accountStillBillingEligible(recoveredPayments.accountId),
+        ),
+      ),
+  );
+}
+
+/** The same for a dispute fee: a pause, an exemption or a changed fee landing after the read bills nothing. The unique index on dispute_id stops a double-bill, not these. */
+export function buildGuardedDisputeLineInsert(db: Db, input: GuardedDisputeLineInput) {
+  return db.insert(billingLineItems).select(
+    db
+      .select(
+        guardedLineColumns(input, "dispute_fee", {
+          recoveredPaymentId: sql<string | null>`null`.as("recovered_payment_id"),
+          disputeId: disputes.id,
+          refundedCents: sql<number>`0`.as("refunded_cents"),
+        }),
+      )
+      .from(disputes)
+      .where(
+        and(
+          eq(disputes.id, input.disputeId),
+          eq(disputes.resolvedFeeCents, input.feeCents),
+          billableDisputeRowConditions(input.accountId, input.asOfMs),
           exists(
             qb
               .select({ one: sql`1` })
-              .from(accounts)
-              .where(
-                and(
-                  eq(accounts.id, recoveredPayments.accountId),
-                  accountBillingEligibleCondition(),
-                ),
-              ),
+              .from(disputeApprovals)
+              .where(eq(disputeApprovals.disputeId, disputes.id)),
           ),
+          accountStillBillingEligible(disputes.accountId),
         ),
       ),
   );

@@ -114,3 +114,22 @@ describe("billing_line_items shape (migration 0101, real sqlite)", () => {
     await update({ refundedCents: 40 });
   });
 });
+
+describe("a line belongs to its invoice (migration 0123, real sqlite)", () => {
+  it.each([
+    ["another account's", { accountId: "acct_other" }],
+    ["another currency's", { currency: "eur" }],
+  ])("refuses a line put on %s invoice", async (_name, over) => {
+    const db = await seeded();
+    await expect(db.insert(schema.billingLineItems).values(line(over))).rejects.toThrow(
+      /not in its invoice's account and currency/,
+    );
+    expect(await db.select().from(schema.billingLineItems)).toHaveLength(0);
+  });
+
+  it("lets a line through when its invoice is not there yet, as a restore loads tables", async () => {
+    const db = await seeded();
+    await db.insert(schema.billingLineItems).values(line({ invoiceId: "inv_later" }));
+    expect(await db.select().from(schema.billingLineItems)).toHaveLength(1);
+  });
+});

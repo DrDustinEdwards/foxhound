@@ -296,10 +296,13 @@ describe("a Stripe invoice stuck in draft", () => {
   it("finalizes the draft first, then pays it, exactly once", async () => {
     const db = await seed({ status: "draft", stripeInvoiceId: "in_platform_draft" });
     const { calls, deps } = stripeDeps({ id: "in_platform_draft", status: "draft" });
+    const findExisting = vi.fn(deps.findExisting);
     const [invoice] = await queryStrandedInvoices({} as Env, 100);
 
-    const result = await retryInvoiceCharge({} as Env, invoice, NOW_MS, deps);
+    const result = await retryInvoiceCharge({} as Env, invoice, NOW_MS, { ...deps, findExisting });
     expect(result.outcome).toBe("retried");
+    // The stored Stripe id goes to the lookup, which reads it directly instead of searching.
+    expect(findExisting).toHaveBeenCalledWith({}, "binv_1", "in_platform_draft");
     expect(calls).toEqual([
       "findExisting",
       "finalize:in_platform_draft:binv_1",

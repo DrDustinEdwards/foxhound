@@ -34,6 +34,8 @@ const mockStripe = vi.hoisted(() => {
       }),
     },
     invoices: {
+      retrieve: vi.fn(async (id: string) => ({ id, status: "open" })),
+      search: vi.fn(async () => ({ data: [{ id: "in_searched", status: "open" }] })),
       create: vi.fn(async (params: unknown, options: unknown) => {
         calls.push({ method: "invoices.create", args: [params, options] });
         return { id: "in_test_1", hosted_invoice_url: null };
@@ -63,6 +65,7 @@ vi.mock("~/lib/stripe/client", () => ({
 
 const {
   createPlatformInvoice,
+  findPlatformInvoiceByBillingId,
   platformInvoiceIdempotencyKey,
   platformInvoiceFinalizeIdempotencyKey,
   recoveryFeeItemIdempotencyKey,
@@ -242,6 +245,21 @@ describe("createPlatformInvoice call shape", () => {
     const itemCalls = mockStripe.calls.filter((c) => c.method === "invoiceItems.create");
     expect(itemCalls).toHaveLength(1);
     expect((itemCalls[0].args[0] as Record<string, unknown>).amount).toBe(2_000);
+  });
+});
+
+describe("finding the invoice a retry would adopt", () => {
+  it("reads the stored Stripe id directly, because search can lag behind the write", async () => {
+    const found = await findPlatformInvoiceByBillingId({} as Env, "inv_1", "in_stored");
+    expect(found?.id).toBe("in_stored");
+    expect(mockStripe.invoices.retrieve).toHaveBeenCalledWith("in_stored");
+    expect(mockStripe.invoices.search).not.toHaveBeenCalled();
+  });
+
+  it("searches by our invoice id only when no Stripe id is stored", async () => {
+    const found = await findPlatformInvoiceByBillingId({} as Env, "inv_1", null);
+    expect(found?.id).toBe("in_searched");
+    expect(mockStripe.invoices.retrieve).not.toHaveBeenCalled();
   });
 });
 

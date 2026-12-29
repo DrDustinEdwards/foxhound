@@ -1,7 +1,11 @@
 import { eq } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
-import { buildGuardedRecoveryLineInsert, buildInvoiceTotalFromLines } from "~/db/billable";
+import {
+  buildGuardedDisputeLineInsert,
+  buildGuardedRecoveryLineInsert,
+  buildInvoiceTotalFromLines,
+} from "~/db/billable";
 import type { Db, MoneyWriteBatch } from "~/db";
 import { billingInvoices, billingLineItems } from "~/db";
 
@@ -139,16 +143,16 @@ export function buildBillingInvoiceBatch(db: Db, input: InvoiceBatchInput): Buil
     const fee = d.resolvedFeeCents;
     total += fee;
     lineItems.push(
-      db.insert(billingLineItems).values({
+      buildGuardedDisputeLineInsert(db, {
+        lineItemId: crypto.randomUUID(),
         invoiceId: input.invoiceId,
         accountId: input.accountId,
-        type: "dispute_fee",
         currency: input.currency,
-        amountCents: fee,
-        feeCents: fee,
         disputeId: d.id,
+        feeCents: fee,
         description: "Dispute fee",
         createdAt: input.createdAt,
+        asOfMs: input.asOfMs,
       }),
     );
     lines.push({

@@ -1,4 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+import { sql } from "drizzle-orm";
+
+import { accounts } from "~/db/schema";
+
+import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addAccount } from "./helpers/seed";
+
+const harness = vi.hoisted(() => ({ db: null as unknown }));
+vi.mock("~/db", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/db")>()),
+  getDb: () => harness.db,
+}));
+const { executeMoneyWrite } = await import("~/lib/money/execute");
 
 import {
   SerialMoneyCommitter,
@@ -138,5 +152,40 @@ describe("SerialMoneyCommitter", () => {
     // A subsequent commit still runs; the chain was not poisoned.
     const ok = await committer.commit({ idempotencyKey: "2", statements: [stmt("2")] });
     expect(ok.applied).toBe(true);
+  });
+});
+
+describe("a write whose Durable Object lost its seen mark", () => {
+  it("is refused by its own key row, so a batch with no unique row of its own still lands once", async () => {
+    const { db, sqlite } = createInMemoryDb();
+    harness.db = db;
+    addAccount(sqlite);
+    // The Durable Object as it is after a crash between the batch and markSeen: it has seen nothing.
+    const committer = new SerialMoneyCommitter({
+      hasSeen: async () => false,
+      markSeen: async () => {},
+      runBatch: async (statements) =>
+        sqlite.transaction(() =>
+          statements.map((s) => sqlite.prepare(s.sql).run(...(s.params as never[])).changes),
+        )(),
+    });
+    const env = {
+      MONEY_WRITER: { idFromName: (name: string) => name, get: () => committer },
+    } as never as Env;
+    const write = (accountId: string) =>
+      executeMoneyWrite(env, {
+        accountId,
+        idempotencyKey: "rename:1",
+        build: (d) => [
+          d.update(accounts).set({ name: sql`coalesce(${accounts.name}, '') || '!'` }),
+        ],
+      });
+
+    expect((await write("acct_1")).applied).toBe(true);
+    const [{ name }] = await db.select({ name: accounts.name }).from(accounts);
+    expect((await write("acct_1")).applied).toBe(false);
+    expect(await db.select({ name: accounts.name }).from(accounts)).toEqual([{ name }]);
+    // The same key under another account's Durable Object is another write.
+    expect((await write("acct_2")).applied).toBe(true);
   });
 });

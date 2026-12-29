@@ -143,7 +143,7 @@ export async function retryInvoiceCharge(
     }
   }
 
-  const existing = await findExisting(env, invoice.id);
+  const existing = await findExisting(env, invoice.id, invoice.stripeInvoiceId);
 
   if (!existing) {
     const attemptCount = invoice.chargeAttemptCount + 1;
