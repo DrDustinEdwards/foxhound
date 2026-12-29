@@ -411,7 +411,7 @@ describe("the check before a one-time payment email is sent", () => {
     pis.pi_1 = { status: "requires_payment_method", metadata: order };
     pis.pi_2 = { status: "requires_payment_method", metadata: order };
     await failed("pi_1", { receipt_email: "buyer@example.com" });
-    await failed("pi_2", { receipt_email: "buyer@example.com" });
+    await failed("pi_2", { receipt_email: "other@example.com" });
     pis.pi_3 = { status: "succeeded", metadata: order };
     const first = await dueRow();
     for (const row of await payments(db)) {
@@ -420,6 +420,15 @@ describe("the check before a one-time payment email is sent", () => {
     }
     expect(await recoveries(db)).toHaveLength(1);
     expect((await payments(db)).map((p) => p.status).sort()).toEqual(["cancelled", "recovered"]);
+  });
+
+  it("adds no second row for a store's retry of an order already being written about", async () => {
+    const db = await seed();
+    pis.pi_1 = { status: "requires_payment_method", metadata: order };
+    pis.pi_2 = { status: "requires_payment_method", metadata: order };
+    await failed("pi_1", { receipt_email: "buyer@example.com" });
+    await failed("pi_2", { receipt_email: "buyer@example.com" });
+    expect((await payments(db)).map((p) => p.stripeInvoiceId)).toEqual(["pi_1"]);
   });
 
   it("records the recovery from the succeeded event of a new payment for the order, whatever its amount", async () => {

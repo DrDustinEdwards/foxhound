@@ -176,7 +176,14 @@ export async function findFailedOfOrder(
 ): Promise<string | null> {
   const stripe = await requireConnectedStripe(env, connectionId);
   for (const row of failed) {
-    const earlier = storeOrderOf(await stripe.paymentIntents.retrieve(row.paymentIntentId));
+    let earlier: StoreOrder | null;
+    try {
+      earlier = storeOrderOf(await stripe.paymentIntents.retrieve(row.paymentIntentId));
+    } catch (err) {
+      // A row Stripe no longer has says nothing about this order, and would fail every redelivery.
+      if ((err as { code?: string }).code !== "resource_missing") throw err;
+      continue;
+    }
     if (earlier && isSameOrder(earlier, order)) return row.id;
   }
   return null;

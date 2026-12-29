@@ -51,6 +51,11 @@ import { recordRecovery, recordSettlement } from "./recovery-write";
 /** How old a failure can be when first seen and still be emailed about. */
 const ONE_TIME_FRESH_MS = ONE_TIME_MAX_AGE_DAYS * DAY_MS;
 
+const ONGOING_STATUSES: ReadonlySet<string> = new Set([
+  FAILED_PAYMENT_STATUS_ACTIVE,
+  FAILED_PAYMENT_STATUS_WAITING,
+]);
+
 /** Claimed WITHOUT its payload: these events arrive for every payment on the merchant's account, and a stranger's
  *  payment details are not kept. */
 const notOurs = (ctx: WebhookContext, reason: string) =>
@@ -84,6 +89,23 @@ export async function handleOneTimeFailed(
   if (failure.skip) return notOurs(ctx, failure.skip);
   if (failure.customerId && (await isDeletedCustomer(env, accountId, failure.customerId))) {
     return notOurs(ctx, "customer_deleted");
+  }
+  // A store's retry of an order already being written about is that same debt: one row, one set of emails.
+  if (failure.order) {
+    const sameOrder = await findFailedOfOrder(
+      env,
+      connectionId,
+      (
+        await findPayerOneTimes(
+          env,
+          { accountId, connectionId },
+          { customerId: failure.customerId, email: failure.email },
+          receivedAt,
+        )
+      ).filter((row) => ONGOING_STATUSES.has(row.status)),
+      failure.order,
+    );
+    if (sameOrder) return notOurs(ctx, "duplicate_attempt");
   }
   const email = failure.email ?? "";
   const decline = bestDecline(intent.declineCode, failure.decline);
@@ -193,7 +215,7 @@ export async function handleOneTimePaid(
   const ofPayer = intent.order
     ? await findPayerOneTimes(
         env,
-        accountId,
+        { accountId, connectionId },
         { customerId: intent.customerId, email: intent.customerEmail },
         recoveredAt,
       )

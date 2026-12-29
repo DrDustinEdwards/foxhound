@@ -77,13 +77,13 @@ export async function findSameAmountOneTimes(
     .limit(20);
 }
 
-/** Failures one Stripe customer or email has open in the window, newest first, whatever their amount. */
+/** Failures one Stripe customer or email has open on a connection in the window, newest first, whatever their amount. */
 export async function findPayerOneTimes(
   env: Env,
-  accountId: string,
+  where: { accountId: string; connectionId: string },
   payer: { customerId: string | null; email: string | null },
   paidAt: Date,
-): Promise<{ id: string; paymentIntentId: string }[]> {
+): Promise<{ id: string; status: string; paymentIntentId: string }[]> {
   const email = payer.email?.trim().toLowerCase();
   const theirs = or(
     payer.customerId ? eq(failedPayments.stripeCustomerId, payer.customerId) : undefined,
@@ -91,11 +91,16 @@ export async function findPayerOneTimes(
   );
   if (!theirs) return [];
   return getDb(env)
-    .select({ id: failedPayments.id, paymentIntentId: failedPayments.stripeInvoiceId })
+    .select({
+      id: failedPayments.id,
+      status: failedPayments.status,
+      paymentIntentId: failedPayments.stripeInvoiceId,
+    })
     .from(failedPayments)
     .where(
       oneTimeOf(
-        accountId,
+        where.accountId,
+        eq(failedPayments.stripeConnectionId, where.connectionId),
         stillOwed,
         theirs,
         lte(failedPayments.detectedAt, paidAt),
