@@ -281,12 +281,13 @@ describe("a card that is not charged", () => {
   it("one a later card replaced before its charge began", async () => {
     const db = await seed();
     const batch = db.batch.bind(db);
-    db.batch = (async (statements: Parameters<typeof batch>[0]) => {
+    vi.spyOn(db, "batch").mockImplementation((async (statements: never) => {
       const made = await batch(statements);
       await db.update(schema.recoverySteps).set({ result: STEP_CANCELLED });
       return made;
-    }) as typeof db.batch;
-    expect(await chargeNewCard({} as Env, ACCOUNT, { customerId: CUSTOMER })).toBe(0);
+    }) as never);
+    const change = { customerId: CUSTOMER, paymentMethodId: "pm_new", subscriptionId: null };
+    expect(await chargeNewCard({} as Env, ACCOUNT, change)).toBe(0);
     expect(stripe.paid).toHaveLength(0);
   });
 
