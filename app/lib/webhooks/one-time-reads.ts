@@ -1,3 +1,4 @@
+import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 import type Stripe from "stripe";
 
 import { resolveCheckoutDestination } from "~/lib/card-update/checkout-destination";
@@ -44,6 +45,8 @@ type OneTimeFailure =
       decline: DeclineFacts | null;
       /** Stripe itself refused the attempt (Radar or a block rule): no bank ever saw it. */
       blocked: boolean;
+      /** The store order the payment is for, when the store says. */
+      order: StoreOrder | null;
     };
 
 /** Only a merchant's own cancel call sets these (docs.stripe.com/api/payment_intents/cancel). On a Checkout payment
@@ -128,6 +131,7 @@ export async function readOneTimeFailure(
     purchase: purchaseName({ lines: session?.line_items?.data.map((line) => line.description) }),
     decline: charge ? declineFactsOf(paymentIntent, charge) : null,
     blocked: charge?.outcome?.type === "blocked",
+    order: storeOrderOf(paymentIntent),
   };
 }
 
@@ -170,12 +174,56 @@ export function settlementOf(paymentIntent: Stripe.PaymentIntent, readAt: Date):
   };
 }
 
+/** A store's order, as WooCommerce's Stripe gateway names it on each PaymentIntent it makes for that order. */
+export interface StoreOrder {
+  siteUrl: string;
+  orderId: string;
+  /** When the failed PaymentIntent was made: an earlier payment on the order is not this debt. */
+  since: number;
+}
+
+export function storeOrderOf(paymentIntent: Stripe.PaymentIntent): StoreOrder | null {
+  const siteUrl = paymentIntent.metadata?.site_url;
+  const orderId = paymentIntent.metadata?.order_id;
+  return siteUrl && orderId ? { siteUrl, orderId, since: paymentIntent.created } : null;
+}
+
+/** A value inside a quoted string of Stripe's search query language. */
+const searchValue = (value: string) => value.replace(/[\\']/g, "\\$&");
+
+/**
+ * A store retries an order on a new PaymentIntent, which may name another customer or another amount. Found by Stripe's
+ * search, which can be a minute behind. An account Stripe refuses search for gets the amount and payer match alone.
+ */
+async function findOrderPayment(
+  stripe: Stripe,
+  paymentIntentId: string,
+  order: StoreOrder,
+): Promise<Stripe.PaymentIntent | null> {
+  try {
+    const found = await stripe.paymentIntents.search({
+      query: [
+        `status:'succeeded'`,
+        `metadata['order_id']:'${searchValue(order.orderId)}'`,
+        `metadata['site_url']:'${searchValue(order.siteUrl)}'`,
+      ].join(" AND "),
+      limit: 10,
+      expand: [`data.${PAYING_CHARGE}`],
+    });
+    return found.data.find((pi) => pi.id !== paymentIntentId && pi.created >= order.since) ?? null;
+  } catch (err) {
+    if ((err as { type?: string }).type !== "StripeInvalidRequestError") throw err;
+    logEvent("order_payment_search_refused", { error: errorMessage(err) }, { level: "warn" });
+    return null;
+  }
+}
+
 /** PaymentIntents read in one listing when looking for the payment that settled a failure. */
 const SETTLING_PAYMENTS_READ = 100;
 
 /**
- * Found on Stripe rather than by its event: a later succeeded PaymentIntent of the same amount, by the same person,
- * paying no invoice. Throws on a Stripe failure.
+ * Found on Stripe rather than by its event: a succeeded PaymentIntent for the same store order, else a later one of
+ * the same amount by the same person, paying no invoice. Throws on a Stripe failure.
  */
 export async function findSettlingPayment(
   stripe: Stripe,
@@ -186,9 +234,16 @@ export async function findSettlingPayment(
     customerId: string | null;
     email: string;
     failedAt: Date;
+    order: StoreOrder | null;
   },
   readAt: Date,
 ): Promise<PaidPayment | null> {
+  const retried = failure.order
+    ? await findOrderPayment(stripe, failure.paymentIntentId, failure.order)
+    : null;
+  if (retried) {
+    return { ...settlementOf(retried, readAt), paidByPaymentIntentId: retried.id };
+  }
   const page = await stripe.paymentIntents.list({
     created: {
       gte: Math.floor(failure.failedAt.getTime() / 1000),

@@ -107,6 +107,7 @@ export async function handleOneTimeFailed(
             customerId: failure.customerId,
             email,
             failedAt,
+            order: failure.order,
           },
           receivedAt,
         );

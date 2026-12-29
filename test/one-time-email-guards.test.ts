@@ -350,6 +350,48 @@ describe("the check before a one-time payment email is sent", () => {
     expect(row.processorPaymentId).toBe("pi_2");
   });
 
+  const order = { site_url: "https://shop.example.com/o'brien", order_id: "1001" };
+
+  it("records the recovery when the store's order was paid on a new payment, by anyone, for any amount", async () => {
+    const db = await seed();
+    pis.pi_1 = { status: "requires_payment_method", metadata: order };
+    await failed("pi_1", { receipt_email: "buyer@example.com" });
+    pis.pi_2 = {
+      status: "succeeded",
+      billingEmail: "other@example.com",
+      amount: 1800,
+      metadata: order,
+    };
+    expect(await held()).toBe(true);
+    const [row] = await payments(db);
+    expect(row.status).toBe("recovered");
+    expect(row.processorPaymentId).toBe("pi_2");
+  });
+
+  it("still writes when the succeeded payment is for another order or another store", async () => {
+    await seed();
+    pis.pi_1 = { status: "requires_payment_method", metadata: order };
+    await failed("pi_1", { receipt_email: "buyer@example.com" });
+    pis.pi_2 = { status: "succeeded", amount: 1800, metadata: { ...order, order_id: "1002" } };
+    pis.pi_3 = {
+      status: "succeeded",
+      amount: 1800,
+      metadata: { ...order, site_url: "https://elsewhere.example.com" },
+    };
+    expect(await held()).toBe(false);
+  });
+
+  it("falls back to the payer and amount when Stripe refuses search, and holds the email when search fails", async () => {
+    const db = await seed();
+    pis.pi_1 = { status: "requires_payment_method", metadata: order };
+    await failed("pi_1", { receipt_email: "buyer@example.com" });
+    harness.searchError = "StripeInvalidRequestError";
+    expect(await held()).toBe(false);
+    harness.searchError = "StripeAPIError";
+    expect(await held()).toBe(true);
+    expect((await payments(db))[0].status).toBe("active");
+  });
+
   it("stops the recovery of a payment the merchant canceled, when that event never arrived", async () => {
     const db = await seed();
     pis.pi_1 = { status: "requires_payment_method" };
