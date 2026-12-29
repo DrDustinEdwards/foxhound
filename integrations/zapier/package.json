@@ -6,15 +6,9 @@
   "type": "commonjs",
   "main": "index.js",
   "scripts": {
-    "validate": "zapier-platform validate"
+    "zapier": "npx --yes --ignore-scripts --package=zapier-platform-cli@19.4.0 zapier-platform"
   },
   "dependencies": {
     "zapier-platform-core": "19.4.0"
-  },
-  "devDependencies": {
-    "zapier-platform-cli": "19.4.0"
-  },
-  "engines": {
-    "node": ">=22"
   }
 }
