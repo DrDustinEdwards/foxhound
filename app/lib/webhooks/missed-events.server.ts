@@ -1,4 +1,4 @@
-import { and, eq, isNull, notLike } from "drizzle-orm";
+import { and, asc, eq, isNull, notLike } from "drizzle-orm";
 import { chunked, inList } from "@dustinedwards/site-runtime/d1";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import type Stripe from "stripe";
@@ -81,17 +81,23 @@ interface MissedEventSweepResult {
   truncated: boolean;
 }
 
-/** Live connections it can reach, demo excluded: the same set the webhook route resolves. */
+/** Live connections it can reach, demo excluded: the same set the webhook route resolves. The one the sweep read
+ *  longest ago comes first (never read, first of all), so the run cap falls on a different connection each day. */
 async function querySweepConnections(env: Env) {
   const rows = await getDb(env)
-    .select({ accountId: stripeConnections.accountId, ...connectionCredentialColumns })
+    .select({
+      id: stripeConnections.id,
+      accountId: stripeConnections.accountId,
+      ...connectionCredentialColumns,
+    })
     .from(stripeConnections)
     .where(
       and(
         isNull(stripeConnections.disconnectedAt),
         notLike(stripeConnections.accountId, `${DEMO_ACCOUNT_ID_PREFIX}%`),
       ),
-    );
+    )
+    .orderBy(asc(stripeConnections.missedEventsSweptAt));
   return rows.filter(canReachConnection);
 }
 
@@ -289,6 +295,10 @@ export async function sweepMissedStripeEvents(
       result.failed += r.failed;
       if (r.overLimit) result.overLimit += 1;
       if (r.truncated) result.truncated = true;
+      await getDb(env)
+        .update(stripeConnections)
+        .set({ missedEventsSweptAt: now })
+        .where(eq(stripeConnections.id, conn.id));
     } catch {
       // Counts only: an error here can carry Stripe or token detail.
       result.accountErrors += 1;

@@ -159,6 +159,22 @@ describe("missed-event sweep", () => {
     expect(claims().find((c) => c.id === "evt_199")).toBeUndefined();
   });
 
+  it("reads the connection that waited longest first, so the run cap does not fall on the same one every day", async () => {
+    addAccount(sqlite, { id: "acct_b" });
+    addConnection(sqlite, { id: "conn_b", accountId: "acct_b", stripeUserId: "acct_stripe_y" });
+    // Both connections list the same 250 unhandled events; one run replays 200 in all.
+    harness.events = Array.from({ length: 250 }, (_, i) => event(`evt_${i}`, 250 - i));
+    const handledFor = (account: string) => claims().filter((c) => c.account === account).length;
+
+    await sweepMissedStripeEvents({} as Env, NOW);
+    // The first connection took the whole cap (its one claim from the seed, and 200 more).
+    expect([handledFor(ACCOUNT_A), handledFor("acct_b")]).toEqual([201, 0]);
+
+    await sweepMissedStripeEvents({} as Env, new Date(NOW.getTime() + 86_400_000));
+    // The next run starts with the one not read yet, which gets the whole cap in its turn.
+    expect([handledFor(ACCOUNT_A), handledFor("acct_b")]).toEqual([201, 200]);
+  });
+
   it("past the cap, keeps the failures and disputes and what settles them ahead of a busy account's other events", () => {
     const typed = (id: string, type: string, created: number, objectId: string) =>
       ({ id, type, created, data: { object: { id: objectId } } }) as unknown as Stripe.Event;
