@@ -19,7 +19,13 @@ import {
 import { paidCents } from "./events";
 import { amountKey, pickSamePurchase, SAME_PURCHASE_WINDOW_MS } from "./one-time-lookups";
 import type { PaidPayment } from "./recovery-write";
-import { isSameOrder, isStoreSubscription, storeOrderOf, type StoreOrder } from "./store-order";
+import {
+  isSameOrder,
+  isStoreSubscription,
+  storeOrderOf,
+  storePayUrlOf,
+  type StoreOrder,
+} from "./store-order";
 
 // UNLIKE the invoice reads these THROW on any failure: taking an invoice's payment in as one-time would run two
 // recoveries for one debt. A throw leaves the event unclaimed, so Stripe delivers it again.
@@ -134,7 +140,8 @@ export async function readOneTimeFailure(
     decline: charge ? declineFactsOf(paymentIntent, charge) : null,
     blocked: charge?.outcome?.type === "blocked",
     order: storeOrderOf(paymentIntent),
-    storeSubscription: isStoreSubscription(paymentIntent),
+    // With the store's own page to send the shopper to, a subscription is recovered like any other order.
+    storeSubscription: isStoreSubscription(paymentIntent) && !storePayUrlOf(paymentIntent),
   };
 }
 

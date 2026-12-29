@@ -435,6 +435,19 @@ describe("the check before a one-time payment email is sent", () => {
     expect(made.map((s) => s.result)).toEqual(made.map(() => "email_skipped_store_subscription"));
   });
 
+  it("writes about a subscription's payment when the store's own page is on it", async () => {
+    const db = await seed();
+    const store = { ...order, site_url: "https://shop.example.com", payment_type: "recurring" };
+    pis.pi_1 = {
+      status: "requires_payment_method",
+      metadata: { ...store, foxhound_pay_url: "https://shop.example.com/checkout/order-pay/1001/" },
+    };
+    await failed("pi_1", { receipt_email: "buyer@example.com" });
+    expect((await steps(db)).map((s) => s.result)).not.toContain(
+      "email_skipped_store_subscription",
+    );
+  });
+
   it("adds no second row for a store's retry of an order already being written about", async () => {
     const db = await seed();
     pis.pi_1 = { status: "requires_payment_method", metadata: order };

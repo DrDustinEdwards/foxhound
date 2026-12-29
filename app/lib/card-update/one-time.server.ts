@@ -15,6 +15,7 @@ import { refreshPublishableKey } from "~/lib/stripe-app/tokens.server";
 import { reachConnection } from "~/lib/stripe/connection-client";
 import { senderNameOrAccountName } from "~/lib/stripe/connections.server";
 import { stripeErrorSummary } from "~/lib/billing/stripe-invoice";
+import { storePayUrlOf } from "~/lib/webhooks/store-order";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 
 // /p/:token for a failed one-time payment (kind "checkout" or "payment"; stripe_invoice_id holds the PaymentIntent id,
@@ -168,6 +169,14 @@ export async function oneTimeLoader(
     const { view, declined } = payViewFor(intent.status, returned);
     if (view === "paid" || view === "processing" || view === "resolved") return { state: view };
     if (view === "canceled") return { state: "canceled", merchantName };
+    // A store's order is paid on the store, which completes it and keeps the new card. THE SAME LINK as a checkout.
+    const storePage = storePayUrlOf(intent);
+    if (storePage) {
+      if (url.searchParams.get("go") !== "1") return finish;
+      if (target.accountId.startsWith(DEMO_ACCOUNT_ID_PREFIX))
+        return { ...finish, openFailed: true };
+      throw redirect(storePage);
+    }
     if (!publishableKey) return unavailable("no_publishable_key");
     const elements = elementsOptionsFor(intent);
     if (elements.allowedPaymentMethodTypes.length === 0) return unavailable("no_finishable_method");
@@ -184,6 +193,7 @@ export async function oneTimeLoader(
       declined,
     };
   } catch (err) {
+    if (err instanceof Response) throw err;
     // The Payment Element cannot be mounted without the PaymentIntent.
     return unavailable("stripe_error", err);
   }

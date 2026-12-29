@@ -407,6 +407,27 @@ describe("the loader for kind: checkout", () => {
     });
   });
 
+  it("sends a store's order to the store's own page, and takes no other address from the payment", async () => {
+    await seed();
+    const t = target(KIND_PAYMENT) as never;
+    const page = "https://shop.example.com/checkout/order-pay/7/?pay_for_order=true&key=wc_order_a";
+    const onStore = { site_url: "https://shop.example.com", order_id: "7", foxhound_pay_url: page };
+    world.intent = { status: "requires_payment_method", metadata: onStore };
+    expect(await oneTimeLoader(env, get(), t)).toMatchObject({ state: "finish" });
+    const thrown = await oneTimeLoader(env, get("?go=1"), t).catch((r: Response) => r);
+    expect((thrown as Response).headers.get("Location")).toBe(page);
+    for (const metadata of [
+      { ...onStore, foxhound_pay_url: "http://shop.example.com/pay" },
+      { ...onStore, foxhound_pay_url: "javascript:alert(1)" },
+      { ...onStore, foxhound_pay_url: "not a url" },
+      { foxhound_pay_url: page },
+    ]) {
+      world.intent = { ...world.intent, metadata };
+      const other = await oneTimeLoader(env, get("?go=1"), t);
+      expect(other).not.toMatchObject({ state: "finish" });
+    }
+  });
+
   it("says so when the pressed button cannot reach Stripe, and opens nothing on a demo account", async () => {
     await seed();
     world.sessions = null as never;
