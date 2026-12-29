@@ -38,7 +38,11 @@ import { errorMessage } from "@dustinedwards/site-runtime/log";
 import { stripeMs } from "~/lib/stripe/time";
 import { cached, resolveDiscounts, type StripeObjectCaches } from "./sync-stripe-cache.server";
 import { narrowSubscriptionForSync } from "./sync-narrow.server";
-import { buildCustomerContextUpsert, fetchFoxhoundHistoryByCustomer } from "./sync-writes.server";
+import {
+  buildCustomerContextUpsert,
+  buildDeletedCustomerContextDelete,
+  fetchFoxhoundHistoryByCustomer,
+} from "./sync-writes.server";
 
 // The live Stripe and D1 seam: one enumeration per account per run feeds customer_context and mrr_snapshots, so
 // Stripe is read once. These writes are operational, not money, so no money Durable Object.
@@ -317,8 +321,9 @@ async function runIntelligenceSyncForAccount(
     );
   }
 
+  const deletedSince = buildDeletedCustomerContextDelete(db, accountId);
   for (const slice of chunked(upserts, UPSERTS_PER_BATCH)) {
-    await db.batch([slice[0], ...slice.slice(1)]);
+    await db.batch([slice[0], ...slice.slice(1), deletedSince]);
   }
 
   // Nothing to snapshot: no customers and no prior snapshot would just record an all-zero row.

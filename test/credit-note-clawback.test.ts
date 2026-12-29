@@ -25,6 +25,8 @@ const harness = vi.hoisted(() => ({
     options: Record<string, unknown> | undefined;
   }[],
   failCreditNote: false,
+  /** Runs while a credit note is at Stripe, as another run's write landing would. */
+  whileAtStripe: null as null | (() => Promise<unknown>),
   seen: new Set<string>(),
   // What Stripe holds, so a retry can find a note an earlier attempt left.
   stripeNotes: [] as {
@@ -47,6 +49,7 @@ vi.mock("~/lib/stripe/client", () => ({
       create: async (args: Record<string, unknown>, options?: Record<string, unknown>) => {
         harness.creditNoteCalls.push({ args, options });
         if (harness.failCreditNote) throw new Error("stripe unavailable");
+        await harness.whileAtStripe?.();
         const note = {
           id: `cn_${harness.creditNoteCalls.length}`,
           invoice: args.invoice as string,
@@ -162,6 +165,7 @@ beforeEach(() => {
   harness.db = null;
   harness.creditNoteCalls = [];
   harness.failCreditNote = false;
+  harness.whileAtStripe = null;
   harness.seen = new Set<string>();
   harness.stripeNotes = [];
 });
@@ -314,6 +318,27 @@ describe("a partial refund after the fee was invoiced credits the refunded share
     // Settled: nothing more is owed or found.
     expect((await creditOwedFeeLines({} as Env, REFUNDED_AT)).credited).toBe(0);
     expect(harness.creditNoteCalls).toHaveLength(3);
+  });
+
+  it("a credit line another run raised while this one was at Stripe still ends at the larger total", async () => {
+    const db = await seed();
+    await refund(db, 2_500);
+    await issueCreditNoteForEvidence({} as Env, RECOVERY_EVIDENCE, OPTS);
+    await refund(db, 5_000);
+    const set = (amountCents: number) =>
+      db
+        .update(schema.billingLineItems)
+        .set({ amountCents })
+        .where(eq(schema.billingLineItems.type, "credit"));
+    harness.whileAtStripe = () => set(-700);
+    await creditOwedFeeLines({} as Env, REFUNDED_AT);
+    expect((await lines(db))[0].amountCents).toBe(-1_000);
+
+    // And a smaller total landing last never lowers it.
+    await refund(db, 10_000);
+    harness.whileAtStripe = () => set(-5_000);
+    await creditOwedFeeLines({} as Env, REFUNDED_AT);
+    expect((await lines(db))[0].amountCents).toBe(-5_000);
   });
 
   it("a refund too small to move the fee credits nothing and stops being looked for", async () => {

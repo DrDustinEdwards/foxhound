@@ -87,7 +87,18 @@ export async function processConnectedWebhook(
   };
 
   try {
-    const outcome = await handleIntent(ctx, classifyStripeEvent(event));
+    const intent = classifyStripeEvent(event);
+    // An event about someone the merchant has deleted is acted on, when it still means something, but its payload
+    // is not kept: the scrub of their stored events has been and gone.
+    const named = (event.data.object as { customer?: string | { id?: string } | null }).customer;
+    const customerId = typeof named === "string" ? named : named?.id;
+    const deleted =
+      intent.kind !== "ignore" &&
+      intent.kind !== "customer_deleted" &&
+      !!customerId &&
+      (await isDeletedCustomer(env, accountId, customerId));
+    if (deleted) ctx.claim = { ...ctx.claim, payload: {} };
+    const outcome = await handleIntent(ctx, intent, deleted);
     // A changed card is charged after the event's own write, and only on first delivery. chargeNewCard never throws.
     const change = cardChangeOf(event);
     if (!change || (outcome.status !== "applied" && outcome.status !== "ignored")) return outcome;
@@ -99,18 +110,23 @@ export async function processConnectedWebhook(
   }
 }
 
-async function handleIntent(ctx: WebhookContext, intent: WebhookIntent): Promise<WebhookOutcome> {
+async function handleIntent(
+  ctx: WebhookContext,
+  intent: WebhookIntent,
+  deleted: boolean,
+): Promise<WebhookOutcome> {
   // An ignored event keeps its claim but not its payload, so no address or email is held for nothing.
   if (intent.kind === "ignore") return await claimOnly(ctx, intent.reason, { keepPayload: false });
 
   if (intent.kind === "customer_deleted") return await handleCustomerDeleted(ctx, intent);
   // An event from before the deletion that arrives after it would write the person back.
   if (
+    deleted &&
     (intent.kind === "intake" ||
       intent.kind === "record_expiring_card" ||
+      intent.kind === "record_subscription_change" ||
       intent.kind === "renewal_card_check" ||
-      intent.kind === "winback_start") &&
-    (await isDeletedCustomer(ctx.env, ctx.accountId, intent.customerId))
+      intent.kind === "winback_start")
   ) {
     return await claimOnly(ctx, "customer_deleted", { keepPayload: false });
   }
