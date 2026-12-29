@@ -31,8 +31,9 @@ vi.mock("~/lib/stripe/connection-client", async (importOriginal) => ({
   reachConnection: async () => ({
     invoices: {
       retrieve: async (id: string) => {
-        if (!invoices.status[id]) throw new Error("stripe is down");
-        return { id, status: invoices.status[id] };
+        const status = invoices.status[id] ?? "open";
+        if (status === "unreadable") throw new Error("stripe is down");
+        return { id, status };
       },
     },
   }),
@@ -47,8 +48,6 @@ vi.mock("~/lib/ai/client", async (importOriginal) => ({
 
 const schema = await import("~/db/schema");
 const { runRecoveryTick } = await import("~/lib/cron/recovery-tick");
-const { loadOwedAlsoDue } = await import("~/lib/cron/email-guard");
-const { executeEmailStep } = await import("~/lib/engine/execute-step");
 const { planRecoverySteps } = await import("~/lib/recovery/schedule");
 const { recordClick, recordHoneypot, recordOpen } = await import("~/lib/engagement/record");
 const { findAttributionSignals } = await import("~/lib/recovery/attribution");
@@ -82,6 +81,7 @@ beforeEach(async () => {
   harness.seen = new Set();
   harness.sent = [];
   harness.failSends = false;
+  invoices.status = {};
   addAccount(sqlite, { id: ACCOUNT, liveSendsEnabled: true });
   addConnection(sqlite, {
     id: "c1",
@@ -124,8 +124,6 @@ const tick = () =>
   runRecoveryTick(env, {
     checkGuards: async () => ({ tickEnabled: true, accountEligible: true }),
     holdEmail: async () => false,
-    // Stripe is not asked here; the check against it is tested below.
-    runEmail: (e, ctx) => executeEmailStep(e, ctx),
   });
 
 const stepsOf = (id: string) =>
@@ -173,14 +171,15 @@ describe("one email for everything due", () => {
     await owe("b", 1.05);
     await owe("c", 1.05);
     await owe("d", 1.05);
-    invoices.status = { in_b: "open", in_c: "paid" };
-    const listed = await loadOwedAlsoDue(
-      env,
-      { accountId: ACCOUNT, failedPaymentId: "a", customerEmail: "jane@example.com" },
-      { stripeConnectionId: "c1", stripeCustomerId: "cus_1" },
-      new Date(),
-    );
-    expect(listed.map((p) => p.failedPaymentId)).toEqual(["b"]);
+    invoices.status = { in_c: "paid", in_d: "unreadable" };
+    await tick();
+
+    // The oldest payment's email; the paid and the unread payment keep their own.
+    const { html } = harness.sent[0];
+    expect(html).toContain("Plan b: $10.00");
+    expect(html).toContain("$20.00 is due in total");
+    expect(html).not.toContain("Plan c");
+    expect(html).not.toContain("Plan d");
   });
 
   it("a payment with no email of its own soon is listed, and keeps its schedule", async () => {
