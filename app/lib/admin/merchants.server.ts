@@ -398,7 +398,8 @@ export async function changedSince(
         inArray(adminAuditLog.action, actions),
         gt(adminAuditLog.createdAt, new Date(at)),
         sql`json_extract(${adminAuditLog.metadata}, '$.accountId') = ${accountId}`,
-        sql`json_extract(${adminAuditLog.metadata}, '$.changed') = 1`,
+        // The merchant's own page writes a row only for a real change and does not say `changed`.
+        sql`coalesce(json_extract(${adminAuditLog.metadata}, '$.changed'), 1) = 1`,
       ),
     )
     .limit(1);

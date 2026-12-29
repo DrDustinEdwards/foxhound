@@ -16,7 +16,9 @@ import {
 import { PAUSE_REASON_BRAKE, PAUSE_REASON_MANUAL } from "~/lib/admin/brake";
 import { adminContext } from "~/lib/admin/context";
 import { toggleMessage } from "~/lib/admin/merchants";
+import { logAdminAction } from "~/lib/admin/audit.server";
 import {
+  changedSince,
   getMerchantDetail,
   getMerchantFigures,
   listAdminMerchants,
@@ -530,6 +532,21 @@ describe("the action: Foxhound's writers, each with its audit row", () => {
     expect((await account(seeded.db, "acct_north")).processingPaused).toBe(true);
     // An Undo that does not say which change it is for is refused too.
     expect((await post({ ...pause, value: "false", undo: "1" })).init?.status).toBe(409);
+
+    // A change made on the merchant's own page counts: its audit row does not say `changed`.
+    await logAdminAction(seeded.db, {
+      actorEmail: "admin@example.com",
+      action: "merchant.processing.resume",
+      metadata: { accountId: "acct_north" },
+    });
+    expect(
+      await changedSince(
+        seeded.db,
+        "acct_north",
+        ["merchant.processing.resume"],
+        Date.now() - 1000,
+      ),
+    ).toBe(true);
 
     const latest = await post({ ...pause, value: "true" });
     expect(latest.data).toMatchObject({ changed: false });
