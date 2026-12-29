@@ -247,6 +247,10 @@ describe("note save", () => {
     await dispatchManualAction(request(db, commit, { intent: "note", note: "two" }));
     await dispatchManualAction(request(db, commit, { intent: "note", note: "one" }));
     expect(new Set(keys).size).toBe(3);
+    expect(readPayment(sqlite).notes).toBe("one");
+    // A resubmit of the same text (a retried request) writes the same note again and changes nothing.
+    await dispatchManualAction(request(db, commit, { intent: "note", note: "one" }));
+    expect(readPayment(sqlite).notes).toBe("one");
     expect(keys[0].startsWith("manual:note:fp_mine:")).toBe(true);
   });
 });

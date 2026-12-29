@@ -5,7 +5,8 @@ import {
   senderNameOrAccountName,
   verifiedSender,
 } from "~/lib/stripe/connections.server";
-import { and, asc, eq, isNull, lte, or } from "drizzle-orm";
+import { and, asc, eq, isNull, lt, lte, notExists, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 
 import type { Db } from "~/db";
 import { accounts, getDb, stripeConnections, winBackSequences, winBackSteps } from "~/db";
@@ -67,6 +68,8 @@ export interface DueWinbackStep {
   sequenceCreatedAt: Date;
 }
 
+const earlierStep = alias(winBackSteps, "earlier_step");
+
 async function queryDueWinbackSteps(
   db: Db,
   now: Date,
@@ -120,6 +123,21 @@ async function queryDueWinbackSteps(
         or(isNull(winBackSteps.nextRetryAt), lte(winBackSteps.nextRetryAt, now)),
         eq(winBackSequences.status, WINBACK_STATUS.ACTIVE),
         accountProcessingEligibleCondition(),
+        // One step per sequence per run, in order: after a pause every overdue step is due at once, and the customer
+        // would get the whole sequence in one minute. Filtered here so held steps take none of the limit.
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(earlierStep)
+            .where(
+              and(
+                eq(earlierStep.winBackSequenceId, winBackSteps.winBackSequenceId),
+                lt(earlierStep.stepNumber, winBackSteps.stepNumber),
+                isNull(earlierStep.executedAt),
+                isNull(earlierStep.deletedAt),
+              ),
+            ),
+        ),
       ),
     )
     .orderBy(asc(winBackSteps.scheduledAt), asc(winBackSteps.stepNumber))
@@ -296,12 +314,7 @@ export async function runWinbackSends(env: Env, now: Date): Promise<WinbackSendR
     due.map((step) => ({ to: step.customerEmail, accountId: step.accountId })),
   );
 
-  // One step per sequence per run, earliest first: after a pause every overdue step is due at once, and the customer
-  // would get the whole sequence in one minute.
-  const sequencesSeen = new Set<string>();
   for (const step of due) {
-    if (sequencesSeen.has(step.sequenceId)) continue;
-    sequencesSeen.add(step.sequenceId);
     // Skipped, not held: a switch turned on later never mails those who left while it was off. NULL is ON.
     if (step.notificationsEnabled === false || !step.liveSendsEnabled) {
       const off = step.liveSendsEnabled ? "notifications_disabled" : "recovery_off";
