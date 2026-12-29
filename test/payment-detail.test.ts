@@ -186,6 +186,16 @@ describe("the customer's payment link", () => {
     seedPayment({ status: "recovered" });
     expect((await load()).customerLink).toBeNull();
   });
+
+  it("is not signed for an admin viewing as the merchant", async () => {
+    seedPayment();
+    const viewed = (await route.loader({
+      context: merchantContext({ accountId: A, accountName: "Alpha", env: ENV, viewingAs: true }),
+      request: new Request("https://foxhoundapp.test/recovery/payments/fp_1"),
+      params: { id: "fp_1" },
+    } as never)) as LoaderData;
+    expect(viewed.customerLink).toBeNull();
+  });
 });
 
 describe("the action result", () => {

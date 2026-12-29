@@ -8,7 +8,6 @@ import {
 import { recordOutcome } from "~/lib/engine/outcomes";
 import { buildRetryAttemptPatch } from "~/lib/engine/retry-step";
 import { afterTransientFailureWith, type RetryResult } from "~/lib/recovery/step-state";
-import { errorMessage } from "@dustinedwards/site-runtime/log";
 
 import { accountProcessingEligibleCondition, type DueStepRow } from "./due-steps";
 
@@ -80,30 +79,26 @@ const SETTLED_DISPUTE_STATES: DisputeState[] = ["resolved_won", "inquiry_closed"
 
 /**
  * Lost or still open (an inquiry counts): charging during a dispute invites another. Read from disputes, not a
- * customer_context flag, which the Intelligence sync would drop.
+ * customer_context flag, which the Intelligence sync would drop. A failed read THROWS: the caller leaves the step
+ * pending for the next tick, because a charge must not go ahead on an unknown dispute state.
  */
 export async function findStoppingDispute(
   env: Env,
   accountId: string,
   stripeCustomerId: string,
 ): Promise<StoppingDispute | null> {
-  try {
-    const rows = await getDb(env)
-      .selectDistinct({ state: disputes.state })
-      .from(disputes)
-      .where(
-        and(
-          eq(disputes.accountId, accountId),
-          eq(disputes.stripeCustomerId, stripeCustomerId),
-          notInArray(disputes.state, SETTLED_DISPUTE_STATES),
-        ),
-      );
-    if (rows.length === 0) return null;
-    return rows.some((r) => r.state === "resolved_lost") ? "lost" : "open";
-  } catch (err) {
-    console.error("dispute check failed, retry proceeds:", errorMessage(err));
-    return null;
-  }
+  const rows = await getDb(env)
+    .selectDistinct({ state: disputes.state })
+    .from(disputes)
+    .where(
+      and(
+        eq(disputes.accountId, accountId),
+        eq(disputes.stripeCustomerId, stripeCustomerId),
+        notInArray(disputes.state, SETTLED_DISPUTE_STATES),
+      ),
+    );
+  if (rows.length === 0) return null;
+  return rows.some((r) => r.state === "resolved_lost") ? "lost" : "open";
 }
 
 export async function suppressRetryForDispute(

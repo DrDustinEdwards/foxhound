@@ -16,7 +16,7 @@ vi.mock("~/db", async (importOriginal) => ({
 }));
 
 const { flipExhaustedSequences } = await import("~/lib/cron/recovery-tick");
-const { recordMissingTokenAttempt, RETRY_RESULT_NO_CONNECTION } =
+const { findStoppingDispute, recordMissingTokenAttempt, RETRY_RESULT_NO_CONNECTION } =
   await import("~/lib/cron/tick-guards");
 const { queryDueRecoverySteps } = await import("~/lib/cron/due-steps");
 const { RETRY_TOKEN_MAX_ATTEMPTS, SEND_RETRY_BACKOFF_MINUTES } = await import("~/lib/constants");
@@ -139,5 +139,18 @@ describe("what the terminal stamp unblocks", () => {
 
     const [payment] = await db.select().from(schema.failedPayments);
     expect(payment.status).toBe("failed_unrecovered");
+  });
+});
+
+describe("the dispute check before a charge", () => {
+  it("throws when the read fails, so the step stays pending and nothing is charged on an unknown state", async () => {
+    harness.db = {
+      selectDistinct: () => {
+        throw new Error("d1 went away");
+      },
+    };
+    await expect(findStoppingDispute({} as Env, ACCOUNT_ID, "cus_1")).rejects.toThrow(
+      "d1 went away",
+    );
   });
 });

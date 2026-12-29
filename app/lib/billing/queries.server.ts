@@ -15,15 +15,46 @@ import {
 
 export type BillingInvoiceRow = typeof billingInvoices.$inferSelect;
 type BillingLineItemRow = typeof billingLineItems.$inferSelect;
-type RecoveredPaymentRow = typeof recoveredPayments.$inferSelect;
+
+// NAMED COLUMNS ONLY: these rows are returned by loaders, so they reach the merchant's browser. A whole
+// admin_audit_log row carries the admin's address and the audit metadata.
+const LEDGER_RECOVERY = {
+  id: recoveredPayments.id,
+  failedPaymentId: recoveredPayments.failedPaymentId,
+  amountCents: recoveredPayments.amountCents,
+  currency: recoveredPayments.currency,
+  recoveredAt: recoveredPayments.recoveredAt,
+  attributedAt: recoveredPayments.attributedAt,
+  attributionKind: recoveredPayments.attributionKind,
+  recoveryMethod: recoveredPayments.recoveryMethod,
+  daysToRecover: recoveredPayments.daysToRecover,
+  recoveredByStepId: recoveredPayments.recoveredByStepId,
+};
+const LEDGER_DISPUTE = {
+  id: disputes.id,
+  stripeDisputeId: disputes.stripeDisputeId,
+  stripeChargeId: disputes.stripeChargeId,
+  amountCents: disputes.amountCents,
+  currency: disputes.currency,
+  outcome: disputes.outcome,
+  reason: disputes.reason,
+  customerName: disputes.customerName,
+  customerEmail: disputes.customerEmail,
+  resolvedAt: disputes.resolvedAt,
+};
+const LEDGER_AUDIT = { id: adminAuditLog.id, createdAt: adminAuditLog.createdAt };
+
+type LedgerRecovery = Pick<typeof recoveredPayments.$inferSelect, keyof typeof LEDGER_RECOVERY>;
+type LedgerDispute = Pick<typeof disputes.$inferSelect, keyof typeof LEDGER_DISPUTE>;
 
 export interface EnrichedLineItem {
   lineItem: BillingLineItemRow;
-  recoveredPayment: RecoveredPaymentRow | null;
+  recoveredPayment: LedgerRecovery | null;
   /** The recovery step that earned the recovery, if any. */
   creditedStepType: string | null;
-  dispute: typeof disputes.$inferSelect | null;
-  adminAuditEntry: typeof adminAuditLog.$inferSelect | null;
+  dispute: LedgerDispute | null;
+  /** Set on an adjustment an admin recorded; only when, never who. */
+  adminAuditEntry: { createdAt: Date } | null;
 }
 
 /** One query per evidence table, not one per row. */
@@ -39,13 +70,16 @@ async function enrichLineItems(
 
   const [recoveredRows, disputeRows, auditRows] = await Promise.all([
     recoveredPaymentIds.length
-      ? db.select().from(recoveredPayments).where(inList(recoveredPayments.id, recoveredPaymentIds))
+      ? db
+          .select(LEDGER_RECOVERY)
+          .from(recoveredPayments)
+          .where(inList(recoveredPayments.id, recoveredPaymentIds))
       : Promise.resolve([]),
     disputeIds.length
-      ? db.select().from(disputes).where(inList(disputes.id, disputeIds))
+      ? db.select(LEDGER_DISPUTE).from(disputes).where(inList(disputes.id, disputeIds))
       : Promise.resolve([]),
     auditIds.length
-      ? db.select().from(adminAuditLog).where(inList(adminAuditLog.id, auditIds))
+      ? db.select(LEDGER_AUDIT).from(adminAuditLog).where(inList(adminAuditLog.id, auditIds))
       : Promise.resolve([]),
   ]);
 
@@ -68,6 +102,7 @@ async function enrichLineItems(
     const recoveredPayment = lineItem.recoveredPaymentId
       ? (recoveredById.get(lineItem.recoveredPaymentId) ?? null)
       : null;
+    const audit = lineItem.adminAuditLogId ? auditById.get(lineItem.adminAuditLogId) : null;
     return {
       lineItem,
       recoveredPayment,
@@ -76,15 +111,13 @@ async function enrichLineItems(
           ? (stepTypeById.get(recoveredPayment.recoveredByStepId) ?? null)
           : null,
       dispute: lineItem.disputeId ? (disputeById.get(lineItem.disputeId) ?? null) : null,
-      adminAuditEntry: lineItem.adminAuditLogId
-        ? (auditById.get(lineItem.adminAuditLogId) ?? null)
-        : null,
+      adminAuditEntry: audit ? { createdAt: audit.createdAt } : null,
     };
   });
 }
 
 export interface FreeLedgerEntry {
-  recoveredPayment: RecoveredPaymentRow;
+  recoveredPayment: LedgerRecovery;
 }
 
 export interface BillingLedger {
@@ -99,7 +132,7 @@ export async function getBillingLedger(db: Db, accountId: string): Promise<Billi
   const [lineItemRows, freeRows] = await Promise.all([
     db.select().from(billingLineItems).where(eq(billingLineItems.accountId, accountId)),
     db
-      .select()
+      .select(LEDGER_RECOVERY)
       .from(recoveredPayments)
       .where(
         and(
