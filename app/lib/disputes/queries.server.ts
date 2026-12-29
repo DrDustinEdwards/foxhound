@@ -1,5 +1,5 @@
 import { errorMessage } from "@dustinedwards/site-runtime/log";
-import { and, asc, count, desc, eq, notExists, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNull, notExists, sql } from "drizzle-orm";
 import { inList } from "@dustinedwards/site-runtime/d1";
 import type { BatchItem } from "drizzle-orm/batch";
 
@@ -226,7 +226,7 @@ export async function saveDisputeDraft(
 
 /**
  * What reaching a dispute's connection takes, or null if the connection row
- * does not exist or cannot be reached. `connectionId` is never
+ * does not exist, is disconnected (its token is kept until Stripe confirms the revoke) or cannot be reached. `connectionId` is never
  * client-supplied directly: the caller resolves it from an account-scoped
  * dispute row first (see getDisputeDetail).
  */
@@ -237,7 +237,7 @@ export async function getConnectionCredential(
   const [connection] = await db
     .select(connectionCredentialColumns)
     .from(stripeConnections)
-    .where(eq(stripeConnections.id, connectionId))
+    .where(and(eq(stripeConnections.id, connectionId), isNull(stripeConnections.disconnectedAt)))
     .limit(1);
   return canReachConnection(connection) ? connection : null;
 }

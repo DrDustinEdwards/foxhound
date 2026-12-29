@@ -244,6 +244,19 @@ describe("refund: Stripe first, never a disputed charge, nothing billable", () =
     expect(harness.refunds).toHaveLength(1);
   });
 
+  it("a disconnected connection's kept token refunds nothing", async () => {
+    await processConnectedWebhook(env, warningEvent("created", "evt_1"), RECEIVED);
+    sqlite.prepare("UPDATE stripe_connections SET disconnected_at = 1").run();
+    expect(
+      await refundEarlyFraudWarning(env, {
+        accountId: ACCOUNT,
+        warningId: warningRow().id as string,
+        now: RECEIVED,
+      }),
+    ).toMatchObject({ status: "error", reason: "no_connection" });
+    expect(harness.refunds).toHaveLength(0);
+  });
+
   it("a charge Stripe says is disputed is never refunded, and another account cannot reach the warning", async () => {
     await processConnectedWebhook(env, warningEvent("created", "evt_1"), RECEIVED);
     const id = warningRow().id as string;
