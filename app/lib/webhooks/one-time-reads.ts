@@ -1,3 +1,4 @@
+import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
 import type Stripe from "stripe";
 
 import { resolveCheckoutDestination } from "~/lib/card-update/checkout-destination";
@@ -18,6 +19,7 @@ import {
 import { paidCents } from "./events";
 import { amountKey, pickSamePurchase, SAME_PURCHASE_WINDOW_MS } from "./one-time-lookups";
 import type { PaidPayment } from "./recovery-write";
+import { isSameOrder, storeOrderOf, type StoreOrder } from "./store-order";
 
 // UNLIKE the invoice reads these THROW on any failure: taking an invoice's payment in as one-time would run two
 // recoveries for one debt. A throw leaves the event unclaimed, so Stripe delivers it again.
@@ -44,6 +46,8 @@ type OneTimeFailure =
       decline: DeclineFacts | null;
       /** Stripe itself refused the attempt (Radar or a block rule): no bank ever saw it. */
       blocked: boolean;
+      /** The store order the payment is for, when the store says. */
+      order: StoreOrder | null;
     };
 
 /** Only a merchant's own cancel call sets these (docs.stripe.com/api/payment_intents/cancel). On a Checkout payment
@@ -128,6 +132,7 @@ export async function readOneTimeFailure(
     purchase: purchaseName({ lines: session?.line_items?.data.map((line) => line.description) }),
     decline: charge ? declineFactsOf(paymentIntent, charge) : null,
     blocked: charge?.outcome?.type === "blocked",
+    order: storeOrderOf(paymentIntent),
   };
 }
 
@@ -159,6 +164,31 @@ export async function readOneTimePayment(
   };
 }
 
+/**
+ * The first of `failed` (PaymentIntent ids, newest first) that was for the same store order as `order`. Read from
+ * Stripe: the order is not kept on the row.
+ */
+export async function findFailedOfOrder(
+  env: Env,
+  connectionId: string,
+  failed: { id: string; paymentIntentId: string }[],
+  order: StoreOrder,
+): Promise<string | null> {
+  const stripe = await requireConnectedStripe(env, connectionId);
+  for (const row of failed) {
+    let earlier: StoreOrder | null;
+    try {
+      earlier = storeOrderOf(await stripe.paymentIntents.retrieve(row.paymentIntentId));
+    } catch (err) {
+      // A row Stripe no longer has says nothing about this order, and would fail every redelivery.
+      if ((err as { code?: string }).code !== "resource_missing") throw err;
+      continue;
+    }
+    if (earlier && isSameOrder(earlier, order)) return row.id;
+  }
+  return null;
+}
+
 /** `paymentIntent` must have PAYING_CHARGE expanded. Pure. */
 export function settlementOf(paymentIntent: Stripe.PaymentIntent, readAt: Date): PaidPayment {
   const charge = expandedCharge(paymentIntent);
@@ -170,12 +200,61 @@ export function settlementOf(paymentIntent: Stripe.PaymentIntent, readAt: Date):
   };
 }
 
+/** A value inside a double-quoted string of Stripe's search query language. */
+const searchValue = (value: string) => value.replace(/["\\]/g, "\\$&");
+
+/** What stands in place of a payment: one still clearing or awaiting capture, or one since refunded in full. */
+export type OrderNotOwed = "pending" | "refunded";
+
+const PENDING_STATUSES: ReadonlySet<string> = new Set(["processing", "requires_capture"]);
+
+/** Stripe's refusals of search itself (the account's country, the key's permissions), which a retry does not change. */
+const SEARCH_REFUSALS: ReadonlySet<string> = new Set([
+  "StripeInvalidRequestError",
+  "StripePermissionError",
+]);
+
+/**
+ * A store retries an order on a new PaymentIntent, which may name another customer or another amount. Found by Stripe's
+ * search, which runs behind: usually under a minute, longer in an outage. An account refused search gets the amount and
+ * payer match alone.
+ */
+async function findOrderPayment(
+  stripe: Stripe,
+  paymentIntentId: string,
+  order: StoreOrder,
+): Promise<Stripe.PaymentIntent | OrderNotOwed | null> {
+  const found: Stripe.PaymentIntent[] = [];
+  try {
+    // Every page: the attempt that was paid may be any of the order's.
+    for await (const pi of stripe.paymentIntents.search({
+      query: [
+        `metadata["order_id"]:"${searchValue(order.orderId)}"`,
+        `metadata["site_url"]:"${searchValue(order.siteUrl)}"`,
+      ].join(" AND "),
+      limit: 100,
+      expand: [`data.${PAYING_CHARGE}`],
+    })) {
+      if (pi.id !== paymentIntentId && pi.created >= order.since) found.push(pi);
+    }
+  } catch (err) {
+    if (!SEARCH_REFUSALS.has((err as { type?: string }).type ?? "")) throw err;
+    logEvent("order_payment_search_refused", { error: errorMessage(err) }, { level: "warn" });
+    return null;
+  }
+  const succeeded = found.filter((pi) => pi.status === "succeeded");
+  const kept = succeeded.find((pi) => !expandedCharge(pi)?.refunded);
+  if (kept) return kept;
+  if (found.some((pi) => PENDING_STATUSES.has(pi.status))) return "pending";
+  return succeeded.length > 0 ? "refunded" : null;
+}
+
 /** PaymentIntents read in one listing when looking for the payment that settled a failure. */
 const SETTLING_PAYMENTS_READ = 100;
 
 /**
- * Found on Stripe rather than by its event: a later succeeded PaymentIntent of the same amount, by the same person,
- * paying no invoice. Throws on a Stripe failure.
+ * Found on Stripe rather than by its event: another PaymentIntent for the same store order, else a later one of
+ * the same amount by the same person, paying no invoice. Throws on a Stripe failure.
  */
 export async function findSettlingPayment(
   stripe: Stripe,
@@ -186,9 +265,17 @@ export async function findSettlingPayment(
     customerId: string | null;
     email: string;
     failedAt: Date;
+    order: StoreOrder | null;
   },
   readAt: Date,
-): Promise<PaidPayment | null> {
+): Promise<PaidPayment | OrderNotOwed | null> {
+  const retried = failure.order
+    ? await findOrderPayment(stripe, failure.paymentIntentId, failure.order)
+    : null;
+  if (typeof retried === "string") return retried;
+  if (retried) {
+    return { ...settlementOf(retried, readAt), paidByPaymentIntentId: retried.id };
+  }
   const page = await stripe.paymentIntents.list({
     created: {
       gte: Math.floor(failure.failedAt.getTime() / 1000),

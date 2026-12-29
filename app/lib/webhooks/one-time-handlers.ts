@@ -34,16 +34,27 @@ import {
 import { isDeletedCustomer } from "./customer-deleted";
 import {
   findOneTimeByPaymentIntent,
+  findPayerOneTimes,
   findSameAmountOneTimes,
   pickSamePurchase,
 } from "./one-time-lookups";
 import { buildOneTimeEmailCaps } from "./one-time-caps";
-import { findSettlingPayment, readOneTimeFailure, readOneTimePayment } from "./one-time-reads";
+import {
+  findFailedOfOrder,
+  findSettlingPayment,
+  readOneTimeFailure,
+  readOneTimePayment,
+} from "./one-time-reads";
 import { bestDecline, intakeIdentity, stopRecovery } from "./recovery-handlers";
 import { recordRecovery, recordSettlement } from "./recovery-write";
 
 /** How old a failure can be when first seen and still be emailed about. */
 const ONE_TIME_FRESH_MS = ONE_TIME_MAX_AGE_DAYS * DAY_MS;
+
+const ONGOING_STATUSES: ReadonlySet<string> = new Set([
+  FAILED_PAYMENT_STATUS_ACTIVE,
+  FAILED_PAYMENT_STATUS_WAITING,
+]);
 
 /** Claimed WITHOUT its payload: these events arrive for every payment on the merchant's account, and a stranger's
  *  payment details are not kept. */
@@ -79,6 +90,23 @@ export async function handleOneTimeFailed(
   if (failure.customerId && (await isDeletedCustomer(env, accountId, failure.customerId))) {
     return notOurs(ctx, "customer_deleted");
   }
+  // A store's retry of an order already being written about is that same debt: one row, one set of emails.
+  if (failure.order) {
+    const sameOrder = await findFailedOfOrder(
+      env,
+      connectionId,
+      (
+        await findPayerOneTimes(
+          env,
+          { accountId, connectionId },
+          { customerId: failure.customerId, email: failure.email },
+          receivedAt,
+        )
+      ).filter((row) => ONGOING_STATUSES.has(row.status)),
+      failure.order,
+    );
+    if (sameOrder) return notOurs(ctx, "duplicate_attempt");
+  }
   const email = failure.email ?? "";
   const decline = bestDecline(intent.declineCode, failure.decline);
   // Recorded either way, so the merchant sees it. A failure already old when first heard of (the history read at link
@@ -95,7 +123,7 @@ export async function handleOneTimeFailed(
         : undefined));
   // Paid another way already? Read from Stripe, because that payment's event may have come first or never come.
   // Throws on a Stripe failure, so the event is redelivered.
-  const settled =
+  const found =
     silent || notEmailed
       ? null
       : await findSettlingPayment(
@@ -107,9 +135,12 @@ export async function handleOneTimeFailed(
             customerId: failure.customerId,
             email,
             failedAt,
+            order: failure.order,
           },
           receivedAt,
         );
+  // Pending or refunded elsewhere on the order: the check before each email decides.
+  const settled = typeof found === "string" ? null : found;
   const start = !silent && !notEmailed && !settled;
   const failedPaymentId = crypto.randomUUID();
   const applied = await commitBatch(ctx, (db) => [
@@ -153,7 +184,8 @@ async function chargeFeeOrNull(
 }
 
 // payment_intent.succeeded arrives for EVERY payment. It recovers a failure when it is the PaymentIntent that failed,
-// or the same customer paying the same amount another way, which stops Foxhound asking for money already paid.
+// or the same customer paying for the same store order, or the same amount, another way, which stops Foxhound asking
+// for money already paid.
 // Whether a fee is owed is attribution's question.
 export async function handleOneTimePaid(
   ctx: WebhookContext,
@@ -179,14 +211,27 @@ export async function handleOneTimePaid(
     currency: intent.currency,
     paidAt: recoveredAt,
   });
-  if (candidates.length === 0) return notOurs(ctx, "no_failed_payment");
+  // Read only when this payer has a failure open, so the cost guard holds.
+  const ofPayer = intent.order
+    ? await findPayerOneTimes(
+        env,
+        { accountId, connectionId },
+        { customerId: intent.customerId, email: intent.customerEmail },
+        recoveredAt,
+      )
+    : [];
+  if (candidates.length === 0 && ofPayer.length === 0) return notOurs(ctx, "no_failed_payment");
   // Throws on a Stripe failure: claiming it unread could leave a paid customer in an email sequence.
   const payment = await readOneTimePayment(env, connectionId, intent.paymentIntentId);
   if (payment.paysInvoice) return notOurs(ctx, "invoice_payment");
-  const failedPaymentId = pickSamePurchase(candidates, {
-    customerId: intent.customerId,
-    email: intent.customerEmail ?? payment.email,
-  });
+  const failedPaymentId =
+    (intent.order && ofPayer.length > 0
+      ? await findFailedOfOrder(env, connectionId, ofPayer, intent.order)
+      : null) ??
+    pickSamePurchase(candidates, {
+      customerId: intent.customerId,
+      email: intent.customerEmail ?? payment.email,
+    });
   if (!failedPaymentId) return notOurs(ctx, "no_failed_payment");
   return recordRecovery(ctx, {
     ...paid,

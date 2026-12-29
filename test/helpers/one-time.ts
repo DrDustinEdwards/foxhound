@@ -31,6 +31,9 @@ interface FakePi {
   /** The issuer's reason on the declined charge. */
   declined?: string;
   amount?: number;
+  metadata?: Record<string, string>;
+  /** The charge was refunded in full. */
+  refunded?: boolean;
 }
 
 const world = vi.hoisted(() => ({
@@ -41,6 +44,8 @@ const world = vi.hoisted(() => ({
   /** Invoices by id, with their subscription's status when they bill one. */
   invoices: {} as Record<string, { status: string; subscription?: string }>,
   stripeDown: false,
+  /** Set to make Stripe's search fail with an error of this type. */
+  searchError: "",
 }));
 export const harness = world;
 export const pis = harness.pis as Record<string, FakePi>;
@@ -78,6 +83,8 @@ function paymentIntent(id: string) {
     amount,
     amount_received: amount,
     currency: "usd",
+    created: NOW_S + Object.keys(pis).indexOf(id),
+    metadata: pi.metadata ?? {},
     customer: pi.customer ?? null,
     receipt_email: pi.receipt_email ?? null,
     latest_charge: {
@@ -86,6 +93,7 @@ function paymentIntent(id: string) {
       outcome: pi.blocked
         ? { type: "blocked", reason: "highest_risk_level" }
         : { type: "issuer_declined", reason: pi.declined ?? "insufficient_funds" },
+      refunded: pi.refunded ?? false,
       balance_transaction: { id: "txn_1", fee: 59, net: 1941, currency: "usd" },
     },
   };
@@ -122,6 +130,19 @@ vi.mock("~/lib/stripe/client", () => ({
           .map(paymentIntent)
           .filter((pi) => !params.customer || pi.customer === params.customer),
       }),
+      // Reads the query's `metadata["key"]:"value"` terms.
+      // Iterable over every page, as stripe-node's list and search results are.
+      search: async function* ({ query }: { query: string }) {
+        if (harness.searchError) {
+          throw Object.assign(new Error("search refused"), { type: harness.searchError });
+        }
+        const terms = [...query.matchAll(/metadata\["(\w+)"\]:"((?:\\.|[^"\\])*)"/g)];
+        yield* Object.keys(pis)
+          .map(paymentIntent)
+          .filter((pi) =>
+            terms.every(([, key, value]) => pi.metadata[key] === value.replace(/\\(.)/g, "$1")),
+          );
+      },
     },
     checkout: {
       sessions: {
@@ -208,6 +229,7 @@ beforeEach(() => {
   harness.db = null;
   harness.seen = new Set<string>();
   harness.stripeDown = false;
+  harness.searchError = "";
   for (const key of Object.keys(pis)) delete pis[key];
   harness.customers = {};
   harness.invoices = {};

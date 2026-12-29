@@ -7,6 +7,7 @@ import {
 } from "~/lib/disputes/stripe-dispute";
 
 import { detectSubscriptionChanges } from "~/lib/intelligence/subscription-change";
+import { storeOrderOf } from "~/lib/webhooks/store-order";
 import { readWinbackSequenceId } from "~/lib/recovery/winback-metadata";
 import { classifyDecline, pickDeclineCode } from "~/lib/recovery/decline";
 import { KIND_HAND_PAID_INVOICE, KIND_INVOICE } from "~/lib/recovery/payment-kind";
@@ -178,6 +179,7 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
         amountCents: paidCents(pi),
         currency: pi.currency ?? "usd",
         paidAt: stripeDate(event.created),
+        order: storeOrderOf(pi),
       };
     }
     case "payment_intent.canceled": {
