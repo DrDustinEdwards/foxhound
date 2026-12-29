@@ -163,4 +163,11 @@ describe("the manual resend", () => {
     expect(only().from.name).toBe("Acme");
     expect(only().replyTo).toBeUndefined();
   });
+
+  it("mails nobody while the account is paused", async () => {
+    seed();
+    sqlite.prepare("UPDATE accounts SET processing_paused = 1").run();
+    expect(await resend()).toEqual({ ok: false, reason: "processing_paused" });
+    expect(harness.sent).toEqual([]);
+  });
 });

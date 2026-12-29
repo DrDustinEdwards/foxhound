@@ -1,8 +1,13 @@
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { and, eq } from "drizzle-orm";
 import type { MoneyWriteBuilder } from "~/db/money-write";
-import { type Db, failedPayments, recoverySteps } from "~/db";
-import { recoveryOff, toEmailContext, toRetryContext } from "~/lib/cron/due-steps";
+import { accounts, type Db, failedPayments, recoverySteps } from "~/db";
+import {
+  accountProcessingEligibleCondition,
+  recoveryOff,
+  toEmailContext,
+  toRetryContext,
+} from "~/lib/cron/due-steps";
 import type { EmailJobResult } from "~/lib/email/dispatch";
 import { stepAction } from "~/lib/engine/step-runner";
 import { FAILED_PAYMENT_STATUS_ACTIVE, FAILED_PAYMENT_STATUS_CANCELLED } from "~/lib/constants";
@@ -201,6 +206,14 @@ async function resendLastEmail(
   step: { id: string; stepType: string; aiSubject: string | null; aiBodyHtml: string | null },
   customerEmail: string,
 ): Promise<ManualActionOutcome> {
+  // The gate a triggered step passes: nothing is mailed for a paused, braked or canceled account.
+  const [eligible] = await req.db
+    .select({ id: accounts.id })
+    .from(accounts)
+    .where(and(eq(accounts.id, req.accountId), accountProcessingEligibleCondition()))
+    .limit(1);
+  if (!eligible) return { ok: false, reason: "processing_paused" };
+
   const now = req.now ?? new Date();
   const subject = step.aiSubject ?? "";
   const bodyHtml = step.aiBodyHtml ?? "";
