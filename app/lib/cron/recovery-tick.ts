@@ -16,6 +16,8 @@ import {
   buildExhaustedSequenceFlip,
   postponeHeldSequences,
   queryDueRecoverySteps,
+  queryRunnableStep,
+  stepDueCondition,
   chooseStepsPerPayment,
   recoveryOff,
   toRetryContext,
@@ -52,6 +54,8 @@ export const FAILED_STEP_IDS_IN_MESSAGE = 5;
 /** Injectable seams; defaults are the real ones. */
 export interface RecoveryTickDeps {
   query: (env: Env, now: Date) => Promise<DueStepRow[]>;
+  /** A due row as it is now, or null once it is no longer due. Default: a caller's own `query` rows stand. */
+  current: (env: Env, row: DueStepRow, now: Date) => Promise<DueStepRow | null>;
   runRetry: (env: Env, ctx: RetryStepContext) => Promise<{ recovered: boolean }>;
   runEmail: (env: Env, ctx: EmailStepContext) => Promise<{ coveredStepIds?: readonly string[] }>;
   /** Default: the pre-email Stripe check, which writes whenever it answers true. */
@@ -155,6 +159,12 @@ export async function runRecoveryTick(
   cronRunId: string | null = null,
 ): Promise<CronJobResult> {
   const query = deps.query ?? queryDueRecoverySteps;
+  const current =
+    deps.current ??
+    (deps.query
+      ? async (_env: Env, row: DueStepRow) => row
+      : (e: Env, row: DueStepRow, at: Date) =>
+          queryRunnableStep(getDb(e), row.accountId, row.stepId, stepDueCondition(at)));
   const runEmail =
     deps.runEmail ??
     ((e: Env, ctx: EmailStepContext) => executeEmailStep(e, ctx, { alsoDue: loadOwedAlsoDue }));
@@ -218,7 +228,14 @@ export async function runRecoveryTick(
     const action = stepAction(row.stepType);
     try {
       if (action === "retry") {
-        const result = await runGuardedRetry(env, row, now, retryIo);
+        // The run's rows are minutes old by its last step: a payment since paid, stopped, or given a new card
+        // is charged as it stands now, or not at all.
+        const fresh = await current(env, row, now);
+        if (!fresh) {
+          tally.skipped += 1;
+          continue;
+        }
+        const result = await runGuardedRetry(env, fresh, now, retryIo);
         if (result === "charges_off") {
           tally.heldChargesDisabled += 1;
           continue;

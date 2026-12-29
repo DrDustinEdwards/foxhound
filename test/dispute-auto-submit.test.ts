@@ -17,6 +17,7 @@ const harness = vi.hoisted(() => ({
   submitted: [] as unknown[],
   /** What reaching the connection does before Stripe can be asked, and what Stripe already holds. */
   submitError: null as Error | null,
+  onSubmit: null as (() => void) | null,
   atStripe: null as DisputeSubmitter | null,
   drafts: 0,
 }));
@@ -39,6 +40,7 @@ vi.mock("~/lib/disputes/submission", async (importOriginal) => ({
   submitDisputeEvidence: async (_env: Env, ctx: DisputeSubmissionContext) => {
     if (harness.submitError) throw harness.submitError;
     harness.submitted.push(ctx);
+    harness.onSubmit?.();
     return { ok: true };
   },
   disputeSubmitterAtStripe: async () => harness.atStripe,
@@ -81,6 +83,7 @@ beforeEach(() => {
   harness.sent = [];
   harness.submitted = [];
   harness.submitError = null;
+  harness.onSubmit = null;
   harness.atStripe = null;
   harness.drafts = 0;
 });
@@ -311,6 +314,36 @@ describe("auto-submit fires inside 24 hours, only on a standing opt-in, through 
       );
     },
   );
+
+  it("leaves a dispute whose merchant turned auto-submit off while the run was sending another", async () => {
+    await seedAccount("first", { autoSubmit: true });
+    await seedAccount("second", { autoSubmit: true });
+    seedDispute("sooner", "first", 5);
+    seedDispute("later", "second", 10);
+    harness.onSubmit = () =>
+      sqlite.exec("UPDATE accounts SET dispute_auto_submit = 0 WHERE id = 'second'");
+    await tick();
+    expect(harness.submitted).toHaveLength(1);
+    expect(sqlite.prepare("SELECT state FROM disputes WHERE id = 'later'").get()).toEqual({
+      state: "pending_review",
+    });
+  });
+
+  it("finishes a merchant's own approval that never reached Stripe as theirs, not as automatic", async () => {
+    await seedAccount("on", { autoSubmit: true });
+    seedDispute("due", "on", 10);
+    sqlite
+      .prepare(
+        "INSERT INTO dispute_approvals (id, dispute_id, account_id, approved_by_user_id, approved_by_email, evidence_version_hash, approved_at) VALUES ('ap', 'due', 'on', 'user_member', 'member@on.test', 'h', ?)",
+      )
+      .run(NOW.getTime() - HOUR);
+    await tick();
+    expect(harness.submitted).toHaveLength(1);
+    expect(sqlite.prepare("SELECT submitted_by AS by FROM disputes").get()).toEqual({
+      by: "member@on.test",
+    });
+    expect(harness.sent.filter((m) => m.subject.includes("response submitted"))).toEqual([]);
+  });
 
   it("emails the merchant when the Stripe account is gone", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});

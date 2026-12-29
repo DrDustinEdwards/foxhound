@@ -66,7 +66,8 @@ export interface DisputeAutoSubmitRun {
   failed: number;
 }
 
-async function dueForAutoSubmit(env: Env, now: Date) {
+/** `onlyId` asks the same question of one dispute, so each is judged again just before it is sent. */
+async function dueForAutoSubmit(env: Env, now: Date, onlyId?: string) {
   const db = getDb(env);
   return db
     .select({
@@ -83,6 +84,7 @@ async function dueForAutoSubmit(env: Env, now: Date) {
     .innerJoin(accounts, eq(accounts.id, disputes.accountId))
     .where(
       and(
+        onlyId === undefined ? undefined : eq(disputes.id, onlyId),
         notInArray(disputes.state, [...SUBMITTED_OR_RESOLVED]),
         isNull(disputes.submittedAt),
         eq(disputes.status, "needs_response"),
@@ -127,7 +129,10 @@ export async function runDisputeAutoSubmit(
 ): Promise<DisputeAutoSubmitRun> {
   await recordUnwrittenSubmissions(env, now, cronRunId);
   const result: DisputeAutoSubmitRun = { considered: 0, submitted: 0, failed: 0 };
-  for (const dispute of await dueForAutoSubmit(env, now)) {
+  for (const listed of await dueForAutoSubmit(env, now)) {
+    // The list is minutes old by its last dispute: the merchant may have turned this off, or answered it.
+    const [dispute] = await dueForAutoSubmit(env, now, listed.id);
+    if (!dispute) continue;
     result.considered++;
     try {
       if (await autoSubmitOne(env, now, cronRunId, dispute)) result.submitted++;
@@ -275,6 +280,8 @@ async function autoSubmitOne(
     }
   }
 
+  // The merchant's own approval that never reached Stripe is finished as theirs, not as an automatic one.
+  const own = detail.approval?.standingOptInAt ? null : detail.approval;
   const submission = await approveAndSubmitDispute(
     db,
     env,
@@ -283,10 +290,10 @@ async function autoSubmitOne(
       accountId: dispute.accountId,
       stripeDisputeId: dispute.stripeDisputeId,
       connection,
-      approvedByUserId: dispute.optInUserId,
-      approvedByEmail: dispute.optInEmail,
+      approvedByUserId: own ? own.approvedByUserId : dispute.optInUserId,
+      approvedByEmail: own?.approvedByEmail ?? dispute.optInEmail,
       approvedAt: now,
-      standingOptInAt: dispute.optInAt,
+      standingOptInAt: own ? null : dispute.optInAt,
     },
     detail.evidence,
   );
@@ -300,7 +307,7 @@ async function autoSubmitOne(
     return false;
   }
 
-  await reportSubmitted(env, { ...dispute, approvedAt: now }, cronRunId);
+  if (!own) await reportSubmitted(env, { ...dispute, approvedAt: now }, cronRunId);
   return true;
 }
 
