@@ -291,6 +291,24 @@ describe("the customer pays", () => {
     expect((await payments(db))[0].status).toBe("recovered");
   });
 
+  it("on another Stripe connection of the same account settles nothing", async () => {
+    const db = await seed();
+    pis.pi_1 = { status: "requires_payment_method" };
+    await failed("pi_1", { receipt_email: "buyer@example.com" });
+    await db.insert(schema.stripeConnections).values({
+      id: "conn_other",
+      accountId: ACCOUNT_ID,
+      stripeUserId: "acct_other",
+      stripeAccessToken: "cipher",
+      connectedAt: NOW,
+      createdAt: NOW,
+    });
+    await db.update(schema.failedPayments).set({ stripeConnectionId: "conn_other" });
+    pis.pi_2 = { status: "succeeded", billingEmail: "buyer@example.com" };
+    expect(await paidLater("pi_2")).toEqual({ status: "ignored", reason: "no_failed_payment" });
+    expect((await payments(db))[0].status).toBe("active");
+  });
+
   it("a different amount, or a different person, settles nothing", async () => {
     const db = await seed();
     pis.pi_1 = { status: "requires_payment_method" };

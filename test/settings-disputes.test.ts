@@ -31,7 +31,7 @@ vi.mock("~/lib/billing/credit-note", async (importOriginal) => ({
 
 const { applyDisputeSettings, applyDisputesEnabled, DISPUTE_PRODUCT_DESCRIPTION_ERROR } =
   await import("~/lib/settings/apply.server");
-const { readDisputeSettings } = await import("~/lib/disputes/queries.server");
+const { readDisputeSettings, readDisputesEnabled } = await import("~/lib/disputes/queries.server");
 const { handleStampDispute } = await import("~/lib/webhooks/dispute-handlers");
 const { importDisputeFromStripe } = await import("~/lib/disputes/manual-import.server");
 
@@ -158,6 +158,11 @@ describe("the disputes switch: off means intake creates no dispute", () => {
     expect(await importDisputeFromStripe({} as Env, "a1", "dp_1", new Date())).toEqual({
       status: "disputes_disabled",
     });
+  });
+
+  it("a switch that cannot be read fails the event, so Stripe sends it again", async () => {
+    sqlite.exec("ALTER TABLE accounts RENAME COLUMN disputes_enabled TO unreadable");
+    await expect(readDisputesEnabled(db, "a1")).rejects.toThrow();
   });
 
   it("off: a chargeback on a recovered payment still marks it disputed, so its fee stops", async () => {

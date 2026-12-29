@@ -42,6 +42,15 @@ describe("a later payment on the store", () => {
     expect((await steps(db)).every((step) => step.result !== null)).toBe(true);
   });
 
+  it("for a new order on the same store with the same total: the emails stop, and nothing is recovered", async () => {
+    const db = await seed();
+    pis.pi_1 = { status: "requires_payment_method", amount: 1800, metadata: order("1001") };
+    await failed("pi_1", { amount: 1800, receipt_email: "buyer@example.com" });
+    expect(await paidOrder(order("1002"))).toEqual({ status: "applied" });
+    expect((await payments(db))[0]).toMatchObject({ status: "cancelled" });
+    expect(await recoveries(db)).toEqual([]);
+  });
+
   it("for the same order at another total, as a guest: recovered", async () => {
     const db = await seed();
     pis.pi_1 = { status: "requires_payment_method", metadata: order("1001") };
