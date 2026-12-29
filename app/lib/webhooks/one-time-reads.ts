@@ -19,13 +19,7 @@ import {
 import { paidCents } from "./events";
 import { amountKey, pickSamePurchase, SAME_PURCHASE_WINDOW_MS } from "./one-time-lookups";
 import type { PaidPayment } from "./recovery-write";
-import {
-  isSameOrder,
-  isStoreSubscription,
-  storeOrderOf,
-  storePayUrlOf,
-  type StoreOrder,
-} from "./store-order";
+import { isStoreSubscription, storeOrderOf, storePayUrlOf, type StoreOrder } from "./store-order";
 
 // UNLIKE the invoice reads these THROW on any failure: taking an invoice's payment in as one-time would run two
 // recoveries for one debt. A throw leaves the event unclaimed, so Stripe delivers it again.
@@ -173,29 +167,25 @@ export async function readOneTimePayment(
   };
 }
 
-/**
- * The first of `failed` (PaymentIntent ids, newest first) that was for the same store order as `order`. Read from
- * Stripe: the order is not kept on the row.
- */
-export async function findFailedOfOrder(
+/** The store order each of `failed` was for, in the same order. Read from Stripe: the order is not kept on the row. */
+export async function readFailedOrders<Row extends { paymentIntentId: string }>(
   env: Env,
   connectionId: string,
-  failed: { id: string; paymentIntentId: string }[],
-  order: StoreOrder,
-): Promise<string | null> {
+  failed: Row[],
+): Promise<(Row & { order: StoreOrder })[]> {
+  if (failed.length === 0) return [];
   const stripe = await requireConnectedStripe(env, connectionId);
+  const found: (Row & { order: StoreOrder })[] = [];
   for (const row of failed) {
-    let earlier: StoreOrder | null;
     try {
-      earlier = storeOrderOf(await stripe.paymentIntents.retrieve(row.paymentIntentId));
+      const order = storeOrderOf(await stripe.paymentIntents.retrieve(row.paymentIntentId));
+      if (order) found.push({ ...row, order });
     } catch (err) {
-      // A row Stripe no longer has says nothing about this order, and would fail every redelivery.
+      // A row Stripe no longer has says nothing about its order, and would fail every redelivery.
       if ((err as { code?: string }).code !== "resource_missing") throw err;
-      continue;
     }
-    if (earlier && isSameOrder(earlier, order)) return row.id;
   }
-  return null;
+  return found;
 }
 
 /** `paymentIntent` must have PAYING_CHARGE expanded. Pure. */

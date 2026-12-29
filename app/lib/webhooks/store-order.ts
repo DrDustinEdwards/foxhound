@@ -1,17 +1,23 @@
 import type Stripe from "stripe";
 
+import { DAY_MS } from "~/lib/constants";
+
 /** A store's order, as WooCommerce's Stripe gateway names it on each PaymentIntent it makes for that order. */
 export interface StoreOrder {
   siteUrl: string;
   orderId: string;
   /** When this PaymentIntent was made: an earlier payment on the order is not the debt it failed to pay. */
   since: number;
+  /** Paid for a subscription. The gateway marks its own renewals this way too, so it need not be the shopper paying. */
+  subscription: boolean;
 }
 
 export function storeOrderOf(paymentIntent: Stripe.PaymentIntent): StoreOrder | null {
   const siteUrl = paymentIntent.metadata?.site_url;
   const orderId = paymentIntent.metadata?.order_id;
-  return siteUrl && orderId ? { siteUrl, orderId, since: paymentIntent.created } : null;
+  if (!siteUrl || !orderId) return null;
+  const subscription = paymentIntent.metadata?.payment_type === "recurring";
+  return { siteUrl, orderId, since: paymentIntent.created, subscription };
 }
 
 /**
@@ -27,11 +33,25 @@ export function storePayUrlOf(paymentIntent: Stripe.PaymentIntent): string | nul
 /** WooCommerce's gateway marks every payment for a subscription "recurring", the renewals it charges itself included.
  *  Only the store can put a new card on the subscription, so paying here would leave the old one to fail again. */
 export function isStoreSubscription(paymentIntent: Stripe.PaymentIntent): boolean {
-  return (
-    storeOrderOf(paymentIntent) !== null && paymentIntent.metadata?.payment_type === "recurring"
-  );
+  return storeOrderOf(paymentIntent)?.subscription ?? false;
 }
 
 export function isSameOrder(a: StoreOrder, b: StoreOrder): boolean {
   return a.orderId === b.orderId && a.siteUrl === b.siteUrl;
+}
+
+const ANOTHER_TRY_MS = 3 * DAY_MS;
+
+/**
+ * Whether `paid` is likely the shopper starting `failed` over: another order on the same store within days, whose total
+ * can differ by a coupon or shipping. Never for a subscription, whose renewals the store charges by itself.
+ */
+export function isAnotherTry(failed: StoreOrder, paid: StoreOrder): boolean {
+  return (
+    failed.siteUrl === paid.siteUrl &&
+    !failed.subscription &&
+    !paid.subscription &&
+    paid.since >= failed.since &&
+    (paid.since - failed.since) * 1000 <= ANOTHER_TRY_MS
+  );
 }

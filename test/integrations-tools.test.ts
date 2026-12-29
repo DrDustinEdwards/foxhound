@@ -265,6 +265,15 @@ describe("a connection's own settings", () => {
     });
     expect(rows()).toEqual([]);
   });
+
+  it("logs a token that Slack would not end", async () => {
+    await addTool(sqlite, { kind: "slack", externalId: "T1:C1" }, { url: HOOK, token: "xoxb-1" });
+    answers["https://slack.com/api/apps.uninstall"] = { ok: false, error: "no_permission" };
+    answers["https://slack.com/api/auth.revoke"] = { ok: false, error: "fatal_error" };
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    await change({ _action: "remove", id: "int_1" });
+    expect(JSON.stringify(log.mock.calls)).toContain("no_permission, then fatal_error");
+  });
 });
 
 const post = (call: string, body: string, headers: Record<string, string>) =>

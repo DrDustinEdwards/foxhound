@@ -118,8 +118,8 @@ const PROVIDERS: Record<OAuthTool, Provider> = {
       });
       if (ok) return;
       // Slack's list of errors has one for a bot's token: only the workspace can take the app out. The token still ends.
-      await slackAnswer("auth.revoke", { token });
-      throw new Error(`Slack answered ${error}`);
+      const revoked = await slackAnswer("auth.revoke", { token });
+      throw new Error(`Slack answered ${error}${revoked.ok ? "" : `, then ${revoked.error}`}`);
     },
   },
   // https://developers.intercom.com/docs/build-an-integration/learn-more/authentication/setting-up-oauth

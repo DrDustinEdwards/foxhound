@@ -76,7 +76,7 @@ export const INTEGRATIONS_GUIDE: Omit<DocGuide, "datePublished"> = {
     {
       heading: "Retries",
       body: [
-        "Answer with any 2xx status within 10 seconds. Anything else is tried again, up to eight more times over about three days. The same event keeps the same webhook-id, so use it to skip one you already have.",
+        "Answer with any 2xx status within 10 seconds. Anything else is tried again, up to eight more times over about three days. A retry carries the same webhook-id, so use it to skip one you already have. Its data is as it stands when the retry is sent.",
         "When nothing has been accepted for five days, or your address answers 410, Foxhound turns the webhook off and emails you. You can turn it back on in Settings.",
         `Recent deliveries are listed in Settings, where you can send one again. Foxhound keeps events for ${RETENTION_ACCOUNT_EVENTS_DAYS} days.`,
       ],

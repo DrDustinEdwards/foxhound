@@ -37,17 +37,19 @@ import {
   findOneTimeByPaymentIntent,
   findPayerOneTimes,
   findSameAmountOneTimes,
+  openOneTimeAmounts,
   pickSamePurchase,
 } from "./one-time-lookups";
 import { buildOneTimeEmailCaps } from "./one-time-caps";
 import {
-  findFailedOfOrder,
   findSettlingPayment,
+  readFailedOrders,
   readOneTimeFailure,
   readOneTimePayment,
 } from "./one-time-reads";
 import { bestDecline, intakeIdentity, stopRecovery } from "./recovery-handlers";
 import { recordRecovery, recordSettlement } from "./recovery-write";
+import { isAnotherTry, isSameOrder } from "./store-order";
 
 /** How old a failure can be when first seen and still be emailed about. */
 const ONE_TIME_FRESH_MS = ONE_TIME_MAX_AGE_DAYS * DAY_MS;
@@ -93,19 +95,19 @@ export async function handleOneTimeFailed(
   }
   // A store's retry of an order already being written about is that same debt: one row, one set of emails.
   if (failure.order) {
-    const sameOrder = await findFailedOfOrder(
+    const { order } = failure;
+    const open = await findPayerOneTimes(
+      env,
+      { accountId, connectionId },
+      { customerId: failure.customerId, email: failure.email },
+      receivedAt,
+    );
+    const orders = await readFailedOrders(
       env,
       connectionId,
-      (
-        await findPayerOneTimes(
-          env,
-          { accountId, connectionId },
-          { customerId: failure.customerId, email: failure.email },
-          receivedAt,
-        )
-      ).filter((row) => ONGOING_STATUSES.has(row.status)),
-      failure.order,
+      open.filter((row) => ONGOING_STATUSES.has(row.status)),
     );
+    const sameOrder = orders.some((row) => isSameOrder(row.order, order));
     if (sameOrder) return notOurs(ctx, "duplicate_attempt");
   }
   const email = failure.email ?? "";
@@ -187,7 +189,7 @@ async function chargeFeeOrNull(
 
 // payment_intent.succeeded arrives for EVERY payment. It recovers a failure when it is the PaymentIntent that failed,
 // or the same customer paying for the same store order, or the same amount, another way, which stops Foxhound asking
-// for money already paid.
+// for money already paid. A shopper who starts over on the same store with another total ends the reminders, unrecovered.
 // Whether a fee is owed is attribution's question.
 export async function handleOneTimePaid(
   ctx: WebhookContext,
@@ -213,28 +215,47 @@ export async function handleOneTimePaid(
     currency: intent.currency,
     paidAt: recoveredAt,
   });
-  // Read only when this payer has a failure open, so the cost guard holds.
+  // Throws on a Stripe failure: claiming it unread could leave a paid customer in an email sequence.
+  const readPayment = () => readOneTimePayment(env, connectionId, intent.paymentIntentId);
+  // A store names no email on the payment itself unless it has Stripe send receipts, and a guest's next order is a new
+  // Stripe customer. Read only while the account has a failure open, so the cost guard holds.
+  const early =
+    intent.order &&
+    !intent.customerEmail &&
+    (candidates.length > 0 || (await openOneTimeAmounts(env, accountId)).size > 0)
+      ? await readPayment()
+      : null;
   const ofPayer = intent.order
     ? await findPayerOneTimes(
         env,
         { accountId, connectionId },
-        { customerId: intent.customerId, email: intent.customerEmail },
+        { customerId: intent.customerId, email: intent.customerEmail ?? early?.email ?? null },
         recoveredAt,
       )
     : [];
   if (candidates.length === 0 && ofPayer.length === 0) return notOurs(ctx, "no_failed_payment");
-  // Throws on a Stripe failure: claiming it unread could leave a paid customer in an email sequence.
-  const payment = await readOneTimePayment(env, connectionId, intent.paymentIntentId);
+  const payment = early ?? (await readPayment());
   if (payment.paysInvoice) return notOurs(ctx, "invoice_payment");
+  const { order } = intent;
+  const orders = order ? await readFailedOrders(env, connectionId, ofPayer) : [];
   const failedPaymentId =
-    (intent.order && ofPayer.length > 0
-      ? await findFailedOfOrder(env, connectionId, ofPayer, intent.order)
-      : null) ??
+    orders.find((row) => order && isSameOrder(row.order, order))?.id ??
     pickSamePurchase(candidates, {
       customerId: intent.customerId,
       email: intent.customerEmail ?? payment.email,
     });
-  if (!failedPaymentId) return notOurs(ctx, "no_failed_payment");
+  if (!failedPaymentId) {
+    // Bought another way, for another total: nothing was recovered, but a reminder could have them buy it twice.
+    const startedOver = orders.filter(
+      (row) => order && ONGOING_STATUSES.has(row.status) && isAnotherTry(row.order, order),
+    );
+    return startedOver.length > 0
+      ? stopRecovery(
+          ctx,
+          startedOver.map((row) => row.id),
+        )
+      : notOurs(ctx, "no_failed_payment");
+  }
   return recordRecovery(ctx, {
     ...paid,
     failedPaymentId,
