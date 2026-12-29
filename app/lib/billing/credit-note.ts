@@ -205,10 +205,12 @@ function buildCreditLineBatch(db: Db, input: CreditLineInput): MoneyWriteBatch {
     ? db
         .update(billingLineItems)
         .set({ amountCents: total, stripeCreditNoteId: input.stripeCreditNoteId })
+        // Only ever a larger credit, whatever the line held when it was read: of two runs crediting one fee at once
+        // (a refund and a dispute), the larger total stands whichever lands last, as it does at Stripe.
         .where(
           and(
             eq(billingLineItems.id, line.creditLineItemId),
-            eq(billingLineItems.amountCents, -line.creditedCents),
+            gt(billingLineItems.amountCents, total),
           ),
         )
     : db.insert(billingLineItems).values({

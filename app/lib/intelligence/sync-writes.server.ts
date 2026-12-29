@@ -1,8 +1,9 @@
 import type { BatchItem } from "drizzle-orm/batch";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 
 import {
   customerContext,
+  deletedCustomers,
   disputes,
   engagementEvents,
   failedPayments,
@@ -121,4 +122,22 @@ export function buildCustomerContextUpsert(
       target: [customerContext.accountId, customerContext.stripeCustomerId],
       set: shared,
     });
+}
+
+/** Run in each batch of upserts: someone the merchant deleted while the sync was reading Stripe is not written back. */
+export function buildDeletedCustomerContextDelete(db: Db, accountId: string) {
+  return db
+    .delete(customerContext)
+    .where(
+      and(
+        eq(customerContext.accountId, accountId),
+        inArray(
+          customerContext.stripeCustomerId,
+          db
+            .select({ id: deletedCustomers.stripeCustomerId })
+            .from(deletedCustomers)
+            .where(eq(deletedCustomers.accountId, accountId)),
+        ),
+      ),
+    );
 }

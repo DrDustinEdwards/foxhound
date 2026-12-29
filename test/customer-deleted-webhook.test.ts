@@ -257,6 +257,69 @@ describe("customer.deleted", () => {
     expect(dump()).not.toContain(EMAIL);
   });
 
+  it("a later event about them is stored without its payload, whatever it is", async () => {
+    await processConnectedWebhook(env, deleted(), NOW);
+    const paid = await processConnectedWebhook(
+      env,
+      event("evt_paid_late", "invoice.paid", {
+        id: "in_cus_1_recovered",
+        amount_paid: 1000,
+        currency: "usd",
+        customer: { id: "cus_1" },
+        customer_email: EMAIL,
+        customer_name: NAME,
+      }),
+      NOW,
+    );
+    expect(paid.status).not.toBe("error");
+    const change = event("evt_sub_late", "customer.subscription.updated", {
+      id: "sub_1",
+      customer: "cus_1",
+      status: "active",
+      cancel_at_period_end: true,
+      metadata: { note: NAME },
+      items: { data: [] },
+    });
+    (change.data as { previous_attributes?: unknown }).previous_attributes = {
+      cancel_at_period_end: false,
+    };
+    expect(await processConnectedWebhook(env, change, NOW)).toEqual({
+      status: "ignored",
+      reason: "customer_deleted",
+    });
+    expect(
+      column("SELECT payload FROM webhook_events WHERE stripe_event_id LIKE 'evt_%_late'"),
+    ).toEqual(["{}", "{}"]);
+    expect(dump()).not.toContain(EMAIL);
+    expect(dump()).not.toContain(NAME);
+  });
+
+  it("a sync still writing when they were deleted does not bring them back", async () => {
+    await processConnectedWebhook(env, deleted(), NOW);
+    const { buildCustomerContextUpsert, buildDeletedCustomerContextDelete } =
+      await import("~/lib/intelligence/sync-writes.server");
+    const upsert = (stripeCustomerId: string, customerEmail: string) =>
+      buildCustomerContextUpsert(db, {
+        accountId: "a1",
+        stripeCustomerId,
+        customerEmail,
+        customerName: NAME,
+        customerSince: PAST,
+        now: NOW,
+        fields: {} as never,
+        scheduledChange: null,
+      });
+    await db.batch([
+      upsert("cus_1", EMAIL),
+      upsert("cus_kept", "kept@example.com"),
+      buildDeletedCustomerContextDelete(db, "a1"),
+    ]);
+    expect(
+      column("SELECT stripe_customer_id FROM customer_context WHERE account_id = 'a1'"),
+    ).toEqual(expect.arrayContaining(["cus_kept"]));
+    expect(dump()).not.toContain(EMAIL);
+  });
+
   it("a redelivery is a duplicate, and a customer Foxhound never met is no error", async () => {
     await processConnectedWebhook(env, deleted(), NOW);
     expect(await processConnectedWebhook(env, deleted(), NOW)).toEqual({ status: "duplicate" });
