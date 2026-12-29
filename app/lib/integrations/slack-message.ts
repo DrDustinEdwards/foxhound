@@ -6,8 +6,8 @@ export const plain = (text: string) =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
 function lines(data: EventData): string[] {
-  const { name, email } = data.customer;
-  const who = name && email ? `${name} (${email})` : (name ?? email);
+  // A name, or an address for want of one: a channel is read by more people than Foxhound is.
+  const who = data.customer.name ?? data.customer.email;
   const facts: unknown[] = [
     data.amount_text,
     data.object === "card" ? cardLine(data) : null,
@@ -24,8 +24,7 @@ function lines(data: EventData): string[] {
 
 function cardLine(data: EventData): string {
   const month = String(data.expires_month).padStart(2, "0");
-  const card = [data.brand, data.last4].filter(Boolean).join(" ");
-  return [card, `expires ${month}/${String(data.expires_year)}`].filter(Boolean).join(" ");
+  return [data.brand, `expires ${month}/${String(data.expires_year)}`].filter(Boolean).join(" ");
 }
 
 /** One event as a channel message: what happened, who and how much, and the page in Foxhound. */

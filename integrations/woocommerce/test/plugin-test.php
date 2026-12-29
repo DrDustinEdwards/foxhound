@@ -65,6 +65,9 @@ for ( $i = 1; $i < 50; $i++ ) {
 $full = foxhound_wc_metadata( $full, $order );
 $check( 'a full cart', array( count( $full ), isset( $full['gateway_id'], $full['foxhound_pay_url'], $full['foxhound_order'], $full['site_url'] ) ), array( 50, true ) );
 
+$full = array_fill_keys( range( 1, 50 ), 'x' );
+$check( 'no room at all', foxhound_wc_metadata( $full, $order ), $full );
+
 // When an order's open payments are looked for, in minutes.
 foreach ( array( 'cancelled' => 5, 'processing' => 60, 'on-hold' => 60, 'failed' => null ) as $status => $minutes ) {
 	$order = $tried();
@@ -102,7 +105,7 @@ $stripe = static function ( $method, $url, $key ) use ( &$calls ) {
 	$path    = strtok( substr( $url, strlen( 'https://api.stripe.com/v1/' ) ), '?' );
 	$calls[] = strtoupper( $method ) . " $path $key";
 	return false !== strpos( $path, 'search' )
-		? '{"object":"search_result","has_more":false,"data":[{"object":"payment_intent","id":"pi_open","status":"requires_payment_method"},{"object":"payment_intent","id":"pi_paid","status":"succeeded"},{"object":"payment_intent","id":"pi_clearing","status":"processing"}]}'
+		? '{"object":"search_result","has_more":false,"data":[{"object":"payment_intent","id":"pi_open","status":"requires_payment_method"},{"object":"payment_intent","id":"pi_bank","status":"requires_action","next_action":{"type":"use_stripe_sdk"}},{"object":"payment_intent","id":"pi_transfer","status":"requires_action","next_action":{"type":"display_bank_transfer_instructions"}},{"object":"payment_intent","id":"pi_paid","status":"succeeded"},{"object":"payment_intent","id":"pi_clearing","status":"processing"}]}'
 		: '{"object":"payment_intent","id":"pi_open","status":"canceled"}';
 };
 add_filter(
@@ -156,9 +159,9 @@ $check( 'an order still owed is left alone', $calls, array() );
 $order->update_status( 'cancelled' );
 foxhound_wc_close_payments( $order->get_id() );
 $closed = static function ( $key ) {
-	return array( "GET payment_intents/search $key", "POST payment_intents/pi_open/cancel $key" );
+	return array( "GET payment_intents/search $key", "POST payment_intents/pi_open/cancel $key", "POST payment_intents/pi_bank/cancel $key" );
 };
-$check( 'only the open payment is canceled', $calls, array_merge( $closed( 'sk_test_official' ), $closed( 'sk_test_pp' ), $closed( 'sk_test_fk' ) ) );
+$check( 'only the open payments are canceled', $calls, array_merge( $closed( 'sk_test_official' ), $closed( 'sk_test_pp' ), $closed( 'sk_test_fk' ) ) );
 $calls = array();
 $order->update_meta_data( '_fkwcs_payment_mode', 'live' );
 foxhound_wc_close_funnelkit( $order );

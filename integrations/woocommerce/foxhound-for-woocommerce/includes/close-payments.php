@@ -122,11 +122,16 @@ function foxhound_wc_search( WC_Order $order ) {
 	return 'metadata["foxhound_order"]:"' . addcslashes( $order->get_order_key(), '\\"' ) . '"';
 }
 
-/** Only a payment still waiting for a card: one that succeeded or is clearing is never touched. */
+/**
+ * Only a payment waiting for a card, or for its bank's 3D Secure page. One that succeeded or is clearing is never
+ * touched, nor is one waiting for a voucher or bank transfer, which is how an order on hold gets paid.
+ */
 function foxhound_wc_open_ids( $payments ) {
 	$ids = array();
 	foreach ( (array) $payments as $payment ) {
-		if ( isset( $payment->status, $payment->id ) && 'requires_payment_method' === $payment->status ) {
+		$status = $payment->status ?? '';
+		$next   = $payment->next_action->type ?? '';
+		if ( 'requires_payment_method' === $status || ( 'requires_action' === $status && in_array( $next, array( 'use_stripe_sdk', 'redirect_to_url' ), true ) ) ) {
 			$ids[] = $payment->id;
 		}
 	}

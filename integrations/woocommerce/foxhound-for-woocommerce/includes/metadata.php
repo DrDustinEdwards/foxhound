@@ -43,6 +43,7 @@ function foxhound_wc_metadata( $metadata, $order = null ) {
 		}
 	);
 	// The Stripe plugin's own order number and store address win where it wrote them: its webhooks may check them.
+	$own       = $metadata;
 	$metadata += array(
 		'order_id' => (string) $order->get_id(),
 		'site_url' => foxhound_wc_https( get_site_url() ),
@@ -57,6 +58,10 @@ function foxhound_wc_metadata( $metadata, $order = null ) {
 		if ( 0 === strpos( (string) $key, 'product_' ) ) {
 			unset( $metadata[ $key ] );
 		}
+	}
+	// No room: Stripe would refuse the payment.
+	if ( count( $metadata ) > FOXHOUND_WC_MAX_KEYS ) {
+		return $own;
 	}
 
 	if ( ! $order->get_meta( FOXHOUND_WC_PAYMENT_META ) ) {

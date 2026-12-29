@@ -104,7 +104,7 @@ describe("a delivery", () => {
       blocks: { text: { text: string } }[];
     };
     expect(body.blocks[0]!.text.text).toContain("|Payment failed>*");
-    expect(body.blocks[0]!.text.text).toContain("&lt;!channel&gt; &amp; co (buyer@example.test)");
+    expect(body.blocks[0]!.text.text).toContain("&lt;!channel&gt; &amp; co\n");
     expect(body.blocks[0]!.text.text).toContain("$50.00");
   });
 });

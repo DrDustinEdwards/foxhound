@@ -20,6 +20,10 @@ export const OUTCOMES: Record<string, (tool: string) => string> = {
 
 export const KIND_LABELS: Record<string, string> = { webhook: "Webhook", ...TOOL_NAMES };
 
+/** For a tool that would not let Foxhound remove itself. */
+export const removedHere = (kind: string) =>
+  `Removed. ${KIND_LABELS[kind]} may still list Foxhound: remove it in ${KIND_LABELS[kind]}'s own app settings.`;
+
 /** The buttons that connect each, as a label and the address's query. */
 export const CONNECT_LINKS = {
   slack: [["Add to Slack", ""]],

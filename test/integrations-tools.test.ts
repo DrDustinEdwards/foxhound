@@ -208,6 +208,7 @@ describe("approving Foxhound in a tool", () => {
   });
 });
 
+let said: string | undefined;
 async function change(fields: Record<string, string | string[]>) {
   const form = new FormData();
   for (const [name, value] of Object.entries(fields))
@@ -216,7 +217,8 @@ async function change(fields: Record<string, string | string[]>) {
     context: merchantContext({ accountId: "acct_1", env }),
     request: new Request(`${ORIGIN}/settings/integrations`, { method: "POST", body: form }),
     params: {},
-  } as never)) as unknown as { data: { ok: boolean } };
+  } as never)) as unknown as { data: { ok: boolean; message?: string } };
+  said = result.data.message;
   return result.data.ok;
 }
 
@@ -248,6 +250,19 @@ describe("a connection's own settings", () => {
         body: "token=xoxb-1&client_id=slack-id&client_secret=slack-shh",
       },
     ]);
+    expect(rows()).toEqual([]);
+  });
+
+  it("ends the token, and says so, when Slack keeps the app in the workspace", async () => {
+    await addTool(sqlite, { kind: "slack", externalId: "T1:C1" }, { url: HOOK, token: "xoxb-1" });
+    answers["https://slack.com/api/apps.uninstall"] = { ok: false, error: "no_permission" };
+    answers["https://slack.com/api/auth.revoke"] = { ok: true, revoked: true };
+    await change({ _action: "remove", id: "int_1" });
+    expect(said).toContain("Slack may still list Foxhound");
+    expect(sent.at(-1)).toMatchObject({
+      url: "https://slack.com/api/auth.revoke",
+      body: "token=xoxb-1",
+    });
     expect(rows()).toEqual([]);
   });
 });

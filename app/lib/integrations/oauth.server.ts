@@ -116,7 +116,10 @@ const PROVIDERS: Record<OAuthTool, Provider> = {
         client_id: SLACK_CLIENT_ID ?? "",
         client_secret: SLACK_CLIENT_SECRET ?? "",
       });
-      if (!ok) throw new Error(`Slack answered ${error}`);
+      if (ok) return;
+      // Slack's list of errors has one for a bot's token: only the workspace can take the app out. The token still ends.
+      await slackAnswer("auth.revoke", { token });
+      throw new Error(`Slack answered ${error}`);
     },
   },
   // https://developers.intercom.com/docs/build-an-integration/learn-more/authentication/setting-up-oauth
@@ -245,33 +248,37 @@ const inWorkspace = (kind: string, workspace: string) =>
     ),
   );
 
-/** Removes a connection the merchant ended, and Foxhound from the tool. */
-export async function disconnectTool(env: Env, db: Db, tool: Integration): Promise<void> {
+/** Removes a connection the merchant ended, and Foxhound from the tool. False when the tool still lists Foxhound. */
+export async function disconnectTool(env: Env, db: Db, tool: Integration): Promise<boolean> {
   await removeIntegration(db, tool.accountId, tool.id);
-  await leaveTools(env, db, [tool]);
+  return leaveTools(env, db, [tool]);
 }
 
 /** Uninstalls Foxhound from each workspace of connections already removed here, when nothing else uses it: a Slack
- *  workspace has one token for every channel. */
-export async function leaveTools(env: Env, db: Db, tools: Integration[]): Promise<void> {
+ *  workspace has one token for every channel. False when one refused. */
+export async function leaveTools(env: Env, db: Db, tools: Integration[]): Promise<boolean> {
   const workspaces = new Map(
     tools
       .filter(({ kind }) => isOAuthTool(kind))
       .map((tool) => [`${tool.kind}:${workspaceOf(tool)}`, tool]),
   );
-  await Promise.all(
+  const left = await Promise.all(
     [...workspaces.values()].map(async (tool) => {
       const kind = tool.kind as OAuthTool;
       try {
-        if ((await countRows(db, integrations, inWorkspace(kind, workspaceOf(tool)))) > 0) return;
+        if ((await countRows(db, integrations, inWorkspace(kind, workspaceOf(tool)))) > 0)
+          return true;
         const { token } = await openConfig(env, tool.sealedConfig);
         await PROVIDERS[kind].uninstall(env, token!);
+        return true;
       } catch (error) {
         // Foxhound has already let go of it; the workspace's own settings can remove the app too.
         logEvent("integration_uninstall_failed", { kind, error: errorMessage(error) });
+        return false;
       }
     }),
   );
+  return left.every(Boolean);
 }
 
 /** The tool's word that a workspace removed the app. Intercom does not sign it, and Slack can repeat it after the

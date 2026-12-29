@@ -27,6 +27,7 @@ import {
   KIND_LABELS,
   OUTCOMES,
   OWNER_ONLY,
+  removedHere,
   TOOL_NAMES,
 } from "~/lib/integrations/tool-names";
 import { EVENT_LABELS, EVENT_TYPES, isEventType, readEventTypes } from "~/lib/integrations/events";
@@ -117,8 +118,8 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (!tool) return refuse(403, "That connection is not on this account.");
 
   if (intent === "remove") {
-    await disconnectTool(env, db, tool);
-    return done({ message: "Removed." });
+    const left = await disconnectTool(env, db, tool);
+    return done({ message: left ? "Removed." : removedHere(tool.kind) });
   }
   if (intent === "set_events") {
     // A key's webhook is that tool's own, and a helpdesk is sent nothing.

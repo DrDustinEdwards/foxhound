@@ -22,12 +22,13 @@ with it: you need a Foxhound account with your Stripe account connected.
 * An unpaid order whose card was tried is marked failed, not canceled, so the shopper can still pay it.
 
 Works with WooCommerce Stripe Gateway, Payment Plugins for Stripe, and FunnelKit Stripe. Checkouts that use Stripe's
-Adaptive Pricing are not covered: those payments are made before there is an order.
+Adaptive Pricing are not covered: those payments are made before there is an order. Stripe does not offer its search to
+businesses in India, so there you stop the reminders for a canceled order in Foxhound.
 
 == External services ==
 
-The plugin sends nothing to Foxhound. It adds your store's address, the order number and the order's payment page
-address to each Stripe payment your Stripe plugin already creates, and it cancels failed Stripe payments for orders
+The plugin sends nothing to Foxhound. It adds your store's address, the order's number and key, and the address of
+its payment page to each Stripe payment your Stripe plugin already creates, and it cancels failed Stripe payments for orders
 that no longer need them, using your Stripe plugin's own connection to Stripe ([terms](https://stripe.com/legal/ssa),
 [privacy policy](https://stripe.com/privacy)).
 Foxhound reads those payments from the Stripe account you connect to it. See Foxhound's
