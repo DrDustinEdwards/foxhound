@@ -15,18 +15,21 @@ export interface ApiKeyRow {
   lastUsedAt: Date | null;
 }
 
+/** The columns of an ApiKeyRow. */
+export const LISTED_KEY = {
+  id: apiKeys.id,
+  label: apiKeys.label,
+  createdAt: apiKeys.createdAt,
+  lastUsedAt: apiKeys.lastUsedAt,
+};
+
 /**
  * Admin-scoped keys have `account_id = null` (issueMcpToken), so they never appear here.
  */
 export async function listAccountApiKeys(db: Db, accountId: string): Promise<ApiKeyRow[]> {
   const now = new Date();
   return db
-    .select({
-      id: apiKeys.id,
-      label: apiKeys.label,
-      createdAt: apiKeys.createdAt,
-      lastUsedAt: apiKeys.lastUsedAt,
-    })
+    .select(LISTED_KEY)
     .from(apiKeys)
     .where(
       and(

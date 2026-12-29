@@ -1,4 +1,4 @@
-import { formatMoney } from "@dustinedwards/site-runtime/money";
+import { formatMoney, moneyInputValue } from "@dustinedwards/site-runtime/money";
 import { and, desc, eq, inArray, isNotNull, isNull, type SQL } from "drizzle-orm";
 
 import {
@@ -16,7 +16,7 @@ import { openPath } from "~/lib/nav/open-path";
 import type { EventType } from "./events";
 
 // What a connected tool is told: the subject as it stands when the event is sent, so a customer erased in between is
-// already blank. Amounts are in the currency's minor unit, as Stripe sends them, with the same amount as text.
+// already blank. Amounts are in the currency's minor unit, as Stripe sends them, with the same amount written out.
 
 const iso = (at: Date | null) => at?.toISOString() ?? null;
 
@@ -34,6 +34,8 @@ const money = (cents: number, currency: string) => ({
   amount: cents,
   currency: currency.toLowerCase(),
   amount_text: formatMoney(cents, currency),
+  /** Whole units, for a spreadsheet: "24.00". */
+  amount_decimal: moneyInputValue(cents, currency),
 });
 
 export interface EventData {

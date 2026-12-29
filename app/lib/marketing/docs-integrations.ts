@@ -49,7 +49,7 @@ export const INTEGRATIONS_GUIDE: Omit<DocGuide, "datePublished"> = {
             { code: "timestamp" },
             ", and ",
             { code: "data" },
-            ". The data is the payment, dispute, card, or subscription as it stands when the event is sent: the amount, the customer, the Stripe ID, and a link to its page in Foxhound. Amounts are in the currency's smallest unit, as Stripe sends them.",
+            ". The data is the payment, dispute, card, or subscription as it stands when the event is sent: the amount, the customer, the Stripe ID, and a link to its page in Foxhound. Amounts are in the currency's smallest unit, as Stripe sends them, with the same amount written out.",
           ],
         },
       ],

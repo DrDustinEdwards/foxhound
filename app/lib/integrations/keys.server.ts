@@ -3,6 +3,7 @@ import { and, desc, eq, isNull } from "drizzle-orm";
 
 import { accounts, apiKeys, type Db } from "~/db";
 import { generateSecret } from "~/lib/auth/mcp-tokens";
+import { LISTED_KEY } from "~/lib/settings/api-keys.server";
 
 // An integration key opens /api/v1 and nothing else, and /api/v1 takes nothing else. It is its own kind, not an MCP
 // key, because it reads customers' full emails, which Settings promises an agent's key never does.
@@ -28,12 +29,7 @@ export async function createIntegrationKey(
 
 export function listIntegrationKeys(db: Db, accountId: string) {
   return db
-    .select({
-      id: apiKeys.id,
-      label: apiKeys.label,
-      createdAt: apiKeys.createdAt,
-      lastUsedAt: apiKeys.lastUsedAt,
-    })
+    .select(LISTED_KEY)
     .from(apiKeys)
     .where(
       and(

@@ -249,87 +249,90 @@ function KeyForm({ error }: { error?: string }) {
 
 type Owned = Extract<Route.ComponentProps["loaderData"], { owner: true }>;
 
-function Connected({ rows }: { rows: Owned["connected"] }) {
-  if (rows.length === 0) return <Empty kind="nothing-yet" flush title="Nothing connected yet." />;
+/** A table of rows with buttons at the end of each. */
+function RowsTable({
+  caption,
+  columns,
+  children,
+}: {
+  caption: string;
+  columns: string[];
+  children: ReactNode;
+}) {
   return (
-    <Table caption="Connections" captionHidden reflow>
+    <Table caption={caption} captionHidden reflow>
       <thead>
         <tr>
-          <th scope="col">Connection</th>
-          <th scope="col">Sends</th>
-          <th scope="col">Last delivery</th>
+          {columns.map((column) => (
+            <th key={column} scope="col">
+              {column}
+            </th>
+          ))}
           <th scope="col" data-num>
             Actions
           </th>
         </tr>
       </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={row.id}>
-            <th scope="row">
-              {row.label}
-              <span className="fh-line fh-soft">{KIND_LABELS[row.kind] ?? row.kind}</span>
-              {row.disabledAt ? (
-                <Pill variant="secondary">Off</Pill>
-              ) : row.failingSince ? (
-                <Pill variant="secondary">Failing</Pill>
-              ) : null}
-            </th>
-            <td data-label="Sends">
-              {row.events === null
-                ? "Nothing"
-                : row.events.length === EVENT_TYPES.length
-                  ? "Every event"
-                  : row.events.map(eventName).join(", ")}
-            </td>
-            <td data-label="Last delivery">
-              {row.events === null ? "" : when(row.lastDeliveredAt)}
-            </td>
-            <td data-label="Actions" data-num>
-              <div className="cap-cluster" data-gap="2">
-                {row.disabledAt ? (
-                  <RowAction intent="enable" id={row.id} label="Turn on" about={row.label} />
-                ) : row.events !== null ? (
-                  <RowAction intent="test" id={row.id} label="Send test" about={row.label} />
-                ) : null}
-                <RowAction intent="remove" id={row.id} label="Remove" about={row.label} />
-              </div>
-            </td>
-          </tr>
-        ))}
-      </tbody>
+      <tbody>{children}</tbody>
     </Table>
+  );
+}
+
+function Connected({ rows }: { rows: Owned["connected"] }) {
+  if (rows.length === 0) return <Empty kind="nothing-yet" flush title="Nothing connected yet." />;
+  return (
+    <RowsTable caption="Connections" columns={["Connection", "Sends", "Last delivery"]}>
+      {rows.map((row) => (
+        <tr key={row.id}>
+          <th scope="row">
+            {row.label}
+            <span className="fh-line fh-soft">{KIND_LABELS[row.kind] ?? row.kind}</span>
+            {row.disabledAt ? (
+              <Pill variant="secondary">Off</Pill>
+            ) : row.failingSince ? (
+              <Pill variant="secondary">Failing</Pill>
+            ) : null}
+          </th>
+          <td data-label="Sends">
+            {row.events === null
+              ? "Nothing"
+              : row.events.length === EVENT_TYPES.length
+                ? "Every event"
+                : row.events.map(eventName).join(", ")}
+          </td>
+          <td data-label="Last delivery">{row.events === null ? "" : when(row.lastDeliveredAt)}</td>
+          <td data-label="Actions" data-num>
+            <div className="cap-cluster" data-gap="2">
+              {row.disabledAt ? (
+                <RowAction intent="enable" id={row.id} label="Turn on" about={row.label} />
+              ) : row.events !== null ? (
+                <RowAction intent="test" id={row.id} label="Send test" about={row.label} />
+              ) : null}
+              <RowAction intent="remove" id={row.id} label="Remove" about={row.label} />
+            </div>
+          </td>
+        </tr>
+      ))}
+    </RowsTable>
   );
 }
 
 function Keys({ rows }: { rows: Owned["keys"] }) {
   return (
-    <Table caption="Integration keys" captionHidden reflow>
-      <thead>
-        <tr>
-          <th scope="col">Name</th>
-          <th scope="col">Created</th>
-          <th scope="col">Last used</th>
-          <th scope="col" data-num>
-            Actions
-          </th>
+    <RowsTable caption="Integration keys" columns={["Name", "Created", "Last used"]}>
+      {rows.map((key) => (
+        <tr key={key.id}>
+          <th scope="row">{key.label}</th>
+          <td data-label="Created">{formatDate(key.createdAt, { style: "medium" })}</td>
+          <td data-label="Last used">
+            {formatDate(key.lastUsedAt, { style: "medium" }) ?? "Never"}
+          </td>
+          <td data-label="Actions" data-num>
+            <RowAction intent="revoke_key" id={key.id} label="Revoke" about={key.label ?? ""} />
+          </td>
         </tr>
-      </thead>
-      <tbody>
-        {rows.map((key) => (
-          <tr key={key.id}>
-            <th scope="row">{key.label}</th>
-            <td data-label="Created">{formatDate(key.createdAt, { style: "medium" })}</td>
-            <td data-label="Last used">
-              {formatDate(key.lastUsedAt, { style: "medium" }) ?? "Never"}
-            </td>
-            <td data-label="Actions" data-num>
-              <RowAction intent="revoke_key" id={key.id} label="Revoke" about={key.label ?? ""} />
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </Table>
+      ))}
+    </RowsTable>
   );
 }
 
@@ -343,32 +346,19 @@ function deliveryStatus(row: Owned["deliveries"][number]): string {
 
 function Deliveries({ rows }: { rows: Owned["deliveries"] }) {
   return (
-    <Table caption="Recent deliveries" captionHidden reflow>
-      <thead>
-        <tr>
-          <th scope="col">Time</th>
-          <th scope="col">Event</th>
-          <th scope="col">Connection</th>
-          <th scope="col">Result</th>
-          <th scope="col" data-num>
-            Actions
-          </th>
+    <RowsTable caption="Recent deliveries" columns={["Time", "Event", "Connection", "Result"]}>
+      {rows.map((row) => (
+        <tr key={row.id}>
+          <th scope="row">{when(row.occurredAt)}</th>
+          <td data-label="Event">{eventName(row.type)}</td>
+          <td data-label="Connection">{row.label}</td>
+          <td data-label="Result">{deliveryStatus(row)}</td>
+          <td data-label="Actions" data-num>
+            <RowAction intent="resend" id={row.id} label="Resend" about={eventName(row.type)} />
+          </td>
         </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={row.id}>
-            <th scope="row">{when(row.occurredAt)}</th>
-            <td data-label="Event">{eventName(row.type)}</td>
-            <td data-label="Connection">{row.label}</td>
-            <td data-label="Result">{deliveryStatus(row)}</td>
-            <td data-label="Actions" data-num>
-              <RowAction intent="resend" id={row.id} label="Resend" about={eventName(row.type)} />
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </Table>
+      ))}
+    </RowsTable>
   );
 }
 
