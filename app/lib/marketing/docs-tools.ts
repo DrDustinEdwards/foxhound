@@ -246,7 +246,7 @@ const ZAPIER_GUIDE: Guide = {
 };
 
 export const TOOL_GUIDES: Guide[] = [
-  SLACK_GUIDE,
+  ...(LISTED.slack ? [SLACK_GUIDE] : []),
   HELPDESKS_GUIDE,
   ...(LISTED.zapier ? [ZAPIER_GUIDE] : []),
 ];

@@ -70,25 +70,39 @@ describe("a later payment on the store", () => {
     expect((await payments(db))[0].status).toBe("active");
   });
 
-  it("an order more than three days on is a new purchase", async () => {
+  it("while the emails are still going out, days later: they stop", async () => {
     const db = await seed();
     pis.pi_1 = { status: "requires_payment_method", metadata: order("1001") };
     await failed("pi_1", { receipt_email: "buyer@example.com" });
-    const at = NOW_S + 4 * 86_400;
-    pis.pi_2 = { status: "succeeded", amount: 1800, metadata: order("1002") };
-    const event = piEvent(
-      "succeeded",
-      "pi_2",
-      {
-        amount: 1800,
-        amount_received: 1800,
-        receipt_email: "buyer@example.com",
-        created: at,
-        metadata: order("1002"),
-      },
-      at,
-    );
+    pis.pi_2 = { status: "succeeded", metadata: order("1002") };
+    const at = NOW_S + 5 * 86_400;
+    const paid = {
+      amount: 1000,
+      amount_received: 1000,
+      receipt_email: "buyer@example.com",
+      created: at,
+      metadata: order("1002"),
+    };
+    const event = piEvent("succeeded", "pi_2", paid, at);
     await processConnectedWebhook({} as Env, event, new Date(at * 1000));
+    expect((await payments(db))[0].status).toBe("cancelled");
+  });
+
+  it("for under half as much is another purchase: the emails go on", async () => {
+    const db = await seed();
+    pis.pi_1 = { status: "requires_payment_method", metadata: order("1001") };
+    await failed("pi_1", { receipt_email: "buyer@example.com" });
+    pis.pi_2 = { status: "succeeded", billingEmail: "buyer@example.com" };
+    const paid = {
+      amount: 999,
+      amount_received: 999,
+      created: NOW_S + 500,
+      metadata: order("1002"),
+    };
+    expect(await paidLater("pi_2", paid)).toEqual({
+      status: "ignored",
+      reason: "no_failed_payment",
+    });
     expect((await payments(db))[0].status).toBe("active");
   });
 });

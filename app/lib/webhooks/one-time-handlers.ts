@@ -37,7 +37,7 @@ import {
   findOneTimeByPaymentIntent,
   findPayerOneTimes,
   findSameAmountOneTimes,
-  openOneTimeAmounts,
+  hasOpenOneTime,
   pickSamePurchase,
 } from "./one-time-lookups";
 import { buildOneTimeEmailCaps } from "./one-time-caps";
@@ -218,11 +218,11 @@ export async function handleOneTimePaid(
   // Throws on a Stripe failure: claiming it unread could leave a paid customer in an email sequence.
   const readPayment = () => readOneTimePayment(env, connectionId, intent.paymentIntentId);
   // A store names no email on the payment itself unless it has Stripe send receipts, and a guest's next order is a new
-  // Stripe customer. Read only while the account has a failure open, so the cost guard holds.
+  // Stripe customer. Read only while this Stripe account has a failure open, so the cost guard holds.
   const early =
     intent.order &&
     !intent.customerEmail &&
-    (candidates.length > 0 || (await openOneTimeAmounts(env, accountId)).size > 0)
+    (await hasOpenOneTime(env, { accountId, connectionId }))
       ? await readPayment()
       : null;
   const ofPayer = intent.order

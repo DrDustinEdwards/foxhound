@@ -132,6 +132,24 @@ export function amountKey(amountCents: number, currency: string): string {
   return `${amountCents}:${currency.toLowerCase()}`;
 }
 
+export async function hasOpenOneTime(
+  env: Env,
+  where: { accountId: string; connectionId: string },
+): Promise<boolean> {
+  const rows = await getDb(env)
+    .select({ id: failedPayments.id })
+    .from(failedPayments)
+    .where(
+      oneTimeOf(
+        where.accountId,
+        eq(failedPayments.stripeConnectionId, where.connectionId),
+        stillOwed,
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
 /** As amountKey keys. */
 export async function openOneTimeAmounts(env: Env, accountId: string): Promise<Set<string>> {
   const rows = await getDb(env)
