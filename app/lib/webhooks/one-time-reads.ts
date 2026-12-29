@@ -294,6 +294,8 @@ export async function findSettlingPayment(
   for (const paymentIntent of page.data) {
     if (paymentIntent.id === failure.paymentIntentId || paymentIntent.status !== "succeeded")
       continue;
+    // Paid and since given back in full settles nothing.
+    if (expandedCharge(paymentIntent)?.refunded) continue;
     if (
       amountKey(paidCents(paymentIntent), paymentIntent.currency) !==
       amountKey(failure.amountCents, failure.currency)
