@@ -119,6 +119,10 @@
       "budget_bytes": 219800,
       "reason": "product console page, open to visitors in the read-only demo"
     },
+    "routes/app/settings/integrations": {
+      "budget_bytes": 235300,
+      "reason": "product console page, open to visitors in the read-only demo"
+    },
     "routes/app/settings/notifications": {
       "budget_bytes": 237500,
       "reason": "product console page, open to visitors in the read-only demo"

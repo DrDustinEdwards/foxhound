@@ -38,6 +38,7 @@ export const SETTINGS_HUB_ENTRIES: SettingsHubEntry[] = [
   { to: "/settings/audit", label: "Audit" },
   { to: "/settings/notifications", label: "Notifications and Alerts" },
   { to: "/settings/team", label: "Team" },
+  { to: "/settings/integrations", label: "Integrations" },
   { to: "/settings/api-keys", label: "API Keys" },
   { to: "/settings/account", label: "My Account" },
 ];

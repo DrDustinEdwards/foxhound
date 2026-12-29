@@ -5,7 +5,7 @@
 // Stripe connections, and a Stripe user of one must not read another's.
 
 import { inList } from "@dustinedwards/site-runtime/d1";
-import { and, desc, eq, gte, isNull, or, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import { disputes, failedPayments, recoveredPayments, stripeConnections, type Db } from "~/db";
@@ -49,10 +49,11 @@ const PANEL_ROWS = 10;
 
 const iso = (at: Date | null) => (at ? at.toISOString() : null);
 
-/** Whose rows a signed caller reads: one Stripe connection, on the Foxhound account that holds it. */
+/** Whose rows a caller reads: one Stripe connection on the Foxhound account that holds it, or with no connection the
+ *  whole account (a helpdesk the owner connected, integrations/customer.server.ts). */
 export interface PanelScope {
   accountId: string;
-  connectionId: string;
+  connectionId: string | null;
   /** True when this is the only connection the account has ever had. A row with no connection on record can then
    *  only be this connection's. With more than one it could be any of theirs, so no app caller is shown it. */
   sole: boolean;
@@ -73,11 +74,17 @@ export async function panelScope(
 
 /** Whether a row recorded against `connectionId` is the scope's to read. */
 const inScope = (scope: PanelScope, connectionId: string | null) =>
-  connectionId === scope.connectionId || (connectionId === null && scope.sole);
+  scope.connectionId === null ||
+  connectionId === scope.connectionId ||
+  (connectionId === null && scope.sole);
 
 /** inScope as a condition on a table's stripe_connection_id column. */
-const ofConnection = (column: SQLiteColumn, scope: PanelScope): SQL =>
-  scope.sole ? or(eq(column, scope.connectionId), isNull(column))! : eq(column, scope.connectionId);
+const ofConnection = (column: SQLiteColumn, scope: PanelScope): SQL | undefined =>
+  scope.connectionId === null
+    ? undefined
+    : scope.sole
+      ? or(eq(column, scope.connectionId), isNull(column))!
+      : eq(column, scope.connectionId);
 
 const scopedFailures = (scope: PanelScope, ...where: SQL[]) =>
   and(
@@ -327,6 +334,21 @@ export async function customerPanel(
   const [recoveries, found] = await Promise.all([
     recoveriesWhere(db, scope, eq(failedPayments.stripeCustomerId, customerId), PANEL_ROWS),
     disputesWhere(db, scope, eq(disputes.stripeCustomerId, customerId)),
+  ]);
+  return { recoveries, disputes: found };
+}
+
+/** The same for whoever has this email address, across the whole account. */
+export async function emailPanel(
+  db: Db,
+  accountId: string,
+  email: string,
+): Promise<{ recoveries: PanelRecovery[]; disputes: PanelDispute[] }> {
+  const scope: PanelScope = { accountId, connectionId: null, sole: false };
+  const has = (column: SQLiteColumn) => eq(sql`lower(${column})`, email.trim().toLowerCase());
+  const [recoveries, found] = await Promise.all([
+    recoveriesWhere(db, scope, has(failedPayments.customerEmail), PANEL_ROWS),
+    disputesWhere(db, scope, has(disputes.customerEmail)),
   ]);
   return { recoveries, disputes: found };
 }

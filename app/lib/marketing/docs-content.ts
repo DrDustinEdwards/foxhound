@@ -1,10 +1,12 @@
-// The five docs guides behind /docs/:slug. Every sentence must be true of the engine as built; figures come from
+// The docs guides behind /docs/:slug. Every sentence must be true of the engine as built; figures come from
 // its constants, not retyped.
 import type { DocWidgetName } from "~/components/docs/doc-widgets";
 import { PLATFORM_GUIDE } from "~/lib/marketing/docs-platform";
 import { AUDIT_GUIDE } from "~/lib/marketing/docs-audit";
 import { RECOVERY_GUIDE } from "~/lib/marketing/docs-recovery";
 import { DISPUTES_GUIDE } from "~/lib/marketing/docs-disputes";
+import { INTEGRATIONS_GUIDE } from "~/lib/marketing/docs-integrations";
+import { TOOL_GUIDES } from "~/lib/marketing/docs-tools";
 import { INTELLIGENCE_GUIDE } from "~/lib/marketing/docs-intelligence";
 
 // The block vocabulary. A plain string is a paragraph; anything richer is a tagged object.
@@ -51,7 +53,9 @@ export const DOC_GUIDES: DocGuide[] = [
   RECOVERY_GUIDE,
   DISPUTES_GUIDE,
   INTELLIGENCE_GUIDE,
-].map((g) => ({ ...g, datePublished: DOCS_FIRST_PUBLISHED }));
+]
+  .map((g) => ({ ...g, datePublished: DOCS_FIRST_PUBLISHED }))
+  .concat([INTEGRATIONS_GUIDE, ...TOOL_GUIDES].map((g) => ({ ...g, datePublished: "2026-12-29" })));
 
 export function getDocGuide(slug: string): DocGuide | undefined {
   return DOC_GUIDES.find((g) => g.slug === slug);

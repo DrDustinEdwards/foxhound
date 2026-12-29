@@ -7,7 +7,7 @@ governed by `SCHEMA.md` in Capsid (namespace `foxhound`).
 
 | Path                    | What                                                                                                                                                          |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app/db/schema/`        | The Drizzle SQLite schema, one file per area (56 tables; Better Auth's 6 more are in `app/db/auth-schema.ts`, 62 in all). Single source of table definitions. |
+| `app/db/schema/`        | The Drizzle SQLite schema, one file per area (59 tables; Better Auth's 6 more are in `app/db/auth-schema.ts`, 65 in all). Single source of table definitions. |
 | `app/db/client.ts`      | `getDb(env)` -> typed Drizzle client bound to the `DB` D1 binding.                                                                                            |
 | `app/db/scope.ts`       | Account-scoping helpers (`byAccount`, `byAccountActive`).                                                                                                     |
 | `app/db/billable.ts`    | THE billable-recovery predicate (`getBillableRecoveries`). No phase reimplements it.                                                                          |
@@ -28,6 +28,13 @@ governed by `SCHEMA.md` in Capsid (namespace `foxhound`).
   dispute state, billing line-item type, engagement event type). Legacy text columns
   whose value sets were not probed stay plain `text`.
 - Every tenant table has `account_id` + an index.
+
+## Event triggers
+
+`0121_integrations.sql` puts triggers on `failed_payments`, `recovered_payments`, `recovery_steps`, `disputes`,
+`expiring_card_alerts`, and `win_back_sequences`. They write `account_events` for connected tools (`app/lib/integrations/`).
+drizzle-kit does not know about them: a migration that rebuilds one of these tables drops its triggers and must create
+them again. `test/integrations-events.test.ts` fires every one.
 
 ## Migrations
 

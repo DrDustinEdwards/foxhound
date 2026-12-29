@@ -1,6 +1,7 @@
 import { privacyPolicy } from "@drdustinedwards/site-helpers/privacy";
 import { BUSINESS_ADDRESS } from "@dustinedwards/site-runtime/business";
 import {
+  RETENTION_ACCOUNT_EVENTS_DAYS,
   RETENTION_AI_CALLS_DAYS,
   RETENTION_DISPUTE_FILES_DAYS,
   RETENTION_EMAIL_SENDS_DAYS,
@@ -22,7 +23,7 @@ export const policy = privacyPolicy({
   site: "Foxhound",
   host: "foxhoundapp.com",
   email: SUPPORT_EMAIL,
-  updated: "2026-12-28",
+  updated: "2026-12-29",
   operator: LEGAL_NAME,
   address: BUSINESS_ADDRESS,
   // cloudflare.config.ts: logs on every request, traces one in ten.
@@ -64,7 +65,7 @@ export const policy = privacyPolicy({
       id: "evidence-extension",
       title: "The Foxhound Browser Extension",
       blocks: [
-        "The Foxhound extension for Chrome and Edge takes a picture of the page you are on when you click its icon or press its shortcut. It reads no other page. The picture shows what is on that page, which can include an email or a chat with a customer.",
+        "The Foxhound extension for Chrome, Edge, and Firefox takes a picture of the page you are on when you click its icon or press its shortcut. It reads no other page. The picture shows what is on that page, which can include an email or a chat with a customer.",
         "It keeps the picture until you remove it, and saving replaces it with the version you cropped and covered. It also keeps the page title, the page address without the part after a question mark or a number sign, the time, and your note. For a dispute you open from Foxhound, it keeps the customer name, amount, reason, and deadline. For a dispute you add yourself, it keeps the reason, the name, the date, and the cover letter you type.",
         "All of this stays in your browser on your computer. Foxhound receives a file only when you add it to a dispute. The extension keeps that file until Foxhound has it. From then on it is dispute evidence, and this page says how long Foxhound keeps it.",
         "“Remove” deletes a picture from your computer, even after Foxhound has the file. “Remove dispute” deletes a dispute with its pictures and files from your computer. Neither one removes a file from Foxhound. Removing the extension deletes everything it kept.",
@@ -83,6 +84,7 @@ export const policy = privacyPolicy({
       title: "Apps You Connect",
       blocks: [
         "When you connect an AI app such as Claude to Foxhound, or give it an API key, the app receives what it asks for from that account: payments, disputes, invoices, settings, and reports. Foxhound leaves out your customers’ names and your payment notes, and masks your customers’ email addresses. What the app does with it is covered by its maker’s own privacy policy. You can revoke it under Settings and API keys.",
+        "When you connect another tool under Settings and Integrations, such as a webhook, Zapier, Slack, or your helpdesk, Foxhound sends it what you chose: payments, disputes, and expiring cards, with your customers’ names and email addresses. It stops when you remove the connection.",
       ],
     },
     {
@@ -127,7 +129,7 @@ export const policy = privacyPolicy({
     ...(name === "Stripe" ? { policy: "https://stripe.com/privacy" } : {}),
   })),
   retention: [
-    `Email opens and clicks: ${RETENTION_ENGAGEMENT_DAYS} days. Records of the emails Foxhound sent: ${RETENTION_EMAIL_SENDS_DAYS} days. Stripe event logs: ${RETENTION_WEBHOOK_EVENTS_DAYS} days. Records of AI calls: ${RETENTION_AI_CALLS_DAYS} days.`,
+    `Email opens and clicks: ${RETENTION_ENGAGEMENT_DAYS} days. Records of the emails Foxhound sent: ${RETENTION_EMAIL_SENDS_DAYS} days. Stripe event logs: ${RETENTION_WEBHOOK_EVENTS_DAYS} days. Records of AI calls: ${RETENTION_AI_CALLS_DAYS} days. Records of events sent to tools you connect: ${RETENTION_ACCOUNT_EVENTS_DAYS} days.`,
     `Files you upload as dispute evidence: ${RETENTION_DISPUTE_FILES_DAYS} days after the dispute closes, or when you delete your account. Stripe keeps its own copy of what it was sent.`,
     "Your account information: while the account is open. When you delete it, Foxhound deletes your login and personal data and, for each account you own, your customers’ names and email addresses. It keeps the amounts, dates, and Stripe IDs of the payments it recovered and the disputes it billed, because its fees are billed on them.",
   ],

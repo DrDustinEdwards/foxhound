@@ -1,0 +1,14 @@
+{
+  "app": {
+    "name": "Foxhound",
+    "short_description": "See a customer's failed payments and disputes beside their ticket",
+    "long_description": "Foxhound recovers failed Stripe payments and answers disputes. This app shows what it knows about the person who wrote the ticket, so an agent can answer a billing question without opening Stripe.  \n\n### What it shows  \n\n* Failed payments, and whether each was recovered  \n* Disputes, and the date a response is due  \n* A card about to expire  \n* A link to each one in Foxhound  \n\nIt only reads. It cannot charge a card, email a customer, or answer a dispute.  \n\n### What it uses  \n\nThe app sends the ticket requester's email address to Foxhound to find their payments. Foxhound does not store it or anything else from Zendesk. See the [privacy policy](https://foxhoundapp.com/privacy).  \n\nYou need a [Foxhound](https://foxhoundapp.com/?via=zendesk) account connected to Stripe.",
+    "installation_instructions": "1. In Foxhound, open [Settings, Integrations](https://foxhoundapp.com/settings/integrations) as the account owner.  \n2. Choose **Create key**, name it Zendesk, and copy the key. It is shown once.  \n3. Paste it as the **Integration key** here, and install.  \n4. Open a ticket. Foxhound is in the apps panel on the right.",
+    "parameters": {
+      "key": {
+        "label": "Integration key",
+        "helpText": "From Foxhound, Settings, Integrations. It starts with fox_api_."
+      }
+    }
+  }
+}

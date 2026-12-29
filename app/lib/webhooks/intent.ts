@@ -44,7 +44,7 @@ export type WebhookIntent =
     }
   | {
       /** Recovers a failed one-time payment when it is the same PaymentIntent, or the same customer paying the same
-       *  amount another way. */
+       *  order or amount another way. */
       kind: "one_time_paid";
       paymentIntentId: string;
       customerId: string | null;

@@ -1,0 +1,17 @@
+{
+  "name": "foxhound-zapier",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Foxhound's Zapier integration. It calls the Worker's /api/v1 (app/lib/integrations/api.server.ts).",
+  "type": "commonjs",
+  "main": "index.js",
+  "scripts": {
+    "zapier": "npx --yes --ignore-scripts --package=zapier-platform-cli@19.4.0 zapier-platform"
+  },
+  "dependencies": {
+    "zapier-platform-core": "19.4.0"
+  },
+  "overrides": {
+    "semver@7.7.2": "7.8.6"
+  }
+}

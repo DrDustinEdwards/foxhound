@@ -7,6 +7,7 @@ import {
   foreignKeyViolations,
   seedBoth,
 } from "./helpers/account-deletion";
+import { ENCRYPTION } from "./helpers/integrations";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import * as schema from "~/db/schema";
@@ -14,6 +15,7 @@ import { user } from "~/db/auth-schema";
 import { accountDeletionHooks } from "~/lib/auth/delete-account.server";
 import { ownedAccountNames } from "~/lib/auth/deletion-copy";
 import { listMemberships } from "~/lib/auth/account";
+import { encryptToken } from "~/lib/stripe/encryption";
 
 describe("account deletion: the fee survives", () => {
   it("the fee for the account computes to the same amount after deletion as before", async () => {
@@ -164,7 +166,7 @@ describe("account deletion: scope", () => {
       .where(eq(schema.accounts.id, other.accountId));
 
     const result = await deleteUserAccountLocal(db, "user_teammate", NOW);
-    expect(result).toEqual({ status: "deleted", accountIds: [], liveConnections: [] });
+    expect(result).toEqual({ status: "deleted", accountIds: [], liveConnections: [], tools: [] });
 
     expect(await db.select().from(user).where(eq(user.id, "user_teammate"))).toEqual([]);
     expect(
@@ -234,6 +236,37 @@ describe("account deletion: what the person is told and what an admin can retry"
     } finally {
       spy.mockRestore();
     }
+  });
+
+  it("removes Foxhound from the person's Slack once the user is gone", async () => {
+    const { me } = await seedBoth();
+    // Two channels of one workspace, which is left once.
+    for (const channel of ["C1", "C2"])
+      await db.insert(schema.integrations).values({
+        accountId: me.accountId,
+        kind: "slack",
+        label: "#billing",
+        externalId: `T1:${channel}`,
+        sealedConfig: await encryptToken(ENCRYPTION, JSON.stringify({ token: "xoxb-1" })),
+        createdAt: OLD,
+      });
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      asked.push(`${url} ${String(init.body)}`);
+      return Response.json({ ok: true });
+    });
+    const hooks = accountDeletionHooks(ENCRYPTION, { deauthorize: async () => ({ ok: true }) });
+    try {
+      await hooks.beforeDelete({ id: me.userId });
+      await db.delete(user).where(eq(user.id, me.userId));
+      expect(asked).toEqual([]);
+      await hooks.afterDelete({ id: me.userId });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(asked).toEqual([
+      "https://slack.com/api/apps.uninstall token=xoxb-1&client_id=&client_secret=",
+    ]);
   });
 
   it("the owned-account list names only accounts the person owns", async () => {

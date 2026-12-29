@@ -1,0 +1,25 @@
+/* Zendesk's own text and link colors, so the card reads as part of the ticket. */
+body {
+  margin: 0;
+  font:
+    14px/20px system-ui,
+    sans-serif;
+  color: #2f3941;
+}
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+li + li {
+  margin-top: 12px;
+}
+a {
+  color: #1f73b7;
+}
+small {
+  display: block;
+  font-size: 12px;
+  line-height: 16px;
+  color: #68737d;
+}

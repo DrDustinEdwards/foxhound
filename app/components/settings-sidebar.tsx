@@ -8,6 +8,7 @@ import {
   iconPlug,
   iconScanSearch,
   iconShield,
+  iconWebhook,
 } from "capsomer/react/icons";
 
 // The settings sub-nav. On a settings page the app shell's left menu shows these rows in place of
@@ -48,6 +49,7 @@ export const SETTINGS_NAV_GROUPS: SettingsNavGroup[] = [
     label: "Workspace",
     items: [
       { to: "/settings/team", label: "Team", icon: iconPeople },
+      { to: "/settings/integrations", label: "Integrations", icon: iconWebhook },
       { to: "/settings/api-keys", label: "API Keys", icon: iconKey },
     ],
   },

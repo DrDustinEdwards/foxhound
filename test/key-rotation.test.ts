@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { stripeConnections, accounts } from "~/db/schema";
+import { stripeConnections, accounts, integrations } from "~/db/schema";
 import { decryptToken, encryptToken, keyIdOf } from "~/lib/stripe/encryption";
 import {
   reencryptConnectionTokens,
   reencryptDkimKeys,
+  reencryptIntegrations,
   reencryptSlackWebhooks,
 } from "~/lib/stripe/key-rotation.server";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
+import { addTool } from "./helpers/integrations";
 import { addAccount, addConnection } from "./helpers/seed";
 
 // The ciphertext carries a key id so a rotation can tell which key encrypted a value.
@@ -24,6 +26,16 @@ const envRotated = {
 } as unknown as Env;
 
 describe("key rotation re-encrypts stored secrets", () => {
+  it("moves a connected tool's sealed address and secret", async () => {
+    const { sqlite, db } = createInMemoryDb();
+    addAccount(sqlite);
+    await addTool(sqlite, { sealedConfig: await encryptToken(envA, "config") });
+    expect(await reencryptIntegrations(envRotated, db)).toMatchObject({ scanned: 1, rewritten: 1 });
+    const [row] = await db.select().from(integrations);
+    expect(keyIdOf(row!.sealedConfig)).toBe("k2");
+    expect(await decryptToken(envRotated, row!.sealedConfig)).toBe("config");
+  });
+
   /** A connection row holding whatever ciphertext the test wants. */
   function seed(
     sqlite: ReturnType<typeof createInMemoryDb>["sqlite"],

@@ -4,11 +4,14 @@ import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core";
 
 import type { Db } from "~/db";
 import {
+  accountEvents,
   adminApiCalls,
   aiCalls,
   aiCallsMonthly,
+  changedRows,
   emailSends,
   engagementEvents,
+  eventDeliveries,
   getDb,
   healthScoreHistory,
   predictions,
@@ -16,6 +19,7 @@ import {
 } from "~/db";
 import {
   DAY_MS,
+  RETENTION_ACCOUNT_EVENTS_DAYS,
   RETENTION_ADMIN_API_CALLS_DAYS,
   RETENTION_AI_CALLS_DAYS,
   RETENTION_EMAIL_SENDS_DAYS,
@@ -110,6 +114,20 @@ export const sweepWebhookEvents = sweepOlderThan(
   webhookEvents.receivedAt,
   RETENTION_WEBHOOK_EVENTS_DAYS,
 );
+/** Deliveries first: each points at its event. */
+export async function sweepAccountEvents(env: Env): Promise<CronJobResult> {
+  const db = getDb(env);
+  const old = lt(accountEvents.occurredAt, cutoffFor(RETENTION_ACCOUNT_EVENTS_DAYS, Date.now()));
+  await db
+    .delete(eventDeliveries)
+    .where(
+      inArray(
+        eventDeliveries.eventId,
+        db.select({ id: accountEvents.id }).from(accountEvents).where(old),
+      ),
+    );
+  return { rowsProcessed: changedRows(await db.delete(accountEvents).where(old)) };
+}
 export const sweepHealthScoreHistory = sweepOlderThan(
   healthScoreHistory,
   healthScoreHistory.id,

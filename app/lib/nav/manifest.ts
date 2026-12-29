@@ -72,6 +72,7 @@ export const PLATFORM_LINKS: ProductNavLink[] = [
   { label: "Audit Settings", to: "/settings/audit" },
   { label: "Audit History", to: "/audit/dashboard" },
   { label: "Email Settings", to: "/settings/email" },
+  { label: "Integrations", to: "/settings/integrations" },
   { label: "API Keys", to: "/settings/api-keys" },
   { label: "Brand Voice", to: "/settings/brand-voice" },
   { label: "Notifications", to: "/settings/notifications" },

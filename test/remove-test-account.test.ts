@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
+import { addTool, ENCRYPTION } from "./helpers/integrations";
 
 // Removing one test account: only its owner, only an account a test install made (billing exempt, every Stripe
 // connection a test-mode app install, never billed), and nothing of any other account changes.
@@ -98,8 +99,18 @@ describe("removing a test account", () => {
     );
     appUser.run("au_test_a", "test_a", "usr_a", "acct_stripe_test_a_0");
     appUser.run("au_test_b", "test_b", "usr_b", "acct_stripe_test_b_0");
+    await addTool(
+      sqlite,
+      { accountId: "test_a", kind: "slack", externalId: "T1:C1" },
+      { token: "xoxb-1" },
+    );
+    Object.assign(env, ENCRYPTION);
+    const left = vi.fn(async (_url: string) => Response.json({ ok: true }));
+    vi.stubGlobal("fetch", left);
     const before = rowsOutside("test_a");
     expect(await remove("user_1", "test_a")).toEqual({ status: "removed" });
+    vi.unstubAllGlobals();
+    expect(left.mock.calls.map(([url]) => url)).toEqual(["https://slack.com/api/apps.uninstall"]);
     // The Stripe App sign-ins linked to the removed account go; another account's stay.
     expect(sqlite.prepare("SELECT id FROM stripe_app_users ORDER BY id").all()).toEqual([
       { id: "au_test_b" },

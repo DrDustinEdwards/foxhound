@@ -1,0 +1,3 @@
+{
+  "includeInBuild": ["node_modules/.*/require\\.mjs$"]
+}

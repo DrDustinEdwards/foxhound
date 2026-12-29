@@ -1,0 +1,38 @@
+name: WooCommerce plugin
+
+on:
+  pull_request:
+    paths:
+      - "integrations/woocommerce/**"
+      - ".github/workflows/woocommerce.yml"
+  # The Stripe plugins it hooks into change on their own schedule.
+  schedule:
+    - cron: "41 7 * * 2"
+  workflow_dispatch:
+
+concurrency:
+  group: woocommerce-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  plugin:
+    name: plugin in WordPress
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - name: Run the plugin with WooCommerce and the three Stripe plugins
+        working-directory: integrations/woocommerce
+        run: >-
+          npx --yes @wp-playground/cli@3.1.73 run-blueprint
+          --blueprint=test/blueprint.json
+          --mount=./test:/foxhound-test
+          --mount=./foxhound-for-woocommerce:/wordpress/wp-content/plugins/foxhound-for-woocommerce

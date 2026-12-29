@@ -67,7 +67,7 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
           items: [
             "Foxhound sends three emails. They go out about 1 hour, 3 days, and 7 days after the failure. It never retries a one-time payment.",
             "The first email waits an hour because most people try another card on the spot.",
-            "Nothing is sent when the customer has since paid the same amount another way. That payment is recorded as recovered.",
+            "Nothing is sent when the customer has since paid the same amount another way. That payment is recorded as recovered. A shopper who pays for a new order on the same WooCommerce store, for at least half as much, gets no more emails about the first one, and nothing is charged for it.",
             "Recovery stops when you cancel the payment.",
             "A failure can be more than a week old when Foxhound first sees it. History read when you install is one example. That failure shows in the dashboard and is not emailed.",
             "A payment with no customer email on it shows as not recoverable by email. Nothing is sent.",
