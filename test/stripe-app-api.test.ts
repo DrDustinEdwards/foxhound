@@ -654,6 +654,10 @@ describe("the gateway", () => {
     // Reading a dispute does not sign its approval, or another dispute's read.
     expect(await send("approve", { dispute_id: "d_1" }, forDispute)).toBe(401);
     expect(await send("dispute", { dispute_id: "d_other" }, forDispute)).toBe(401);
+    // Nor one named beside the signed id, where the handler would read the unsigned one.
+    expect(await send("dispute", { object_id: "d_1", dispute_id: "d_other" }, forDispute)).toBe(
+      400,
+    );
     const forInvoice = await signed(caller, SECRET, "invoice", "in_1");
     expect(await send("invoice", { object_id: "in_2" }, forInvoice)).toBe(401);
     expect(await send("summary", {}, forInvoice)).toBe(401);

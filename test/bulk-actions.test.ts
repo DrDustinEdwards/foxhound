@@ -204,6 +204,15 @@ describe("bulk actions: a mixed selection is answered payment by payment", () =>
     ]);
   });
 
+  it("a payment whose action throws is its own failed row, and the rest are still answered", async () => {
+    const { sqlite, db } = seed(MIXED);
+    const out = await run(sqlite, db, "trigger", ["fp_step", "fp_recovered"]);
+    expect(results(out)).toEqual([
+      { id: "fp_step", ok: false, reason: "unexpected", detail: null },
+      expect.objectContaining({ id: "fp_recovered", reason: "not_active" }),
+    ]);
+  });
+
   it("submitting the same id twice does it once, not twice", async () => {
     const { sqlite, db } = seed(MIXED);
     const keys: string[] = [];

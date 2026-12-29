@@ -203,6 +203,22 @@ describe("the claim", () => {
     expect(await pendingClaim(env, live)).not.toBeNull();
   });
 
+  it("does not join an owner's other account when the one they asked for is gone from their list", async () => {
+    addAccount(sqlite, { id: "a0", name: "Earlier" });
+    sqlite
+      .prepare(
+        "INSERT INTO account_members (id, account_id, user_id, role, status, created_at) VALUES ('m0', 'a0', 'u_owner', 'owner', 'active', 500)",
+      )
+      .run();
+    await requestLink(env, "u_owner", "a1", live, SEALED);
+    sqlite.prepare("DELETE FROM account_members WHERE id = 'm1'").run();
+    expect(await confirmLink(env, live, CONFIRMER)).toMatchObject({
+      ok: false,
+      plan: { kind: "join", accountId: "a0" },
+    });
+    expect(sqlite.prepare("SELECT count(*) AS n FROM stripe_connections").get()).toEqual({ n: 0 });
+  });
+
   it("reports another account's live attachment as held elsewhere, and keeps the claim to retry", async () => {
     await requestLink(env, "u_owner", "a1", live, SEALED);
     // Another account attaches the Stripe account after the claim was made.
