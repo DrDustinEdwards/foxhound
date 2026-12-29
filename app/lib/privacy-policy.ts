@@ -6,6 +6,7 @@ import {
   RETENTION_DISPUTE_FILES_DAYS,
   RETENTION_EMAIL_SENDS_DAYS,
   RETENTION_ENGAGEMENT_DAYS,
+  RETENTION_MCP_CALLS_DAYS,
   RETENTION_PAGE_404_DAILY_DAYS,
   RETENTION_WEBHOOK_EVENTS_DAYS,
   SUPPORT_EMAIL,
@@ -129,7 +130,7 @@ export const policy = privacyPolicy({
     ...(name === "Stripe" ? { policy: "https://stripe.com/privacy" } : {}),
   })),
   retention: [
-    `Email opens and clicks: ${RETENTION_ENGAGEMENT_DAYS} days. Records of the emails Foxhound sent: ${RETENTION_EMAIL_SENDS_DAYS} days. Stripe event logs: ${RETENTION_WEBHOOK_EVENTS_DAYS} days. Records of AI calls: ${RETENTION_AI_CALLS_DAYS} days. Records of events sent to tools you connect: ${RETENTION_ACCOUNT_EVENTS_DAYS} days.`,
+    `Email opens and clicks: ${RETENTION_ENGAGEMENT_DAYS} days. Records of the emails Foxhound sent: ${RETENTION_EMAIL_SENDS_DAYS} days. Stripe event logs: ${RETENTION_WEBHOOK_EVENTS_DAYS} days. Records of AI calls: ${RETENTION_AI_CALLS_DAYS} days. Records of events sent to tools you connect: ${RETENTION_ACCOUNT_EVENTS_DAYS} days. Records of what tools you connect asked Foxhound for: ${RETENTION_MCP_CALLS_DAYS} days, or until you delete your account.`,
     `Files you upload as dispute evidence: ${RETENTION_DISPUTE_FILES_DAYS} days after the dispute closes, or when you delete your account. Stripe keeps its own copy of what it was sent.`,
     "Your account information: while the account is open. When you delete it, Foxhound deletes your login and personal data and, for each account you own, your customers’ names and email addresses. It keeps the amounts, dates, and Stripe IDs of the payments it recovered and the disputes it billed, because its fees are billed on them.",
   ],
