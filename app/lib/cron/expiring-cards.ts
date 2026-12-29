@@ -1,12 +1,8 @@
 import { appOrigin } from "~/lib/app-origin";
 import { BUSINESS_ADDRESS } from "@dustinedwards/site-runtime/business";
-import {
-  activePrimaryConnectionWhere,
-  primaryConnectionValue,
-  senderNameOrAccountName,
-  verifiedSender,
-} from "~/lib/stripe/connections.server";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { senderNameOrAccountName, verifiedSender } from "~/lib/stripe/connections.server";
+import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
+import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 
 import type { Db, ExpiringCardAlertReason } from "~/db";
 import { accounts, expiringCardAlerts, getDb, stripeConnections } from "~/db";
@@ -188,6 +184,17 @@ export async function scanExpiringCards(env: Env, now: Date): Promise<ScanResult
   return result;
 }
 
+// The connection an alert's mail speaks for: the one whose customer it is, while that is still connected. A row
+// from before alerts named theirs goes by the account's primary.
+const alertConnectionWhere = sql`${stripeConnections.accountId} = ${expiringCardAlerts.accountId}
+  and ${stripeConnections.disconnectedAt} is null
+  and case when ${expiringCardAlerts.stripeConnectionId} is null then ${stripeConnections.isPrimary} = 1
+    else ${stripeConnections.id} = ${expiringCardAlerts.stripeConnectionId} end`;
+const alertConnectionValue = (column: AnySQLiteColumn | SQL) =>
+  sql<
+    string | null
+  >`(select ${column} from ${stripeConnections} where ${alertConnectionWhere} limit 1)`;
+
 export interface SendResult {
   sent: number;
   skipped: number;
@@ -211,18 +218,12 @@ export async function sendExpiringCardAlerts(env: Env, now: Date): Promise<SendR
       reason: expiringCardAlerts.reason,
       notificationsEnabled: accounts.expiringCardNotificationsEnabled,
       senderName: senderNameOrAccountName(
-        primaryConnectionValue<string>(stripeConnections.senderName, expiringCardAlerts.accountId),
+        alertConnectionValue(stripeConnections.senderName),
         accounts.name,
       ),
-      replyToEmail: primaryConnectionValue<string>(
-        stripeConnections.replyToEmail,
-        expiringCardAlerts.accountId,
-      ),
-      sendFrom: primaryConnectionValue<string>(verifiedSender, expiringCardAlerts.accountId),
-      updatePageUrl: primaryConnectionValue<string>(
-        stripeConnections.updatePageUrl,
-        expiringCardAlerts.accountId,
-      ),
+      replyToEmail: alertConnectionValue(stripeConnections.replyToEmail),
+      sendFrom: alertConnectionValue(verifiedSender),
+      updatePageUrl: alertConnectionValue(stripeConnections.updatePageUrl),
     })
     .from(expiringCardAlerts)
     .innerJoin(accounts, eq(accounts.id, expiringCardAlerts.accountId))
@@ -231,7 +232,7 @@ export async function sendExpiringCardAlerts(env: Env, now: Date): Promise<SendR
         isNull(expiringCardAlerts.alertSentAt),
         isNull(expiringCardAlerts.deletedAt),
         accountProcessingEligibleCondition(),
-        sql`exists (select 1 from ${stripeConnections} where ${activePrimaryConnectionWhere(expiringCardAlerts.accountId)})`,
+        sql`exists (select 1 from ${stripeConnections} where ${alertConnectionWhere})`,
       ),
     )
     .limit(EXPIRING_CARD_SEND_LIMIT);

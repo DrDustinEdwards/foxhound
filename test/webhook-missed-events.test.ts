@@ -175,6 +175,15 @@ describe("missed-event sweep", () => {
     // Only noise was left out, so the account's history is read; one failure short, it is not.
     expect(more).toBe(false);
     expect(pickForReplay(events, 2).more).toBe(true);
+    // A refund's object is the charge; it names the failed payment it undoes, so it is not noise.
+    const failedOnce = typed("evt_pi_fail", "payment_intent.payment_failed", 40, "pi_1");
+    const refund = {
+      ...typed("evt_refund", "charge.refunded", 50, "ch_1"),
+      data: { object: { id: "ch_1", payment_intent: "pi_1" } },
+    } as unknown as Stripe.Event;
+    const cut = pickForReplay([...noise, failedOnce, refund], 1);
+    expect(cut.picked.map((e) => e.id)).toEqual(["evt_pi_fail"]);
+    expect(cut.more).toBe(true);
   });
 
   it("lists successful payments last and alone, and keeps only those that could settle a failed one-time payment", async () => {
