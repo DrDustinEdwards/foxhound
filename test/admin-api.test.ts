@@ -227,6 +227,16 @@ describe("pause is a direct write, audited under the acting admin", () => {
       ADMIN,
       "merchant.processing.pause",
     ]);
+    // Read back through the schema: the stored time and details are the forms the columns hold.
+    expect(audit[0]!.metadata).toMatchObject({ accountId: MERCHANT, via: "admin-api" });
+    expect(Math.abs(audit[0]!.createdAt.getTime() - Date.now())).toBeLessThan(60_000);
+
+    // Asked again, it is already paused: nothing changes, so nothing more is recorded.
+    await api("/pause", { ...asAdmin(keys.admin), method: "POST", body: { account_id: MERCHANT } });
+    const pauses = (await db.select().from(adminAuditLog)).filter(
+      (a) => a.action === "merchant.processing.pause",
+    );
+    expect(pauses).toHaveLength(1);
   });
 
   it("pausing all engages the brake", async () => {

@@ -220,7 +220,7 @@ export async function revokeIntegrationKey(
 
 const RECENT_DELIVERIES = 20;
 
-/** The last tries, newest first; one still waiting for its first try is not listed. */
+/** The tries of the newest events, newest event first; one still waiting for its first try is not listed. */
 export function recentDeliveries(db: Db, accountId: string) {
   return db
     .select({
@@ -253,26 +253,33 @@ export function recentDeliveries(db: Db, accountId: string) {
     .limit(RECENT_DELIVERIES);
 }
 
-/** Due again now, whether it had arrived or was given up. False when there is no such delivery, or its tool is off. */
+/** What the owner is told after Resend. */
+export const RESENT = {
+  queued: "It will be sent again within a minute.",
+  waiting: "It is already on its way.",
+} as const;
+
+/** Due again now, whether it had arrived or was given up. "waiting" when a try is already due or under way, which is
+ *  left alone; "off" when there is no such delivery, or its tool is off. */
 export async function resendDelivery(
   db: Db,
   accountId: string,
   deliveryId: string,
   now: Date,
-): Promise<boolean> {
+): Promise<"queued" | "waiting" | "off"> {
   const on = db
     .select({ id: integrations.id })
     .from(integrations)
     .where(and(eq(integrations.accountId, accountId), isNull(integrations.disabledAt)));
+  const mine = and(
+    eq(eventDeliveries.id, deliveryId),
+    eq(eventDeliveries.accountId, accountId),
+    inArray(eventDeliveries.integrationId, on),
+  );
   const due = await db
     .update(eventDeliveries)
     .set({ nextAttemptAt: now, attempts: 0, deliveredAt: null })
-    .where(
-      and(
-        eq(eventDeliveries.id, deliveryId),
-        eq(eventDeliveries.accountId, accountId),
-        inArray(eventDeliveries.integrationId, on),
-      ),
-    );
-  return changedRows(due) > 0;
+    .where(and(mine, isNull(eventDeliveries.nextAttemptAt)));
+  if (changedRows(due) > 0) return "queued";
+  return (await countRows(db, eventDeliveries, mine)) > 0 ? "waiting" : "off";
 }

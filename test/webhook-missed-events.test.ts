@@ -175,6 +175,17 @@ describe("missed-event sweep", () => {
     expect([handledFor(ACCOUNT_A), handledFor("acct_b")]).toEqual([201, 200]);
   });
 
+  it("a connection Stripe cannot be read for goes to the back of the line too", async () => {
+    harness.onList = () => {
+      throw new Error("stripe down");
+    };
+    const out = await sweepMissedStripeEvents({} as Env, NOW);
+    expect(out).toMatchObject({ accounts: 1, accountErrors: 1 });
+    expect(
+      sqlite.prepare("SELECT missed_events_swept_at AS at FROM stripe_connections").all(),
+    ).toEqual([{ at: NOW.getTime() }]);
+  });
+
   it("past the cap, keeps the failures and disputes and what settles them ahead of a busy account's other events", () => {
     const typed = (id: string, type: string, created: number, objectId: string) =>
       ({ id, type, created, data: { object: { id: objectId } } }) as unknown as Stripe.Event;

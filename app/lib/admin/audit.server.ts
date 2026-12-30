@@ -1,5 +1,7 @@
 // Operator audit trail (admin_audit_log: global, permanent retention). Every admin action that changes runtime behavior writes one row.
 
+import { sql, type SQL } from "drizzle-orm";
+
 import type { Db } from "~/db";
 import { adminAuditLog } from "~/db";
 
@@ -11,19 +13,28 @@ export interface LogAdminActionInput {
   metadata?: Record<string, unknown> | null;
 }
 
-export function buildAdminAuditLogInsert(db: Db, input: LogAdminActionInput) {
+export function buildAdminAuditLogInsert(db: Db, input: LogAdminActionInput, when?: SQL) {
   const id = crypto.randomUUID();
+  const row = {
+    id,
+    actorEmail: input.actorEmail,
+    action: input.action,
+    targetUserId: input.targetUserId ?? null,
+    targetEmail: input.targetEmail ?? null,
+    metadata: input.metadata ?? null,
+    createdAt: new Date(),
+  };
   return {
     id,
-    statement: db.insert(adminAuditLog).values({
-      id,
-      actorEmail: input.actorEmail,
-      action: input.action,
-      targetUserId: input.targetUserId ?? null,
-      targetEmail: input.targetEmail ?? null,
-      metadata: input.metadata ?? null,
-      createdAt: new Date(),
-    }),
+    // With `when`, the row is written only while that holds, so a write that changes nothing in the same batch leaves
+    // no record of a change. The select names every column in the table's order.
+    statement: when
+      ? db.insert(adminAuditLog).select(
+          sql`select ${id}, ${row.actorEmail}, ${row.action}, ${row.targetUserId}, ${row.targetEmail},
+            ${row.metadata === null ? null : JSON.stringify(row.metadata)}, ${row.createdAt.getTime()}
+            where ${when}`,
+        )
+      : db.insert(adminAuditLog).values(row),
   };
 }
 
