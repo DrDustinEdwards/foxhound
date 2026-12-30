@@ -18,7 +18,7 @@ export interface DisputeSubscription {
 }
 
 /**
- * Every field is null (or zero) when Stripe could not be read, so intake never waits on it.
+ * Every field is null (or empty) when Stripe could not be read, so intake never waits on it.
  */
 export interface DisputeContext {
   customerId: string | null;
@@ -32,8 +32,9 @@ export interface DisputeContext {
   radarRiskLevel: string | null;
   threeDSecure: string | null;
   serviceDate: Date | null;
-  priorChargesCount: number;
-  priorChargesTotal: number;
+  /** Null when the earlier payments could not be read, which is not the same as none. */
+  priorChargesCount: number | null;
+  priorChargesTotal: number | null;
   priorChargesJson: PriorCharge[];
   /** The subscription the disputed payment was for; null when it was for none. */
   subscriptionJson: DisputeSubscription | null;
@@ -57,8 +58,8 @@ export function emptyDisputeContext(customerId: string | null = null): DisputeCo
     radarRiskLevel: null,
     threeDSecure: null,
     serviceDate: null,
-    priorChargesCount: 0,
-    priorChargesTotal: 0,
+    priorChargesCount: null,
+    priorChargesTotal: null,
     priorChargesJson: [],
     subscriptionJson: null,
     purchase: null,
@@ -98,6 +99,14 @@ export function calculateTriage(
   const cvvPass = context.cvvResult === "pass";
 
   if (reason === "fraudulent") {
+    if (context.priorChargesCount === null) {
+      return {
+        recommendation: "fight",
+        confidence: 55,
+        reasoning:
+          "Earlier payments by this customer could not be read. Check them in Stripe before you decide.",
+      };
+    }
     if (context.priorChargesCount >= 3 && avsPass && cvvPass) {
       return {
         recommendation: "fight",

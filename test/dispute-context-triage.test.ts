@@ -21,7 +21,12 @@ function pages<T>(items: T[]) {
 }
 
 function fakeStripe(
-  overrides: { chargeThrows?: boolean; noBillingDetails?: boolean; oneTime?: boolean } = {},
+  overrides: {
+    chargeThrows?: boolean;
+    listThrows?: boolean;
+    noBillingDetails?: boolean;
+    oneTime?: boolean;
+  } = {},
 ) {
   return {
     customers: {
@@ -77,12 +82,14 @@ function fakeStripe(
         };
       },
       list: ({ created }: { created: { lt: number } }) => {
+        if (overrides.listThrows) throw new Error("stripe down");
         const charge = (id: string, on: string, over: object = {}) => ({
           id,
           amount: 5000,
           amount_refunded: 0,
           currency: "usd",
           status: "succeeded",
+          captured: true,
           refunded: false,
           disputed: false,
           created: day(on),
@@ -98,6 +105,7 @@ function fakeStripe(
             charge("ch_refunded", "2026-06-15", { refunded: true, amount_refunded: 5000 }),
             charge("ch_part_refunded", "2026-06-01", { amount_refunded: 1000 }),
             charge("ch_also_disputed", "2026-05-15", { disputed: true }),
+            charge("ch_uncaptured", "2026-05-10", { captured: false }),
             charge("ch_failed", "2026-05-01", { status: "failed" }),
           ].filter((c) => c.created < created.lt),
         );
@@ -204,7 +212,7 @@ describe("dispute context and triage from Stripe", () => {
       chargeId: "ch_disputed",
       customerId: "cus_1",
     });
-    expect(context.priorChargesCount).toBe(0);
+    expect(context.priorChargesCount).toBeNull();
     expect(context.avsResult).toBeNull();
     expect(
       calculateTriage(context, { amountCents: 3000, currency: "usd", reason: "general" }, false),
@@ -212,6 +220,20 @@ describe("dispute context and triage from Stripe", () => {
       recommendation: "accept",
       reasoning: expect.stringMatching(/^Dispute amount under \$50\.00\./),
     });
+  });
+
+  it("earlier payments that could not be read are not counted as none", async () => {
+    const context = await fetchDisputeContextWith(fakeStripe({ listThrows: true }), {
+      stripeDisputeId: "dp_1",
+      chargeId: "ch_disputed",
+      customerId: null,
+    });
+    expect(context).toMatchObject({ priorChargesCount: null, priorChargesTotal: null });
+    const fraud = { amountCents: 5000, currency: "usd", reason: "fraudulent" };
+    expect(calculateTriage(context, fraud, false).reasoning).toContain("could not be read");
+    expect(
+      calculateTriage({ ...context, priorChargesCount: 0 }, fraud, false).reasoning,
+    ).not.toContain("could not be read");
   });
 
   it("takes the name and email from the Stripe customer when the charge carries none", async () => {

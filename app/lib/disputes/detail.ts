@@ -75,7 +75,7 @@ export function evidenceFieldText(row: { fieldValue: string; fromStripe: boolean
 
 /** Above the evidence when some of it came from the dispute at Stripe. */
 export const EVIDENCE_IN_STRIPE_LINE =
-  'Fields marked "in Stripe" were already on the dispute. Foxhound leaves them as they are and submits them with the rest. Change them in Stripe.';
+  'Fields marked "in Stripe" were already on the dispute. Foxhound keeps them and submits them with the rest. The subscription and the email log go below any narrative already in Stripe. Change these fields in Stripe.';
 
 export interface EvidenceRowLike {
   id: string;
