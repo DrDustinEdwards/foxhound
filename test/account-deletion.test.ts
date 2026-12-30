@@ -305,6 +305,8 @@ describe("account deletion: what the person is told and what an admin can retry"
       });
       const failing = async () => Promise.reject(new Error("r2 still down"));
       expect(await retryPendingEvidenceCleanup({} as Env, failing)).toBe(1);
+      // With no bucket bound nothing was removed, so the files stay owed.
+      expect(await retryPendingEvidenceCleanup({} as Env)).toBe(1);
       expect(await retryPendingEvidenceCleanup({} as Env, async () => 0)).toBe(0);
       expect((await account()).evidenceCleanupPendingAt).toBeNull();
     } finally {

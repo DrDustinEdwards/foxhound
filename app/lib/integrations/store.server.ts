@@ -133,16 +133,33 @@ export async function findByExternalId(db: Db, kind: IntegrationKind, externalId
   return row ?? null;
 }
 
-/** Its deliveries go with it. False when it is not this account's. */
-export async function removeIntegration(db: Db, accountId: string, id: string): Promise<boolean> {
-  if (!(await getIntegration(db, accountId, id))) return false;
-  await db.batch([
+/** Its deliveries go with it. False when it is not this account's, or, given the sealed config it was read with, when
+ *  it has been renewed since. */
+export async function removeIntegration(
+  db: Db,
+  accountId: string,
+  id: string,
+  sealedConfig?: string,
+): Promise<boolean> {
+  const still = and(
+    own(accountId, id),
+    sealedConfig === undefined ? undefined : eq(integrations.sealedConfig, sealedConfig),
+  );
+  const [, removed] = await db.batch([
     db
       .delete(eventDeliveries)
-      .where(and(eq(eventDeliveries.accountId, accountId), eq(eventDeliveries.integrationId, id))),
-    db.delete(integrations).where(own(accountId, id)),
+      .where(
+        and(
+          eq(eventDeliveries.accountId, accountId),
+          inArray(
+            eventDeliveries.integrationId,
+            db.select({ id: integrations.id }).from(integrations).where(still),
+          ),
+        ),
+      ),
+    db.delete(integrations).where(still),
   ]);
-  return true;
+  return changedRows(removed) > 0;
 }
 
 export async function setIntegrationEvents(
@@ -218,7 +235,13 @@ export function recentDeliveries(db: Db, accountId: string) {
     })
     .from(eventDeliveries)
     .innerJoin(accountEvents, eq(accountEvents.id, eventDeliveries.eventId))
-    .innerJoin(integrations, eq(integrations.id, eventDeliveries.integrationId))
+    .innerJoin(
+      integrations,
+      and(
+        eq(integrations.id, eventDeliveries.integrationId),
+        eq(integrations.accountId, eventDeliveries.accountId),
+      ),
+    )
     .where(
       and(
         eq(eventDeliveries.accountId, accountId),
