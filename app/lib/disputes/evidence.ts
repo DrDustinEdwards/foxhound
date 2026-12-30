@@ -10,7 +10,6 @@ import { MODEL_RECOVERY_EMAIL } from "~/lib/constants";
 import type { EvidenceField } from "~/lib/disputes/stripe-dispute";
 import type { DisputeContext } from "~/lib/disputes/triage";
 import { formatStepType } from "~/lib/recovery/labels";
-import { isEmailStep } from "~/lib/recovery/schedule";
 import { sanitizeCopy } from "~/lib/recovery/email-generation";
 
 // AI dispute-evidence drafting, the liability core: evidence is grounded ONLY in real records, never fabricated.
@@ -76,42 +75,30 @@ export function withStripeFacts(
 export interface FailedPaymentFacts {
   planName: string | null;
   subscriptionStart: Date | null;
-  detectedAt: Date;
 }
 
-export interface RecoveryStepFacts {
-  stepType: string;
-  executedAt: Date | null;
-  result: string | null;
-  openedAt: Date | null;
-  clickedAt: Date | null;
+export interface SentEmailFacts extends CommunicationRecord {
   /** Set when the click was a scanner's or the honeypot's, not the customer's. */
   clickSuspectReason: string | null;
 }
 
 /**
- * Grounding facts from real records only; no record, no fact. A communication is an email that went out for this
- * payment, never a retry or one skipped, failed or covered by another. A suspect click is no click, as in billing
- * and attribution.
+ * Grounding facts from real records only; no record, no fact. A communication is an email the send log records as sent
+ * for this payment. A suspect click is no click, as in billing and attribution.
  */
 export function buildEvidenceFacts(
   failedPayment: FailedPaymentFacts | null,
-  steps: RecoveryStepFacts[],
+  emails: SentEmailFacts[],
   merchantProductDescription: string | null = null,
 ): EvidenceFacts {
   return {
     ...(merchantProductDescription ? { merchantProductDescription } : {}),
     productName: failedPayment?.planName ?? null,
-    serviceDate: failedPayment?.subscriptionStart ?? failedPayment?.detectedAt ?? null,
-    communications: steps
-      .filter((s): s is RecoveryStepFacts & { executedAt: Date } => s.executedAt != null)
-      .filter((s) => isEmailStep(s.stepType) && s.result?.startsWith("email_sent"))
-      .map((s) => ({
-        stepType: s.stepType,
-        sentAt: s.executedAt,
-        openedAt: s.openedAt,
-        clickedAt: s.clickSuspectReason ? null : s.clickedAt,
-      })),
+    serviceDate: failedPayment?.subscriptionStart ?? null,
+    communications: emails.map(({ clickSuspectReason, ...email }) => ({
+      ...email,
+      clickedAt: clickSuspectReason ? null : email.clickedAt,
+    })),
   };
 }
 

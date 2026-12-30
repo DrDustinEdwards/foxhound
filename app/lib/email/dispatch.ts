@@ -1,5 +1,6 @@
 import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { inList } from "@dustinedwards/site-runtime/d1";
+import { logEvent } from "@dustinedwards/site-runtime/log";
 import { and, eq, exists, inArray, isNotNull, isNull, notExists, or } from "drizzle-orm";
 
 import type { Db } from "~/db";
@@ -126,16 +127,22 @@ export async function processEmailJob(
     return { status: "duplicate", providerMessageId: null, error: null, retryable: false };
   }
 
+  let providerMessageId: string | null;
   try {
-    const { providerMessageId } = await sendJobEmail(env, job);
-    await flipClaimToSent(db, job.idempotencyKey, providerMessageId, now);
-    return { status: "sent", providerMessageId, error: null, retryable: false };
+    ({ providerMessageId } = await sendJobEmail(env, job));
   } catch (err) {
     const error = redact(err instanceof Error ? err.message : "send failed", job.redact);
     // The row stays `pending`: `failed` would assert no mail left, and a provider can throw after accepting.
     await recordClaimError(db, job.idempotencyKey, error);
     return { status: "failed", providerMessageId: null, error, retryable: true };
   }
+  try {
+    await flipClaimToSent(db, job.idempotencyKey, providerMessageId, now);
+  } catch (err) {
+    // The mail has left, so this is no send failure: the claim stays `pending` with no error, which nobody retries.
+    logEvent("email_sent_not_logged", { error: err }, { level: "error" });
+  }
+  return { status: "sent", providerMessageId, error: null, retryable: false };
 }
 
 /**

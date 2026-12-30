@@ -17,9 +17,9 @@ const HOLDING_STATUSES: ReadonlySet<string> = new Set([
   ...RECOVERABLE_FAILED_PAYMENT_STATUSES,
 ]);
 
-/** No claim when no event reported the payment. */
+/** No claim and no event when no event reported the payment. */
 type RecoveryWriteContext = Pick<WebhookContext, "env" | "accountId" | "idempotencyKey"> &
-  Partial<Pick<WebhookContext, "claim">>;
+  Partial<Pick<WebhookContext, "claim" | "event">>;
 
 export interface PaidPayment {
   amountPaidCents: number;
@@ -41,6 +41,7 @@ export async function recordRecovery(
     env,
     failedPaymentId,
     paid.recoveredAt,
+    ctx.event?.request?.idempotency_key,
   );
   const { applied } = await executeMoneyWrite(env, {
     accountId,

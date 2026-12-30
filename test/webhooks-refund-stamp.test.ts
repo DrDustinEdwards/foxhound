@@ -57,6 +57,7 @@ vi.mock("~/lib/stripe/client", () => ({
 }));
 
 const { processConnectedWebhook } = await import("~/lib/webhooks/process");
+const { retryIdempotencyKey } = await import("~/lib/engine/retry-step");
 const schema = await import("~/db/schema");
 
 /** A charge.refunded event; `refunded` is false for a partial refund. */
@@ -265,6 +266,49 @@ describe("a refund that arrives BEFORE the recovery still unbills it", () => {
     const [recovery] = await db.select().from(schema.recoveredPayments);
     expect(recovery.disputedAt).toEqual(DISPUTED_AT);
     expect(await getBillableRecoveries(db, ACCOUNT_ID, NOW.getTime())).toHaveLength(0);
+  });
+});
+
+describe("a retry whose worker died after the charge", () => {
+  const paidBy = (idempotencyKey: string | null) =>
+    ({
+      id: "evt_paid",
+      type: "invoice.payment_succeeded",
+      account: "acct_connected_1",
+      request: { id: "req_1", idempotency_key: idempotencyKey },
+      data: {
+        object: { id: "in_recovered_1", amount_paid: 10_000, currency: "usd", customer: "cus_1" },
+      },
+    }) as unknown as Stripe.Event;
+
+  it.each([
+    ["the step's own charge", retryIdempotencyKey("step_r"), "foxhound_retry", 1],
+    ["another request", "merchant_key_1", "stripe_baseline", 0],
+    ["an email step's id", retryIdempotencyKey("step_e"), "stripe_baseline", 0],
+    ["no request", null, "stripe_baseline", 0],
+  ])("Stripe names %s as what paid the invoice", async (_name, key, kind, billable) => {
+    const { db } = await seedPayment({
+      status: "active",
+      detectedAt: new Date(RECOVERED_AT.getTime() - 5 * 60_000),
+    });
+    await db.insert(schema.recoverySteps).values(
+      [
+        ["step_r", "retry_day2"],
+        ["step_e", "email_day3"],
+      ].map(([id, stepType]) => ({
+        id,
+        accountId: ACCOUNT_ID,
+        failedPaymentId: "fp_1",
+        stepType,
+        scheduledAt: RECOVERED_AT,
+      })),
+    );
+    await processConnectedWebhook({} as Env, paidBy(key), RECOVERED_AT);
+
+    const [recovery] = await db.select().from(schema.recoveredPayments);
+    expect(recovery.attributionKind).toBe(kind);
+    expect(recovery.recoveredByStepId).toBe(billable ? "step_r" : null);
+    expect(await getBillableRecoveries(db, ACCOUNT_ID, NOW.getTime())).toHaveLength(billable);
   });
 });
 

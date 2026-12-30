@@ -10,22 +10,30 @@ import {
   afterTransientFailure,
   classifyRetryError,
   classifyRetryStatus,
+  stepTookEffect,
   type RetryResult,
   type StepStatePatch,
 } from "~/lib/recovery/step-state";
 
 // Pure step deciders, plus the claim-on-write update and Slack post that both executors share.
 
-/** Lands only while the step has not executed, so no second caller can redo it. */
+/** Lands only while the step has not executed, so no second caller can redo it. Over a step canceled meanwhile, only what
+ *  took effect lands (a charge made, an email sent): a backoff would make the canceled step due again. */
 export function updateUnexecutedStep(
   db: Db,
   stepId: string,
-  set: Partial<typeof recoverySteps.$inferInsert>,
+  set: Partial<typeof recoverySteps.$inferInsert> & Pick<StepStatePatch, "executedAt" | "result">,
 ) {
   return db
     .update(recoverySteps)
     .set(set)
-    .where(and(eq(recoverySteps.id, stepId), isNull(recoverySteps.executedAt)));
+    .where(
+      and(
+        eq(recoverySteps.id, stepId),
+        isNull(recoverySteps.executedAt),
+        stepTookEffect(set) ? undefined : isNull(recoverySteps.result),
+      ),
+    );
 }
 
 export type StepAction = "retry" | "email";

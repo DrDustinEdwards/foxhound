@@ -1,9 +1,10 @@
 // Read-side lookups for the connected-account webhook. None writes money.
 
-import { and, between, desc, eq, inArray, isNotNull, isNull, or, type SQL } from "drizzle-orm";
+import { and, asc, between, desc, eq, inArray, isNotNull, isNull, or, type SQL } from "drizzle-orm";
 import {
   customerContext,
   disputes,
+  emailSends,
   getDb,
   failedPayments,
   recoverySteps,
@@ -22,8 +23,14 @@ import {
   reactivateWinbackSequence,
   WINBACK_REACTIVATABLE_STATUSES,
 } from "~/lib/recovery/winback-reactivation.server";
+import { retryIdempotencyKey } from "~/lib/engine/retry-step";
 import { findAttributionSignals, resolveAttribution } from "~/lib/recovery/attribution";
-import type { RecoveryStepFacts } from "~/lib/disputes/evidence";
+import {
+  RESEND_STEP_TYPE,
+  TEMPLATE_LABEL_RESEND,
+} from "~/lib/recovery/manual-action-batches.server";
+import { isRetryStep } from "~/lib/recovery/schedule";
+import type { SentEmailFacts } from "~/lib/disputes/evidence";
 import { activeStripeAccountWhere } from "~/lib/stripe/connections.server";
 import { invoiceIdOfPaymentIntent } from "~/lib/stripe/invoice-charge";
 import { connectedStripeFor, requireConnectedStripe } from "./connected-reads";
@@ -236,9 +243,9 @@ export interface DisputedRecoveryLink {
     customerName: string | null;
     planName: string | null;
     subscriptionStart: Date | null;
-    detectedAt: Date;
   };
-  steps: RecoveryStepFacts[];
+  /** Only what the send log records as sent: a step can read email_sent when the address was suppressed. */
+  emails: SentEmailFacts[];
 }
 
 /** A dispute that skipped this link would stay billable. */
@@ -270,7 +277,6 @@ export async function resolveDisputedRecovery(
       customerName: failedPayments.customerName,
       planName: failedPayments.planName,
       subscriptionStart: failedPayments.subscriptionStart,
-      detectedAt: failedPayments.detectedAt,
     })
     .from(failedPayments)
     .where(and(eq(failedPayments.accountId, accountId), match))
@@ -278,19 +284,34 @@ export async function resolveDisputedRecovery(
     .limit(1);
   if (!failedPayment) return null;
 
-  const steps = await db
+  const sends = await db
     .select({
+      template: emailSends.template,
       stepType: recoverySteps.stepType,
-      executedAt: recoverySteps.executedAt,
-      result: recoverySteps.result,
+      sentAt: emailSends.sentAt,
       openedAt: recoverySteps.openedAt,
       clickedAt: recoverySteps.clickedAt,
       clickSuspectReason: recoverySteps.clickSuspectReason,
     })
-    .from(recoverySteps)
-    .where(eq(recoverySteps.failedPaymentId, failedPayment.id));
+    .from(emailSends)
+    .innerJoin(recoverySteps, eq(recoverySteps.id, emailSends.recoveryStepId))
+    .where(and(eq(recoverySteps.failedPaymentId, failedPayment.id), eq(emailSends.status, "sent")))
+    .orderBy(asc(emailSends.sentAt));
+  const emails = sends.flatMap(({ template, sentAt, ...send }) => {
+    if (!sentAt) return [];
+    // A resend is logged against the step it repeats, whose opens and clicks are the first email's.
+    return template === TEMPLATE_LABEL_RESEND
+      ? {
+          stepType: RESEND_STEP_TYPE,
+          sentAt,
+          openedAt: null,
+          clickedAt: null,
+          clickSuspectReason: null,
+        }
+      : { ...send, sentAt };
+  });
 
-  return { failedPayment, steps };
+  return { failedPayment, emails };
 }
 
 /** Only a win Foxhound submitted (submittedAt) snapshots a fee. */
@@ -319,11 +340,16 @@ export async function findDisputeByStripeId(
   return rows[0] ?? null;
 }
 
-/** Recovery attribution from a failed payment's executed steps, in the precedence of app/lib/recovery/attribution.ts. */
+/**
+ * Recovery attribution from a failed payment's executed steps, in the precedence of app/lib/recovery/attribution.ts.
+ * `requestKey` is the idempotency key of the API request Stripe says caused the payment: one of this payment's retry
+ * steps' own key proves that retry charged it, even when the worker died before marking the step.
+ */
 export async function resolveRecoveryAttribution(
   env: Env,
   failedPaymentId: string,
   recoveredAt: Date,
+  requestKey: string | null = null,
 ) {
   const db = getDb(env);
   // Unordered on purpose: the precedence lives in findAttributionSignals alone.
@@ -340,6 +366,10 @@ export async function resolveRecoveryAttribution(
     .where(eq(recoverySteps.failedPaymentId, failedPaymentId));
 
   const signals = findAttributionSignals(steps, recoveredAt);
+  const charged =
+    requestKey &&
+    steps.find((s) => isRetryStep(s.stepType) && retryIdempotencyKey(s.id) === requestKey);
+  if (charged) signals.succeededRetryStepId = charged.id;
   const attribution = resolveAttribution(signals);
   const recoveredByStepId =
     signals.succeededRetryStepId ?? signals.cardUpdateRef ?? signals.clickedEngagementId ?? null;

@@ -17,6 +17,7 @@ interface SentMessage {
 const harness = vi.hoisted(() => ({
   db: null as unknown,
   sent: [] as SentMessage[],
+  slack: [] as string[],
 }));
 
 vi.mock("~/db", async (importOriginal) => ({
@@ -24,7 +25,20 @@ vi.mock("~/db", async (importOriginal) => ({
   getDb: () => harness.db,
 }));
 
+vi.mock("~/lib/notify/slack.server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/lib/notify/slack.server")>()),
+  resolveSlackTarget: async () => ({ status: "ready", webhookUrl: "https://hooks.slack.com/x" }),
+  loadSlackCustomer: async () => ({ customerEmail: "jane@example.com", customerName: "Jane" }),
+  postToSlack: async (_url: string, event: { type: string }) => {
+    harness.slack.push(event.type);
+    return { status: "posted" };
+  },
+}));
+
 const schema = await import("~/db/schema");
+const { resolveDisputedRecovery } = await import("~/lib/webhooks/lookups");
+const { TEMPLATE_LABEL_RESEND } = await import("~/lib/recovery/manual-action-batches.server");
+const { KIND_PAYMENT } = await import("~/lib/recovery/payment-kind");
 const { planRecoverySteps } = await import("~/lib/recovery/schedule");
 const { buildTemplateEmail } = await import("~/lib/recovery/email-template");
 const { processEmailJob } = await import("~/lib/email/dispatch");
@@ -251,6 +265,7 @@ describe("a due step sends through the real dispatch", () => {
     sqlite = made.sqlite;
     harness.db = made.db;
     harness.sent = [];
+    harness.slack = [];
     addAccount(sqlite, { id: ACCOUNT, name: "Teamflow Inc", liveSendsEnabled: true });
     addConnection(sqlite, { accountId: ACCOUNT, senderName: "Teamflow" });
   });
@@ -321,6 +336,62 @@ describe("a due step sends through the real dispatch", () => {
     const r = await processEmailJob(env, job);
     expect(r.status).toBe("suppressed");
     expect(harness.sent).toHaveLength(0);
+  });
+
+  it("a dispute's email log is what the send log says was sent, whatever the steps say", async () => {
+    await seedPayment("Jane Buyer");
+    const db = harness.db as ReturnType<typeof createInMemoryDb>["db"];
+    await db
+      .update(schema.failedPayments)
+      .set({ kind: KIND_PAYMENT, processorPaymentId: "pi_1", stripeInvoiceId: "pi_1" });
+    const rows = await queryDueRecoverySteps(env, new Date(T0.getTime() + 720 * HOUR));
+    const run = async (stepType: string) => {
+      const row = rows.find((r) => r.stepType === stepType)!;
+      await executeEmailStep(env, toEmailContext(row), {
+        generate: async () => {
+          throw new Error("anthropic 503");
+        },
+      });
+      return row.stepId;
+    };
+    const sentStep = await run("email_day1");
+    await db.insert(schema.emailSends).values([
+      // The step below finds its claim taken by a run that never came back.
+      {
+        accountId: ACCOUNT,
+        status: "pending",
+        idempotencyKey: `${rows.find((r) => r.stepType === "email_day3")!.stepId}:0`,
+        createdAt: T0,
+      },
+      {
+        accountId: ACCOUNT,
+        recoveryStepId: sentStep,
+        template: TEMPLATE_LABEL_RESEND,
+        status: "sent",
+        sentAt: new Date("2099-01-01T00:00:00.000Z"),
+        createdAt: T0,
+      },
+    ]);
+    await run("email_day3");
+    await db.insert(schema.emailSuppressions).values({
+      email: "jane@example.com",
+      token: "tok_1",
+      suppressedAt: T0,
+      reason: "unsubscribe",
+    });
+    const suppressedStep = await run("email_day30");
+
+    // The suppressed step still reads as sent, and only the first email left.
+    const [stored] = await db
+      .select({ result: schema.recoverySteps.result })
+      .from(schema.recoverySteps)
+      .where(eq(schema.recoverySteps.id, suppressedStep));
+    expect(stored.result).toBe("email_sent");
+    expect(harness.sent).toHaveLength(1);
+    expect(harness.slack).toEqual(["email_sent"]);
+
+    const linked = await resolveDisputedRecovery(env, ACCOUNT, `conn_${ACCOUNT}`, "pi_1");
+    expect(linked?.emails.map((email) => email.stepType)).toEqual(["email_day1", "email_resend"]);
   });
 
   it("customer emails off: the step is skipped, with no copy written and nothing sent", async () => {

@@ -397,6 +397,7 @@ export async function executeEmailStep(
   let usedTemplate = false;
   let templateReason: TemplateReason | null = null;
   let suppressed = false;
+  let mailedNow = false;
   let others: AlsoDuePayment[] = [];
   try {
     const urls = await buildEngagementUrls(env, ctx, baseUrl);
@@ -441,6 +442,7 @@ export async function executeEmailStep(
     });
     const sendResult = await send(env, job);
     suppressed = sendResult.status === "suppressed";
+    mailedNow = sendResult.status === "sent";
     attempt = sendResultToAttempt(sendResult);
   } catch (err) {
     // Transient for this step only; it must not halt the sweep.
@@ -462,7 +464,7 @@ export async function executeEmailStep(
     carried.length > 0 ? { accountId: ctx.accountId, payments: carried, at: now } : undefined,
   );
   // After the step is persisted; a Slack failure cannot unwind the send.
-  if (attempt.ok) {
+  if (mailedNow) {
     await notifySlack(env, ctx, { type: "email_sent", stepType: ctx.stepType });
   } else if (patch.result === "email_failed") {
     await alertEmailFailed(

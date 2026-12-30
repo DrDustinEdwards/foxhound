@@ -277,7 +277,7 @@ export async function readDisputeIntake(
   const facts = withStripeFacts(
     buildEvidenceFacts(
       linked?.failedPayment ?? null,
-      linked?.steps ?? [],
+      linked?.emails ?? [],
       await readDisputeProductDescription(getDb(env), accountId),
     ),
     stripeContext.context,
