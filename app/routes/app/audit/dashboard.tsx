@@ -32,7 +32,7 @@ import { DemoForm, useDemoGuard } from "~/lib/demo/use-demo-guard";
 import { listAuditRuns } from "~/lib/audit/persist.server";
 import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
 import { formatTotals, toStoredAuditRun } from "~/lib/audit/render";
-import { accountScope } from "~/lib/auth/context";
+import { accountPost, accountScope } from "~/lib/auth/context";
 import { applyAuditSettings } from "~/lib/settings/apply.server";
 import { LOOKBACK_OPTIONS } from "~/lib/settings/audit-settings";
 import { readAccountAuditSettings } from "~/lib/settings/audit-settings.server";
@@ -40,8 +40,6 @@ import { readAccountAuditSettings } from "~/lib/settings/audit-settings.server";
 import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/dashboard";
 import { noindexMeta } from "~/lib/seo/noindex";
-import { readForm } from "@dustinedwards/site-runtime/body";
-import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
 // The settings card posts to this page's action and writes through applyAuditSettings, the one write path /settings/audit and MCP share. It saves on each change.
@@ -82,11 +80,10 @@ export async function loader({ context }: Route.LoaderArgs) {
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
-  const { env, db, accountId } = accountScope(context);
-  const form = await readForm(request, BODY_MAX_BYTES);
+  const { env, db, accountId, form, intent } = await accountPost(context, request);
 
   // On the account's own Stripe connection, never through Stripe Connect.
-  if (form.get("intent") === RUN_AUDIT_INTENT) return runAuditPost(env, db, accountId, request);
+  if (intent === RUN_AUDIT_INTENT) return runAuditPost(env, db, accountId, request);
 
   // A failed write throws, so it is caught, logged and shown as a failed save.
   try {

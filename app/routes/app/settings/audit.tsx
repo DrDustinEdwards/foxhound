@@ -8,7 +8,7 @@ import "capsomer/segmented.css";
 import { DemoForm } from "~/lib/demo/use-demo-guard";
 import { SettingsLayout } from "capsomer/react/settings-row";
 import { routerRenderLink } from "capsomer/react/link";
-import { accountScope } from "~/lib/auth/context";
+import { accountPost, accountScope } from "~/lib/auth/context";
 import { applyAuditSettings } from "~/lib/settings/apply.server";
 import { LOOKBACK_OPTIONS } from "~/lib/settings/audit-settings";
 import { SAVE_FAILED } from "~/lib/settings/save-failed";
@@ -16,8 +16,6 @@ import { readAccountAuditSettings } from "~/lib/settings/audit-settings.server";
 
 import type { Route } from "./+types/audit";
 import { noindexMeta } from "~/lib/seo/noindex";
-import { readForm } from "@dustinedwards/site-runtime/body";
-import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 
 // /settings/audit. The digest description does not say "written by AI": without a model key it serves the fallback paragraph.
@@ -37,8 +35,8 @@ export async function action({ request, context }: Route.ActionArgs) {
   const {
     auth: { membership },
     db,
-  } = accountScope(context);
-  const form = await readForm(request, BODY_MAX_BYTES);
+    form,
+  } = await accountPost(context, request);
 
   // Logged through scrubText: a Drizzle failure repeats its bound parameters.
   try {

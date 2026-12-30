@@ -13,4 +13,3 @@ export {
 } from "./account";
 export { getInviteByToken, createInvite, hasOpenInviteForEmail, acceptInvite } from "./invites";
 export { setSessionActiveAccount } from "./active-account";
-export { accountScope } from "./context";

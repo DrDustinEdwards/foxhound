@@ -37,11 +37,12 @@ const ctx = merchantContext({
 
 async function post(
   fields: Record<string, string>,
+  context = ctx,
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   const form = new FormData();
   for (const [k, v] of Object.entries(fields)) form.append(k, v);
   const res = (await route.action({
-    context: ctx,
+    context,
     request: new Request("https://x/settings/notifications", { method: "POST", body: form }),
     params: {},
   } as never)) as unknown as
@@ -75,6 +76,22 @@ describe("notification settings", () => {
     });
     expect(res.status).toBe(400);
     expect(res.body).toEqual({ ok: false, error: SLACK_WEBHOOK_ERROR, field: "slackWebhookUrl" });
+  });
+
+  it("shows and takes the Slack webhook from the owner only", async () => {
+    const env = { ENCRYPTION_KEY: "ab".repeat(32) } as unknown as Env;
+    const as = (role: string) => merchantContext({ accountId: ACCOUNT, role, env });
+    const webhook = "https://hooks.slack.com/services/T0/B0/secret";
+    const shown = async (role: string) =>
+      (await route.loader({ context: as(role), params: {} } as never)).slackWebhookUrl;
+    expect((await post({ slackWebhookUrl: webhook }, as("owner"))).status).toBe(200);
+    expect(await shown("owner")).toBe(webhook);
+    expect(await shown("member")).toBe("");
+
+    expect((await post({ slackWebhookUrl: "" }, as("member"))).status).toBe(403);
+    // The member's own form leaves the field out, which keeps the stored webhook.
+    expect((await post({ notificationEmail: "ops@acme.test" }, as("member"))).status).toBe(200);
+    expect(await shown("owner")).toBe(webhook);
   });
 
   it("saves the notification email and never a posted digest_email, a column the action no longer names", async () => {

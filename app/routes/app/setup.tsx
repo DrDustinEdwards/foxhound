@@ -21,6 +21,7 @@ import {
   WhatWillStart,
 } from "~/components/setup-panels";
 import { accountPost, accountScope } from "~/lib/auth/context";
+import { FormAccount } from "~/lib/demo/use-demo-guard";
 import { RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
 import { RECOVERY_MATURITY_DAYS } from "~/lib/constants";
 import { formatAmounts } from "~/lib/money/totals";
@@ -152,6 +153,7 @@ function StartForm({
   return (
     <Form method="post" className="cap-stack" data-gap="6">
       <input type="hidden" name="intent" value="start" />
+      <FormAccount />
       <WhatCustomersSee saved={saved} emails={check && check.emails} error={fieldError} />
       <Panel title="Turn It On">
         {saved.state === "off" ? (

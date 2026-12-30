@@ -232,7 +232,8 @@ export async function applyDisputesEnabled(
 
 export interface NotificationSettingsState {
   notificationEmail: string | null;
-  slackWebhookUrl: string | null;
+  /** Only when the caller sent the field. */
+  slackWebhookUrl?: string | null;
   slackNotificationsEnabled: boolean;
   digestEnabled: boolean;
   recoveryNotificationsEnabled: boolean;
@@ -246,6 +247,7 @@ export async function applyNotificationSettings(
   input: Record<string, unknown>,
   trace?: WriteTrace,
 ): Promise<ApplyResult<NotificationSettingsState>> {
+  const writesWebhook = input.slackWebhookUrl !== undefined;
   const webhook = normalizeSlackWebhookUrl(
     typeof input.slackWebhookUrl === "string" ? input.slackWebhookUrl : "",
   );
@@ -255,7 +257,7 @@ export async function applyNotificationSettings(
 
   const state: NotificationSettingsState = {
     notificationEmail: email.value,
-    slackWebhookUrl: webhook.value,
+    ...(writesWebhook ? { slackWebhookUrl: webhook.value } : {}),
     slackNotificationsEnabled: asBoolean(input.slackNotificationsEnabled),
     digestEnabled: asBoolean(input.digestEnabled),
     recoveryNotificationsEnabled: asBoolean(input.recoveryNotificationsEnabled),
@@ -263,14 +265,16 @@ export async function applyNotificationSettings(
   };
   const fields = [
     "notification_email",
-    "slack_webhook_url",
+    ...(writesWebhook ? ["slack_webhook_url"] : []),
     "slack_notifications_enabled",
     "digest_enabled",
     "recovery_notifications_enabled",
     "sequence_complete_notifications_enabled",
   ];
   // Stored sealed (slack-webhook-secret.server.ts); the returned state keeps what the caller sent.
-  const stored = { ...state, slackWebhookUrl: await sealSlackWebhook(env, state.slackWebhookUrl) };
+  const stored = writesWebhook
+    ? { ...state, slackWebhookUrl: await sealSlackWebhook(env, webhook.value) }
+    : state;
   await commit(
     db,
     accountId,

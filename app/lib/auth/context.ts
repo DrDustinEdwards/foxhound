@@ -1,10 +1,11 @@
 import { readForm } from "@dustinedwards/site-runtime/body";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
-import { createContext, type RouterContextProvider } from "react-router";
+import { createContext, data, type RouterContextProvider } from "react-router";
 
 import { getDb } from "~/db";
 import { BODY_MAX_BYTES } from "~/lib/http/body";
 import type { Membership } from "./account";
+import { FORM_ACCOUNT_FIELD } from "./roles";
 
 // Populated by the app-shell server middleware once the caller is proven to
 // have a session AND a resolved account. Loaders/actions under the app shell
@@ -50,12 +51,21 @@ export function accountScope(context: Readonly<RouterContextProvider>) {
   return { env, auth, db: getDb(env), accountId: auth.membership.accountId };
 }
 
-/** accountScope for an action, with the posted form and its `intentField` ("" when absent). */
+const OTHER_ACCOUNT_MESSAGE =
+  "You switched to another account since this page was opened, so nothing was changed. Reload the page and try again.";
+
+/** accountScope for an action, with the posted form and its `intentField` ("" when absent). A form drawn for another
+ *  account (a tab left open across a switch) is refused before anything is read or written. */
 export async function accountPost(
   context: Readonly<RouterContextProvider>,
   request: Request,
   intentField = "intent",
 ) {
   const form = await readForm(request, BODY_MAX_BYTES);
-  return { ...accountScope(context), form, intent: String(form.get(intentField) ?? "") };
+  const scope = accountScope(context);
+  const drawnFor = form.get(FORM_ACCOUNT_FIELD);
+  if (drawnFor !== null && drawnFor !== scope.accountId) {
+    throw data(OTHER_ACCOUNT_MESSAGE, { status: 409 });
+  }
+  return { ...scope, form, intent: String(form.get(intentField) ?? "") };
 }

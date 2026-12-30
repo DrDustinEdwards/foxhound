@@ -84,14 +84,16 @@ function connectionRow(id: string) {
 }
 
 const ctx = merchantContext({ accountId: ACCOUNT, env: () => env });
+const memberCtx = merchantContext({ accountId: ACCOUNT, env: () => env, role: "member" });
 
 async function post(
   fields: Record<string, string>,
+  context = ctx,
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   const form = new FormData();
   for (const [k, v] of Object.entries(fields)) form.append(k, v);
   const res = (await action({
-    context: ctx,
+    context,
     request: new Request(`${BASE}/settings/email`, { method: "POST", body: form }),
     params: {},
   } as never)) as unknown as { data: Record<string, unknown>; init?: { status?: number } };
@@ -110,6 +112,29 @@ describe("sender settings", () => {
     });
     expect(res.body).toEqual({ action: "sender", ok: true });
     expect(connectionRow("c1")).toEqual({ senderName: "Acme", replyTo: "help@acme.test" });
+  });
+
+  it("lets only the owner choose the page customers are sent to for a new card", async () => {
+    const page = () =>
+      sqlite
+        .prepare("SELECT update_page_url FROM stripe_connections WHERE id = 'c1'")
+        .pluck()
+        .get();
+    const sender = { _action: "sender", connectionId: "c1", senderName: "Acme" };
+    await post({ ...sender, updatePageUrl: "https://acme.example/billing" });
+
+    const refused = await post(
+      { ...sender, senderName: "Changed", updatePageUrl: "https://look-alike.example/card" },
+      memberCtx,
+    );
+    expect(refused.status).toBe(403);
+    expect(refused.body.field).toBe("updatePageUrl");
+    expect(connectionRow("c1").senderName).toBe("Acme");
+
+    // The member's own form leaves the field out, and the rest of it saves.
+    expect((await post({ ...sender, senderName: "Changed" }, memberCtx)).status).toBe(200);
+    expect(connectionRow("c1").senderName).toBe("Changed");
+    expect(page()).toBe("https://acme.example/billing");
   });
 
   it("refuses a connection on another account and writes nothing", async () => {

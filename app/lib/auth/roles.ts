@@ -22,5 +22,8 @@ export const MEMBER_STATUS = {
   PENDING: "pending",
 } as const;
 
+/** The account a form was drawn for: accountPost refuses the post when the sign-in now acts as another account. */
+export const FORM_ACCOUNT_FIELD = "formAccountId";
+
 /** Team invites expire after 7 days. */
 export const INVITE_TTL_MS = 7 * DAY_MS;
