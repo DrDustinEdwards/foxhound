@@ -140,8 +140,22 @@ describe("account deletion: scope", () => {
         createdAt: new Date(),
       })),
     );
+    await db.insert(schema.stripeAppUsers).values(
+      [me, other].map(({ accountId, userId }) => ({
+        id: `sau_${accountId}`,
+        accountId,
+        stripeUserId: `usr_${accountId}`,
+        stripeAccountId: `acct_${accountId}`,
+        livemode: false,
+        userId,
+        createdAt: NOW,
+      })),
+    );
     await deleteUserAccountLocal(db, me.userId, NOW);
     expect((await db.select().from(schema.mcpCalls)).map((r) => r.accountId)).toEqual([
+      other.accountId,
+    ]);
+    expect((await db.select().from(schema.stripeAppUsers)).map((r) => r.accountId)).toEqual([
       other.accountId,
     ]);
   });

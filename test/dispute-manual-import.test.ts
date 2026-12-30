@@ -83,7 +83,7 @@ function seeded(connected = true) {
 }
 
 /** The intake batch for one dispute, under whichever claim the caller names. */
-function intake(db: Db, claim: WebhookClaimInput, disputeRowId: string) {
+function intake(db: Db, claim: WebhookClaimInput, disputeRowId: string, status = "needs_response") {
   return buildDisputeIntakeBatch(db, {
     claim,
     disputeId: disputeRowId,
@@ -98,7 +98,7 @@ function intake(db: Db, claim: WebhookClaimInput, disputeRowId: string) {
     amountCents: 4_500,
     currency: "usd",
     reason: "fraudulent",
-    status: "needs_response",
+    status,
     evidenceDeadline: null,
     createdAt: NOW,
     linkedFailedPaymentId: null,
@@ -149,6 +149,16 @@ describe("intake", () => {
     await db.batch(intake(db, manualClaim, "dsp_1") as never);
     expect(await db.select().from(disputeEvidence)).toMatchObject([
       { fieldName: "access_activity_log", fieldValue: "12 logins", fromStripe: true },
+    ]);
+  });
+});
+
+describe("intake of an inquiry Stripe already closed", () => {
+  it("is born closed, not awaiting review, so it never holds the customer's retries", async () => {
+    const { db } = seeded();
+    await db.batch(intake(db, manualClaim, "dsp_1", "warning_closed") as never);
+    expect(await db.select().from(disputes)).toMatchObject([
+      { state: "inquiry_closed", resolvedAt: manualClaim.receivedAt },
     ]);
   });
 });

@@ -88,7 +88,10 @@ export function buildDisputeIntakeBatch(db: Db, input: DisputeIntakeInput): Mone
           state: input.status === "won" ? ("resolved_won" as const) : ("resolved_lost" as const),
           resolvedAt: input.claim.receivedAt,
         }
-      : { state: "pending_review" as const }),
+      : input.status === "warning_closed"
+        ? // An inquiry Stripe already closed: nothing to review, and it must not hold the customer's retries.
+          { state: "inquiry_closed" as const, resolvedAt: input.claim.receivedAt }
+        : { state: "pending_review" as const }),
     ...input.contextColumns,
   });
   const evidenceInserts = [

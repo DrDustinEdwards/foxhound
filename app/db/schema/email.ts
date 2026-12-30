@@ -61,6 +61,8 @@ export const engagementEvents = sqliteTable(
     index("engagement_events_account_idx").on(t.accountId),
     // Retention sweep predicate (cron/retention.ts); without it every daily sweep reads the whole table.
     index("engagement_events_occurred_idx").on(t.occurredAt),
+    // The email_sends sweep and the account scrub both ask which events point at a send.
+    index("engagement_events_email_send_idx").on(t.emailSendId),
     uniqueIndex("engagement_events_idempotency_uq").on(t.idempotencyKey),
     check("engagement_events_type_ck", sql`${t.eventType} in ('open', 'click')`),
   ],

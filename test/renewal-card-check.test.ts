@@ -39,7 +39,7 @@ vi.mock("~/lib/stripe/client", () => ({
 }));
 
 const { processConnectedWebhook } = await import("~/lib/webhooks/process");
-const { sendExpiringCardAlerts } = await import("~/lib/cron/expiring-cards");
+const { expiresBeforeCharge, sendExpiringCardAlerts } = await import("~/lib/cron/expiring-cards");
 
 const ACCOUNT = "acct_1";
 const RECEIVED = new Date("2026-11-01T00:00:00Z");
@@ -102,6 +102,18 @@ function rows() {
     )
     .all();
 }
+
+describe("expiresBeforeCharge", () => {
+  it.each([
+    ["a card in its last valid month, charged next month", "2026-12-15T00:00:00Z", true],
+    ["a card not yet in its last month", "2026-11-15T00:00:00Z", true],
+    ["a card that has already expired", "2027-01-02T00:00:00Z", false],
+  ])("%s", (_label, now, expected) => {
+    expect(expiresBeforeCharge(12, 2026, new Date(now), new Date("2027-01-05T00:00:00Z"))).toBe(
+      expected,
+    );
+  });
+});
 
 describe("invoice.upcoming", () => {
   it.each([
