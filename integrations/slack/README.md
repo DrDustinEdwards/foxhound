@@ -15,4 +15,5 @@
 5. Slack's Marketplace takes the app only once ten workspaces, or twenty people a month, use it
    ([guidelines](https://docs.slack.dev/slack-marketplace/slack-marketplace-app-guidelines-and-requirements)). Its landing
    page is https://foxhoundapp.com/docs/slack and its direct install address is
-   https://foxhoundapp.com/settings/integrations/slack.
+   https://foxhoundapp.com/settings/integrations/slack. Its pictures are `store/screenshot-1.png` to `3`:
+   sample payments, drawn by Slack's Block Kit Builder with our own line pictures.
