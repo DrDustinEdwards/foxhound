@@ -2,7 +2,7 @@ import { and, eq, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 
 import type { Db, MoneyWriteBatch } from "~/db";
-import { disputes, outcomes } from "~/db";
+import { disputeApprovals, disputes, getDb, outcomes } from "~/db";
 import type { DisputeState } from "~/lib/constants";
 import { executeMoneyWrite } from "~/lib/money/execute";
 import { type ConnectionCredential, reachConnection } from "~/lib/stripe/connection-client";
@@ -24,8 +24,6 @@ export interface AcceptDisputeInput {
   currency: string;
   connection: ConnectionCredential;
   acceptedAt: Date;
-  /** A dispute_approvals row exists for the dispute (read with the state). */
-  hasApproval: boolean;
 }
 
 const ACCEPT_CLOSED_MESSAGE =
@@ -148,11 +146,22 @@ export async function acceptDispute(
   if (!canApproveDispute(input.state as DisputeState)) {
     return { status: "error", message: ACCEPT_CLOSED_MESSAGE };
   }
-  if (input.hasApproval) {
+  const stripe = deps.stripe ?? (await reachConnection(env, input.connection));
+  // Read here, last before the close: an approval can land after the caller read the dispute, and its submission
+  // would race the concession.
+  const [approval] = await getDb(env)
+    .select({ id: disputeApprovals.id })
+    .from(disputeApprovals)
+    .where(
+      and(
+        eq(disputeApprovals.disputeId, input.disputeId),
+        eq(disputeApprovals.accountId, input.accountId),
+      ),
+    )
+    .limit(1);
+  if (approval) {
     return { status: "error", message: ACCEPT_APPROVED_MESSAGE };
   }
-
-  const stripe = deps.stripe ?? (await reachConnection(env, input.connection));
   const closed = await closeDisputeWithClient(
     stripe,
     input.stripeDisputeId,

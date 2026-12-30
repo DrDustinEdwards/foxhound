@@ -170,9 +170,13 @@ describe("one monthly mail per opted-in account", () => {
     await driveMonthlyAudit(env, OCTOBER, null);
 
     expect(messages).toHaveLength(2);
-    expect(messages[0].text).toContain("$5.00");
-    expect(messages[1].text).toContain("$8.00"); // cumulative
-    expect(messages[1].text).toContain("up $3.00"); // the month's change
+    // The total is cumulative and gross, and says so.
+    expect(messages[0].text).toContain(
+      "$5.00 recovered to date, before refunds and disputes (USD).",
+    );
+    expect(messages[1].text).toContain(
+      "$8.00 recovered to date, before refunds and disputes (USD), up $3.00 since last month.",
+    );
   });
 
   it("only billable attribution counts, so a stripe_baseline row is not claimed", async () => {
