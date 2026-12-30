@@ -79,27 +79,28 @@ const TEXT = "#f0ede8";
 const TEXT_DIM = "#a8a49e";
 const LINE = "#4a4a45";
 const GREEN = "#22c55e";
-const MARGIN = 110;
 const Y = 100;
 const LABEL_PX = 44;
 
-/** The home page's key, in the gray of the labels. */
+/** The home page's key, in the gray of a step to come. */
 const KEY_Y = 312;
 const key = (left: number, label: string, fill: string) => ({
-  mark: `<circle cx="${left + 13}" cy="${KEY_Y}" r="10" stroke="${TEXT_DIM}" stroke-width="6" fill="${fill}"/>`,
+  mark: `<circle cx="${left + 13}" cy="${KEY_Y}" r="10" stroke="${LINE}" stroke-width="6" fill="${fill}"/>`,
   label: `<div style="display:flex;position:absolute;left:${left + 44}px;top:${KEY_Y - 24}px;font-size:38px;color:${TEXT_DIM};">${label}</div>`,
 });
-const KEYS = [key(378, "Card retry", TEXT_DIM), key(748, "Email", GROUND)];
+const KEYS = [key(378, "Card retry", LINE), key(748, "Email", GROUND)];
 
 /** The picture as the share-card renderer's HTML: the drawing is one SVG, and the labels are text over it. */
 export function lineHtml(kind: LineKind, stops: Stop[]): string {
   const color = LINE_COLORS[kind];
   const height = lineHeight(kind);
+  // A dispute's end labels are whole words, so its line stands further in.
+  const margin = kind === "dispute" ? 150 : 110;
   const keys = kind === "dispute" ? [] : KEYS;
   // "Failed" is wider than an hour or a day, so the stop after it stands further off.
   const first = kind === "dispute" ? 1 : 1.25;
-  const gap = (LINE_WIDTH - 2 * MARGIN) / (stops.length - 2 + first);
-  const x = (index: number) => Math.round(MARGIN + (index && first + index - 1) * gap);
+  const gap = (LINE_WIDTH - 2 * margin) / (stops.length - 2 + first);
+  const x = (index: number) => Math.round(margin + (index && first + index - 1) * gap);
   const at = stops.map((stop) => stop.reached).lastIndexOf(true);
   // A line that ended unpaid stops short of its end.
   const lit = stops.map((stop) => stop.reached && stop.mark !== "lost").lastIndexOf(true);
