@@ -97,16 +97,28 @@ describe("submitDisputeEvidenceWithClient", () => {
     return { stripe, create, update };
   }
   it("adds its text below what Stripe holds once, and says so when the two are too long", async () => {
-    const submit = async (theirs: string) => {
+    const ours = { uncategorized_text: "Subscription:\nsub_1" };
+    const submit = async (theirs: string, evidence: Partial<typeof ours> = ours) => {
       const { stripe, update } = disputeHolding({ uncategorized_text: theirs });
       const result = await submitDisputeEvidenceWithClient(stripe, {
         stripeDisputeId: "dp_1",
-        evidence: { uncategorized_text: "Subscription:\nsub_1" },
+        evidence,
       });
       return { result, update };
     };
     const again = await submit("Theirs.\n\nSubscription:\nsub_1");
     expect(again.update).toHaveBeenCalledWith("dp_1", expect.objectContaining({ evidence: {} }));
+
+    const noneOfOurs = await submit("Theirs.", {});
+    expect(noneOfOurs.update).toHaveBeenCalledWith(
+      "dp_1",
+      expect.objectContaining({ evidence: {} }),
+    );
+    const noneOfTheirs = await submit("");
+    expect(noneOfTheirs.update).toHaveBeenCalledWith(
+      "dp_1",
+      expect.objectContaining({ evidence: ours }),
+    );
 
     const long = await submit("x".repeat(19_990));
     expect(long.update).not.toHaveBeenCalled();
