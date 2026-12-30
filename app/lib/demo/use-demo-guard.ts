@@ -28,7 +28,7 @@ const useActiveAccount = () =>
   useRouteLoaderData<typeof appShellLoader>("app-shell")?.activeAccountId;
 
 /** Names the account a form was drawn for, which accountPost checks. */
-export function FormAccount(): ReactNode {
+function FormAccount(): ReactNode {
   const accountId = useActiveAccount();
   return accountId
     ? createElement("input", { type: "hidden", name: FORM_ACCOUNT_FIELD, value: accountId })

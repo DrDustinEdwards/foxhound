@@ -21,7 +21,7 @@ import {
   WhatWillStart,
 } from "~/components/setup-panels";
 import { accountPost, accountScope } from "~/lib/auth/context";
-import { FormAccount } from "~/lib/demo/use-demo-guard";
+import { FORM_ACCOUNT_FIELD } from "~/lib/auth/roles";
 import { RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
 import { RECOVERY_MATURITY_DAYS } from "~/lib/constants";
 import { formatAmounts } from "~/lib/money/totals";
@@ -65,6 +65,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   ]);
   const connected = new URL(request.url).searchParams.get("connected");
   return {
+    accountId,
     accountName: account?.name ?? "",
     senderName: connection.senderName ?? "",
     replyToEmail: connection.replyToEmail ?? "",
@@ -153,7 +154,7 @@ function StartForm({
   return (
     <Form method="post" className="cap-stack" data-gap="6">
       <input type="hidden" name="intent" value="start" />
-      <FormAccount />
+      <input type="hidden" name={FORM_ACCOUNT_FIELD} value={saved.accountId} />
       <WhatCustomersSee saved={saved} emails={check && check.emails} error={fieldError} />
       <Panel title="Turn It On">
         {saved.state === "off" ? (
