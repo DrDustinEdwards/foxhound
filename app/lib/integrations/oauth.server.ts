@@ -290,6 +290,8 @@ export async function workspaceRemoved(
   const rows = await db.select().from(integrations).where(inWorkspace(tool, workspace));
   for (const row of rows) {
     const { token } = await openConfig(env, row.sealedConfig);
-    if (!(await PROVIDERS[tool].alive(token!))) await removeIntegration(db, row.accountId, row.id);
+    // Only the connection this token was read from: one renewed while the tool was asked stays.
+    if (!(await PROVIDERS[tool].alive(token!)))
+      await removeIntegration(db, row.accountId, row.id, row.sealedConfig);
   }
 }

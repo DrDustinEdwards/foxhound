@@ -378,6 +378,17 @@ describe("what a tool sends", () => {
     answers["https://slack.com/api/auth.test"] = { ok: false, error: "account_inactive" };
     await uninstalled();
     expect(rows().map((row) => row.external_id)).toEqual(["T2:C1"]);
+
+    // Connected again while Slack was being asked about the old token: the new connection stays.
+    vi.stubGlobal("fetch", async () => {
+      sqlite.exec("UPDATE integrations SET sealed_config = sealed_config || 'x'");
+      return Response.json({ ok: false, error: "account_inactive" });
+    });
+    await slack(
+      "events",
+      '{"type":"event_callback","team_id":"T2","event":{"type":"app_uninstalled"}}',
+    );
+    expect(rows().map((row) => row.external_id)).toEqual(["T2:C1"]);
   });
 
   const card = async (body: object) => {

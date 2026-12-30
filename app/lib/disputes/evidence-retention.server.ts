@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, lt } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, lt } from "drizzle-orm";
 import { inList } from "@dustinedwards/site-runtime/d1";
 import { logEvent } from "@dustinedwards/site-runtime/log";
 
@@ -91,7 +91,10 @@ export async function clearAccountEvidenceFiles(
   env: Env,
   accountId: string,
   remove: (env: Env, accountId: string) => Promise<number> = (e, id) =>
-    e.EVIDENCE ? deleteAccountEvidenceFiles(e.EVIDENCE, id) : Promise.resolve(0),
+    // Rejected, not zero, when the bucket is not bound: nothing was removed, so the cleanup stays owed.
+    e.EVIDENCE
+      ? deleteAccountEvidenceFiles(e.EVIDENCE, id)
+      : Promise.reject(new Error("no EVIDENCE bucket is bound")),
 ): Promise<void> {
   try {
     await remove(env, accountId);
@@ -115,7 +118,15 @@ export async function retryPendingEvidenceCleanup(
       .select({ id: accounts.id })
       .from(accounts)
       .where(isNotNull(accounts.evidenceCleanupPendingAt))
+      .orderBy(asc(accounts.evidenceCleanupPendingAt))
       .limit(PENDING_CLEANUP_ACCOUNTS_PER_RUN);
-  for (const { id } of await pending()) await clearAccountEvidenceFiles(env, id, remove);
+  for (const { id } of await pending()) {
+    // Stamped with this try, so accounts that keep failing go to the back and the rest get their turn.
+    await db
+      .update(accounts)
+      .set({ evidenceCleanupPendingAt: new Date() })
+      .where(eq(accounts.id, id));
+    await clearAccountEvidenceFiles(env, id, remove);
+  }
   return (await pending()).length;
 }

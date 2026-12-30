@@ -31,8 +31,9 @@ governed by `SCHEMA.md` in Capsid (namespace `foxhound`).
 
 ## Event triggers
 
-`0121_integrations.sql` puts triggers on `failed_payments`, `recovered_payments`, `recovery_steps`, `disputes`,
-`expiring_card_alerts`, and `win_back_sequences`. They write `account_events` for connected tools (`app/lib/integrations/`).
+`0121_integrations.sql` puts triggers on `failed_payments`, `recovered_payments`, `email_sends`, `disputes`,
+`expiring_card_alerts`, and `win_back_sequences`. They write `account_events` for connected tools (`app/lib/integrations/`),
+and a trigger on `account_events` queues each event's deliveries.
 drizzle-kit does not know about them: a migration that rebuilds one of these tables drops its triggers and must create
 them again. `test/integrations-events.test.ts` fires every one.
 
