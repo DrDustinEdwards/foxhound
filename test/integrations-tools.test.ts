@@ -6,7 +6,7 @@ import { createInMemoryDb } from "./helpers/inmemory-db";
 import { addTool, ENCRYPTION } from "./helpers/integrations";
 import { merchantContext } from "./helpers/merchant-context";
 import { makeRateLimiterNamespace } from "./helpers/rate-limiter";
-import { addAccount, addFailedPayment } from "./helpers/seed";
+import { addAccount, addFailedPayment, addStep } from "./helpers/seed";
 
 // Slack and Intercom: approving Foxhound in them, and what they send us after.
 
@@ -54,7 +54,7 @@ beforeEach(() => {
       team: { id: "T1", name: "Acme" },
       incoming_webhook: { channel: "#billing", channel_id: "C1", url: HOOK },
     },
-    [HOOK]: {},
+    "https://slack.com/api/chat.postMessage": { ok: true, ts: "1.1" },
     "https://slack.com/api/apps.uninstall": { ok: true },
     "https://slack.com/api/auth.test": { ok: true },
     "https://api.intercom.io/auth/eagle/token": { token: "icm-token" },
@@ -134,7 +134,7 @@ describe("approving Foxhound in a tool", () => {
     expect(out.to!.origin + out.to!.pathname).toBe("https://slack.com/oauth/v2/authorize");
     expect(Object.fromEntries(out.to!.searchParams)).toMatchObject({
       client_id: "slack-id",
-      scope: "incoming-webhook,commands",
+      scope: "incoming-webhook,commands,chat:write,chat:write.public",
       redirect_uri: `${ORIGIN}/settings/integrations/slack/callback`,
     });
     expect((await approve("slack")).outcome).toBe("connected");
@@ -147,7 +147,11 @@ describe("approving Foxhound in a tool", () => {
     expect(row!.events).not.toContain("payment.email_sent");
     expect(row!.events).toContain("payment.failed");
     // The channel says so itself.
-    expect(sent.at(-1)).toMatchObject({ url: HOOK });
+    expect(sent.at(-1)).toMatchObject({
+      url: "https://slack.com/api/chat.postMessage",
+      auth: "Bearer xoxb-1",
+    });
+    expect(sent.at(-1)!.body).toContain('"channel":"C1"');
     expect(sent.at(-1)!.body).toContain("connected to this channel");
   });
 
@@ -226,7 +230,10 @@ describe("a connection's own settings", () => {
   it("chooses a channel's events, and not a Zap's or a helpdesk's", async () => {
     const own = await addTool(sqlite, { kind: "slack", externalId: "T1:C1" });
     expect(await change({ _action: "set_events", id: own, events: ["dispute.won"] })).toBe(true);
-    expect(rows()[0]!.events).toBe('["dispute.won"]');
+    expect(rows()[0]!.events).toBe('["dispute.won","payment.progress"]');
+    expect(await change({ _action: "set_events", id: own, events: ["payment.email_sent"] })).toBe(
+      false,
+    );
     expect(await change({ _action: "set_events", id: own })).toBe(false);
     const desk = await addTool(sqlite, { id: "int_2", kind: "intercom", events: null });
     expect(await change({ _action: "set_events", id: desk, events: ["dispute.won"] })).toBe(false);
@@ -296,6 +303,7 @@ const typed = async (text: string, channel = "C1") => {
   return (await (await slack("command", form.toString())).json()) as {
     response_type: string;
     text: string;
+    blocks?: object[];
   };
 };
 
@@ -307,15 +315,18 @@ describe("the /foxhound command", () => {
     await addTool(sqlite, { kind: "slack", externalId: "T1:C1" });
     failedPayment("acct_1", "fp_1", "ada@example.com");
     failedPayment("acct_2", "fp_2", "eve@example.com");
+    addStep(sqlite, "fp_1", "retry_early", 4);
   });
 
   it("answers the person alone, for the channel's own account", async () => {
     const found = await typed("ADA@example.com");
     expect(found.response_type).toBe("ephemeral");
     expect(found.text).toContain("$24.00 failed payment");
-    expect(found.text).toContain(`${ORIGIN}/`);
+    // The payment's own page, and its line.
+    expect(JSON.stringify(found.blocks)).toContain(`"url":"${ORIGIN}/`);
+    expect(JSON.stringify(found.blocks)).toContain(`${ORIGIN}/line/soft/PFailed-r4h.png`);
     expect((await typed("eve@example.com")).text).toContain("Nothing for eve@example.com");
-    expect((await typed("")).text).toContain("*Being recovered:* $24.00 (1)");
+    expect((await typed("")).text).toContain("Being recovered: $24.00 (1)");
   });
 
   it("explains itself, and says nothing of any account in an unconnected channel", async () => {

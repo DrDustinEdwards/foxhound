@@ -1,6 +1,6 @@
 import { fromBase64, toBase64 } from "@dustinedwards/site-runtime/encoding";
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
-import { and, asc, eq, isNotNull, isNull, lte, min } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, lte, min } from "drizzle-orm";
 
 import {
   accountEvents,
@@ -18,9 +18,11 @@ import { sendRenderedTransactionalEmail } from "~/lib/email/send";
 import { renderFoxhoundAlertEmail } from "~/lib/email/templates";
 
 import { readEndpoint } from "./endpoint";
-import { isEventType, type EventType } from "./events";
+import { PROGRESS, readStoredType } from "./events";
 import { readEventData, type OutboundEvent } from "./payload.server";
-import { slackMessage } from "./slack-message";
+import { paymentProgress } from "./payment-progress.server";
+import { slackMessage, type SlackMessage } from "./slack-message";
+import { postToSlack } from "./slack-post.server";
 import { openConfig, type Integration, type IntegrationConfig } from "./store.server";
 
 // Sends what the triggers queued (event_deliveries), every minute. A delivery is claimed by moving its next try on
@@ -90,25 +92,40 @@ interface Attempt {
   /** The other side says it will never take another. */
   gone: boolean;
   result: string;
+  /** The Slack message it wrote or redrew. */
+  ref?: string;
+}
+
+/** The Slack message an event becomes, and the one its subject already has. */
+interface ForSlack {
+  message: SlackMessage;
+  ref: string | null;
 }
 
 /** One try. Never throws, and says no more than the status: a body or an address could hold something private. */
 export async function sendEvent(
-  kind: string,
+  tool: Pick<Integration, "kind" | "externalId">,
   config: IntegrationConfig,
   event: OutboundEvent,
+  slack: ForSlack = { message: slackMessage(event), ref: null },
 ): Promise<Attempt> {
+  const isSlack = tool.kind === "slack";
   // Checked again at the fetch, and a redirect is refused, so a stored address is the only place an event goes.
   const url = readEndpoint(config.url);
   if (!url) return { ok: false, gone: false, result: "address not allowed" };
   try {
-    const init: RequestInit =
-      kind === "slack"
-        ? {
-            body: JSON.stringify(slackMessage(event)),
-            headers: { "Content-Type": "application/json" },
-          }
-        : await signedRequest(config, event);
+    if (isSlack && config.token) {
+      const channel = tool.externalId!.split(":")[1]!;
+      const posted = await postToSlack(config.token, channel, slack.message, slack.ref);
+      if (posted) return posted;
+    }
+    const { text, blocks } = slack.message;
+    const init: RequestInit = isSlack
+      ? {
+          body: JSON.stringify({ text, blocks }),
+          headers: { "Content-Type": "application/json" },
+        }
+      : await signedRequest(config, event);
     const response = await fetch(url, {
       ...init,
       method: "POST",
@@ -119,7 +136,7 @@ export async function sendEvent(
     return {
       ok: response.ok,
       // Slack answers 404 for a webhook whose app or channel is gone.
-      gone: response.status === 410 || (kind === "slack" && response.status === 404),
+      gone: response.status === 410 || (isSlack && response.status === 404),
       result: String(response.status),
     };
   } catch (error) {
@@ -165,6 +182,29 @@ async function turnOff(env: Env, db: Db, tool: Integration, gone: boolean, now: 
     logEvent("integration_off_email_failed", { integrationId: tool.id }, { level: "error" });
 }
 
+/** The event as its subject's Slack message; null for a step of a payment that has no message to redraw. */
+async function forSlack(db: Db, tool: Integration, event: OutboundEvent, subjectId: string) {
+  const [last] = await db
+    .select({ ref: eventDeliveries.messageRef })
+    .from(accountEvents)
+    .innerJoin(eventDeliveries, eq(eventDeliveries.eventId, accountEvents.id))
+    .where(
+      and(
+        eq(accountEvents.subjectId, subjectId),
+        eq(eventDeliveries.integrationId, tool.id),
+        isNotNull(eventDeliveries.messageRef),
+      ),
+    )
+    .orderBy(desc(accountEvents.occurredAt))
+    .limit(1);
+  const ref = last?.ref ?? null;
+  if (event.type === PROGRESS && !ref) return null;
+  const progress = event.type.startsWith("payment.")
+    ? await paymentProgress(db, tool.accountId, subjectId)
+    : null;
+  return { message: slackMessage(event, progress), ref };
+}
+
 /** This tool's due events, until one fails. One that has failed goes after the rest, so an event the endpoint will not
  *  take holds up no other. */
 async function serveTool(env: Env, db: Db, tool: Integration, now: Date, timeLeft: () => boolean) {
@@ -197,25 +237,23 @@ async function serveTool(env: Env, db: Db, tool: Integration, now: Date, timeLef
       .where(and(mine, eq(eventDeliveries.nextAttemptAt, row.nextAttemptAt!)));
     if (changedRows(claim) === 0) continue;
 
-    const data = isEventType(row.type)
-      ? await readEventData(db, tool.accountId, appOrigin(env), row.type, row.subjectId)
-      : null;
-    if (!data) {
+    const type = readStoredType(row.type);
+    const data =
+      type && (await readEventData(db, tool.accountId, appOrigin(env), type, row.subjectId));
+    const event = type && data && { id: row.eventId, type, occurredAt: row.occurredAt, data };
+    const slack =
+      event && tool.kind === "slack" ? await forSlack(db, tool, event, row.subjectId) : undefined;
+    if (!event || slack === null) {
       await db.update(eventDeliveries).set({ nextAttemptAt: null }).where(mine);
       continue;
     }
-    const { ok, gone, result } = await sendEvent(tool.kind, config, {
-      id: row.eventId,
-      type: row.type as EventType,
-      occurredAt: row.occurredAt,
-      data,
-    });
+    const { ok, gone, result, ref } = await sendEvent(tool, config, event, slack);
     if (ok) {
       sent += 1;
       await db.batch([
         db
           .update(eventDeliveries)
-          .set({ deliveredAt: now, nextAttemptAt: null, lastResult: result })
+          .set({ deliveredAt: now, nextAttemptAt: null, lastResult: result, messageRef: ref })
           .where(mine),
         db
           .update(integrations)

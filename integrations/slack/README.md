@@ -1,7 +1,8 @@
 # Foxhound for Slack
 
 `manifest.json` is the whole Slack side. The Worker's is `app/lib/integrations/oauth.server.ts` (Add to Slack),
-`slack.server.ts` (the command and the uninstall event), and `deliver.server.ts` (the messages).
+`slack.server.ts` (the command and the uninstall event), and `slack-message.ts`, `slack-post.server.ts`, and
+`deliver.server.ts` (the messages). The line in a message is a picture from `/line/...` (`progress-line.ts`).
 
 ## Set up
 

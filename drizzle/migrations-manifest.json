@@ -125,6 +125,7 @@
     "0124_money_write_keys.sql": "0e7d4f9387532723873f47be037c988a717254dab5fb024e135a93503111ef39",
     "0125_missed_events_swept_at.sql": "39b482a28daee01924343baa3edf612f41a1d235e249e15a21ecf1302ce0b05c",
     "0126_evidence_cleanup_pending_at.sql": "57bfb3d7e73cab5f895d7aa210bdf29280a10abf1618e3dbdbcbbdf15374ff33",
-    "0127_engagement_events_email_send_idx.sql": "72e0f78bccda5b508abbf73809467f0ada92952837a04e72b3ae58e3f337defb"
+    "0127_engagement_events_email_send_idx.sql": "72e0f78bccda5b508abbf73809467f0ada92952837a04e72b3ae58e3f337defb",
+    "0128_slack_messages.sql": "e699d0ed4846612ee8fae5ab6ed588667915bd954d9bb0a660ddd70c3f7dc117"
   }
 }

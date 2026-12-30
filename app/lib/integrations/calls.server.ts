@@ -59,6 +59,9 @@ export async function toolReply(request: Request, env: Env, path: string): Promi
     case "slack/command":
       if (!(await fromSlack(env, request.headers, body))) return unsigned();
       return slackCommand(env, new URLSearchParams(body));
+    // Slack reports a press of a message's link button, and shows a warning when nothing answers.
+    case "slack/action":
+      return (await fromSlack(env, request.headers, body)) ? new Response(null) : unsigned();
     case "slack/events": {
       if (!(await fromSlack(env, request.headers, body))) return unsigned();
       const event = parsed(body);

@@ -12,15 +12,17 @@ import {
   recoverySteps,
   winBackSequences,
 } from "~/db/schema";
-import { DAY_MS } from "~/lib/constants";
-import { EVENT_TYPES, type EventType } from "~/lib/integrations/events";
+import { DAY_MS, HOUR_MS } from "~/lib/constants";
+import { queueDueSoon } from "~/lib/cron/dispute-reminders";
+import { REMINDER_BANDS } from "~/lib/disputes/notices";
+import { EVENT_TYPES, PROGRESS, type EventType } from "~/lib/integrations/events";
 import { readEventData, recentSubjects } from "~/lib/integrations/payload.server";
 import { SKIPPED_TOO_OLD } from "~/lib/recovery/step-state";
 import type { Db } from "~/db";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 import { addTool } from "./helpers/integrations";
-import { addAccount, addFailedPayment } from "./helpers/seed";
+import { addAccount, addFailedPayment, addStep } from "./helpers/seed";
 
 // The events are written by triggers (0121_integrations.sql). A later migration that rebuilds a table drops its
 // triggers without a word, so each one is fired here, by the write that fires it in production.
@@ -79,7 +81,7 @@ const recover = (at = now()) =>
     .run();
 
 /** The write that makes each event, and the subject it names. */
-const FIRED_BY: Record<EventType, { id: string; before?: () => void; write: () => void }> = {
+const FIRED_BY: Record<EventType, { id: string; before?: () => void; write: () => unknown }> = {
   "payment.failed": { id: "fp_1", write: () => pay() },
   "payment.email_sent": {
     id: "fp_1",
@@ -115,6 +117,15 @@ const FIRED_BY: Record<EventType, { id: string; before?: () => void; write: () =
   },
   "payment.stopped": { id: "fp_1", before: () => pay(), write: () => paymentTo("cancelled") },
   "dispute.opened": { id: "dsp_1", write: () => dispute() },
+  "dispute.due_soon": {
+    id: "dsp_1",
+    before: () => dispute({ evidenceDeadline: new Date(Date.now() + 80 * HOUR_MS) }),
+    // The hourly run says it once.
+    write: async () => {
+      await queueDueSoon(db, now(), REMINDER_BANDS[0]!);
+      await queueDueSoon(db, now(), REMINDER_BANDS[0]!);
+    },
+  },
   "dispute.submitted": {
     id: "dsp_1",
     before: () => dispute(),
@@ -162,7 +173,7 @@ describe("each change writes its event, once, for the tools listening", () => {
     const { id, before, write } = FIRED_BY[type];
     before?.();
     await addTool(sqlite, { events: [type] });
-    write();
+    await write();
     expect(events()).toEqual([{ type, id }]);
     expect(deliveries()).toEqual([{ tool: "int_1" }]);
 
@@ -173,6 +184,29 @@ describe("each change writes its event, once, for the tools listening", () => {
       expect(data).toMatchObject({ recovered: { amount: 5000, amount_text: "$50.00" } });
     // Another account cannot read it.
     expect(await readEventData(db, "acct_2", "https://foxhoundapp.test", type, id)).toBeNull();
+  });
+
+  it("a Slack channel hears each step that runs, and a payment that starts after waiting", async () => {
+    pay({ status: "waiting" });
+    addStep(sqlite, "fp_1", "retry_early", 4);
+    addStep(sqlite, "fp_1", "email_day1", 24);
+    await addTool(sqlite, { events: [PROGRESS] });
+    paymentTo("active");
+    run()
+      .update(recoverySteps)
+      .set({ executedAt: now(), result: "retry_card_declined" })
+      .where(eq(recoverySteps.stepType, "retry_early"))
+      .run();
+    // Ended early: the step that never ran is no news.
+    run()
+      .update(recoverySteps)
+      .set({ result: "cancelled" })
+      .where(eq(recoverySteps.stepType, "email_day1"))
+      .run();
+    expect(events()).toEqual([
+      { type: PROGRESS, id: "fp_1" },
+      { type: PROGRESS, id: "fp_1" },
+    ]);
   });
 
   it("the same write again says nothing new", async () => {

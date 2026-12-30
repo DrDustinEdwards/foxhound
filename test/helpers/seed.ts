@@ -1,7 +1,14 @@
 import type Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 
-import { accounts, customerContext, failedPayments, stripeConnections } from "~/db/schema";
+import {
+  accounts,
+  customerContext,
+  failedPayments,
+  recoverySteps,
+  stripeConnections,
+} from "~/db/schema";
+import { HOUR_MS } from "~/lib/constants";
 
 // The one way a test creates a merchant, its Stripe connection, a customer and a failed payment. Each
 // takes only what the test is about; the rest is filled in. Inserts run at once, on the raw handle from
@@ -76,4 +83,20 @@ export function addFailedPayment(
   };
   drizzle(sqlite).insert(failedPayments).values(row).run();
   return row.id;
+}
+
+/** A planned step of a payment already added, so many hours after it failed. */
+export function addStep(sqlite: Database.Database, paymentId: string, type: string, hours: number) {
+  const { at, account } = sqlite
+    .prepare("SELECT detected_at AS at, account_id AS account FROM failed_payments WHERE id = ?")
+    .get(paymentId) as { at: number; account: string };
+  drizzle(sqlite)
+    .insert(recoverySteps)
+    .values({
+      accountId: account,
+      failedPaymentId: paymentId,
+      stepType: type,
+      scheduledAt: new Date(at + hours * HOUR_MS),
+    })
+    .run();
 }

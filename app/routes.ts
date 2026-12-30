@@ -216,6 +216,7 @@ export default [
   route("og/:params", "./routes/files/og.ts"),
   // Same module as the path form, so it needs its own id.
   route("og", "./routes/files/og.ts", { id: "og-query" }),
+  route("line/:kind/:file", "./routes/files/line.ts"),
   // The blog's media library: an original, or one size for ?w=.
   route("media/*", "./routes/files/media.ts"),
 
