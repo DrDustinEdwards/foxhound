@@ -149,6 +149,16 @@ describe("a failed payment's message", () => {
     expect(note(sent[0]!)![0]!.text).toBe("Paid on day 1");
   });
 
+  it("a payment made within the hour is told in minutes", async () => {
+    fail();
+    recovered(5 / 60);
+    await deliver();
+    const path = new URL(image(sent[0]!)!.image_url!).pathname;
+    expect(path).toBe("/line/soft/PFailed-W5m-r4h-e1d-r2d-e7d.png");
+    expect(readLine("soft", path.split("/").at(-1)!)).not.toBeNull();
+    expect(note(sent[0]!)![0]!.text).toBe("Paid after 5 minutes");
+  });
+
   it("a step with no message to redraw, or whose message was deleted, writes nothing", async () => {
     sqlite.exec("UPDATE integrations SET events = '[\"payment.progress\"]'");
     fail();
@@ -301,7 +311,7 @@ describe("a dispute's message", () => {
       image_url: "https://foxhoundapp.test/line/dispute/POpened-eSubmitted-eDecided.png",
       title: { text: "Product not received" },
     });
-    expect(note(sent[0]!)![0]!.text).toMatch(/^Respond by <!date/);
+    expect(note(sent[0]!)![0]!.text).toMatch(/^<!date\^\d+\^Respond by \{date_short_pretty\}/);
     sqlite.exec("UPDATE disputes SET state = 'submitted', submitted_at = 1");
     await deliver();
     sqlite.exec("UPDATE disputes SET state = 'resolved_lost'");
