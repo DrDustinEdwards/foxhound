@@ -253,6 +253,8 @@ describe("customer names and addresses never leave", () => {
     const { db, tokens } = await seed();
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     await db.run(sql`alter table ${disputes} rename to disputes_gone`);
+    // The database error names the address, as D1's does by listing the query's values.
+    await db.run(sql.raw(`create view disputes as select * from "${MY_EMAIL}"`));
     const { isError, text } = await callTool(tokens[MINE], "foxhound_get_customer", {
       email: MY_EMAIL,
     });
