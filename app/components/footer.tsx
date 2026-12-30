@@ -2,10 +2,13 @@ import { copyright } from "capsomer/behavior/family-footer";
 import { useLocation } from "react-router";
 import { Link } from "capsomer/react/link";
 
-import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
+import { SOCIAL_LINKS, STRIPE_APP_LISTING_URL } from "~/lib/constants";
 import { Wordmark } from "./wordmark";
 
-export const COLUMNS: { heading: string; links: { to: string; label: string }[] }[] = [
+export const COLUMNS: {
+  heading: string;
+  links: { to: string; label: string }[];
+}[] = [
   {
     heading: "Product",
     links: [
@@ -73,7 +76,7 @@ function LinkColumn({
   );
 }
 
-// Marketing adds the link columns; auth adds Privacy and Terms to the bottom row so visitors can read
+// Marketing adds the link columns and the social links; auth adds Privacy and Terms to the bottom row so visitors can read
 // them before creating an account; app is the bottom row alone.
 export type FooterVariant = "marketing" | "app" | "auth";
 
@@ -84,6 +87,12 @@ const AUTH_LEGAL_LINKS = [
 
 export function Footer({ variant = "marketing" }: { variant?: FooterVariant } = {}) {
   const { pathname } = useLocation();
+  const bottomLinks =
+    variant === "auth"
+      ? { label: "Legal", links: AUTH_LEGAL_LINKS }
+      : variant === "marketing"
+        ? { label: "Social", links: SOCIAL_LINKS }
+        : null;
 
   return (
     <footer className="cap-site-footer fh-footer">
@@ -119,15 +128,21 @@ export function Footer({ variant = "marketing" }: { variant?: FooterVariant } = 
           <span className="cap-site-footer-note fh-mono fh-tiny">
             {copyright("Foxhound")}, part of Foxing LLC.
           </span>
-          {variant === "auth" ? (
+          {bottomLinks ? (
             <nav
-              aria-label="Legal"
+              aria-label={bottomLinks.label}
               className="cap-site-footer-links fh-mono fh-tiny"
               data-links="quiet"
             >
-              {AUTH_LEGAL_LINKS.map((link) => (
+              {bottomLinks.links.map((link) => (
                 <Link key={link.to} to={link.to}>
-                  {link.label}
+                  {variant === "marketing" ? (
+                    <svg className="fh-social-mark" role="img" aria-label={link.label}>
+                      <use href={`/social-marks.svg#${link.label}`} />
+                    </svg>
+                  ) : (
+                    link.label
+                  )}
                 </Link>
               ))}
             </nav>
