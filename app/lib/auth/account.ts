@@ -138,9 +138,7 @@ export async function createAccountForUser(
       build: (tx) => [
         tx.insert(accounts).values(newAccount(accountId, userId, name, now)),
         tx.insert(accountMembers).values(ownerMembership(accountId, userId, now)),
-        // THE DATABASE'S HALF OF THE KEY. The DO's seen set is written after D1
-        // commits, so a DO that dies between the two would let a retry mint a
-        // second account; this unique row refuses that retry's whole batch.
+        // One first account per person: a retry finds the winner's account here.
         tx.insert(accountFirstCreations).values({ userId, accountId, createdAt: now }),
       ],
     });

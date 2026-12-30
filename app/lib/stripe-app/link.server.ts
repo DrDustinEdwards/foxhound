@@ -188,7 +188,7 @@ async function linkInstall(
   try {
     const { applied } = await executeMoneyWrite(env, {
       accountId,
-      // One key per claim, not per person: the key is kept for good on the account's Durable Object, so a key that
+      // One key per claim, not per person: the key is kept for good (money_write_keys), so a key that
       // repeated across claims would turn a join after a disconnect into a replay that attaches nothing.
       idempotencyKey: `stripe-app-link:${install.stripeAccountId}:${install.livemode}:${userId}:${claim.id}`,
       build: (tx) =>

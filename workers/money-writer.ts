@@ -23,9 +23,6 @@ export class MoneyWriteDurableObject extends DurableObject<Env> {
     super(state, env);
     this.committer = new SerialMoneyCommitter({
       hasSeen: async (key) => (await state.storage.get<boolean>(seenKey(key))) === true,
-      markSeen: async (key) => {
-        await state.storage.put(seenKey(key), true);
-      },
       runBatch: async (statements) => {
         if (statements.length === 0) return [];
         // D1 batch() is one transaction: all commit or none do.

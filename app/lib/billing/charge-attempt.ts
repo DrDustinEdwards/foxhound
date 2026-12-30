@@ -128,8 +128,8 @@ export async function writeAttempt(
 ): Promise<void> {
   await executeMoneyWrite(env, {
     accountId: invoice.accountId,
-    // Per attempt, so a genuine second attempt is not swallowed by the DO's
-    // idempotency fast path while a redelivered single attempt still is.
+    // Per attempt, so a genuine second attempt is not swallowed as a
+    // replay while a redelivered single attempt still is.
     idempotencyKey: `charge-retry:${invoice.id}:${input.attemptCount}:${input.status}`,
     build: (db) =>
       buildChargeAttemptUpdate(db, {

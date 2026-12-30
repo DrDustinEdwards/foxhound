@@ -125,12 +125,8 @@ export function inMemoryMoneyWriter(sqlite: () => Database.Database, env?: () =>
   const committerFor = (partition: string) => {
     let committer = committers.get(partition);
     if (!committer) {
-      const seen = new Set<string>();
       committer = new SerialMoneyCommitter({
-        hasSeen: async (key) => seen.has(key),
-        markSeen: async (key) => {
-          seen.add(key);
-        },
+        hasSeen: async () => false,
         runBatch: async (statements) => {
           const handle = sqlite();
           return handle.transaction(() =>
