@@ -1,3 +1,4 @@
+import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import type Stripe from "stripe";
 
 import {
@@ -5,7 +6,7 @@ import {
   WINBACK_STEP_METADATA_KEY,
 } from "~/lib/recovery/winback-metadata";
 import { readWinbackOffer, type WinbackRefusal } from "~/lib/recovery/winback-offer";
-import { HOUR_MS } from "~/lib/constants";
+import { HOUR_MS, MINUTE_MS } from "~/lib/constants";
 import {
   assertSessionBelongsToAccount,
   createSetupCheckoutSession,
@@ -99,6 +100,8 @@ export async function finalizeCardUpdateSession(input: {
   return { ok: true, paymentMethodId };
 }
 
+const CLICK_WINDOW_MS = 10 * MINUTE_MS;
+
 /**
  * Stripe creates the subscription on the merchant's account when the session completes. What the ended one allows is
  * re-read first (winback-offer.ts), so an old email never sells what the merchant no longer does.
@@ -122,19 +125,25 @@ export async function createResubscribeSession(input: {
     [WINBACK_SEQUENCE_METADATA_KEY]: input.winBackSequenceId,
     [WINBACK_STEP_METADATA_KEY]: String(input.winBackStepNumber),
   };
-  const session = await stripe.checkout.sessions.create({
+  // Clicks within one window ask Stripe for the same session, so a double click cannot open two and sell the plan twice.
+  const window = Math.ceil(Date.now() / CLICK_WINDOW_MS) * CLICK_WINDOW_MS;
+  const params: Stripe.Checkout.SessionCreateParams = {
     mode: "subscription",
     customer: input.customerId,
     line_items: offer.lineItems,
     success_url: input.successUrl,
     cancel_url: input.cancelUrl,
     // The offer is read once, so the session stays open briefly.
-    expires_at: Math.floor((Date.now() + HOUR_MS) / 1000),
+    expires_at: (window + HOUR_MS) / 1000,
     metadata,
     subscription_data: {
       metadata: { ...offer.metadata, ...metadata },
       ...(offer.description ? { description: offer.description } : {}),
     },
+  };
+  // Of everything asked for, since Stripe refuses a reused key whose request differs (docs.stripe.com/api/idempotent_requests).
+  const session = await stripe.checkout.sessions.create(params, {
+    idempotencyKey: `winback-checkout:${await sha256Hex(JSON.stringify(params))}`,
   });
   if (!session.url) {
     throw new Error("stripe checkout session create returned no url");

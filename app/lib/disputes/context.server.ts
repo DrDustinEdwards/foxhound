@@ -100,10 +100,9 @@ export async function fetchDisputeContextWith(
     console.error("dispute context: disputes.retrieve failed", errorMessage(err));
   }
 
-  let disputedCurrency: string | null = null;
+  let charge: Stripe.Charge;
   try {
-    const charge = await stripe.charges.retrieve(input.chargeId);
-    disputedCurrency = charge.currency;
+    charge = await stripe.charges.retrieve(input.chargeId);
     const card = charge.payment_method_details?.card;
     context.customerName = charge.billing_details?.name ?? null;
     context.customerEmail = charge.billing_details?.email ?? charge.receipt_email ?? null;
@@ -141,17 +140,21 @@ export async function fetchDisputeContextWith(
   }
 
   try {
-    // The whole history up to a cap, since long tenure is the strongest evidence. The total stays in the disputed
-    // currency; the list keeps the newest.
+    // What the customer paid before the disputed charge and kept: in its currency, so the count and the total are of the
+    // same payments, and none refunded in full or disputed. The whole history up to a cap, since long tenure is the
+    // strongest evidence; the list keeps the newest.
     const historic: Stripe.Charge[] = [];
-    for await (const c of stripe.charges.list({ customer: customerId, limit: 100 })) {
-      if (c.id !== input.chargeId && c.status === "succeeded") historic.push(c);
+    for await (const c of stripe.charges.list({
+      customer: customerId,
+      created: { lt: charge.created },
+      limit: 100,
+    })) {
+      const kept = c.status === "succeeded" && !c.refunded && !c.disputed;
+      if (kept && c.currency === charge.currency) historic.push(c);
       if (historic.length >= PRIOR_CHARGES_CAP) break;
     }
     context.priorChargesCount = historic.length;
-    context.priorChargesTotal = historic
-      .filter((c) => !disputedCurrency || c.currency === disputedCurrency)
-      .reduce((sum, c) => sum + c.amount, 0);
+    context.priorChargesTotal = historic.reduce((sum, c) => sum + c.amount - c.amount_refunded, 0);
     context.priorChargesJson = historic.slice(0, PRIOR_CHARGES_LISTED).map((c) => ({
       date: stripeDate(c.created).toISOString(),
       amount: c.amount,

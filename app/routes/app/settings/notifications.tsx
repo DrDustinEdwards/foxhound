@@ -99,7 +99,6 @@ export async function action({ request, context }: Route.ActionArgs) {
     );
   }
 
-  // Shared with the MCP `set_notification_settings` tool.
   let result: Awaited<ReturnType<typeof applyNotificationSettings>>;
   let before:
     | {

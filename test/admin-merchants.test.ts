@@ -589,6 +589,23 @@ describe("the action: Foxhound's writers, each with its audit row", () => {
     ]);
   });
 
+  it("undoes a Set exempt as if it was never set, so no fee stays forgiven", async () => {
+    const set = await post({ intent: "billing-exempt", accountId: "acct_north", value: "true" });
+    const { at } = toggleUndo(set.data)!;
+    const undone = await post({
+      intent: "billing-exempt",
+      accountId: "acct_north",
+      value: "false",
+      undo: "1",
+      at: String(at),
+    });
+    expect(undone.data).toMatchObject({ ok: true, changed: true });
+    expect((await account(seeded.db, "acct_north")).billingExempt).toBe(false);
+    const { billingExemptionPeriods } = await import("~/db");
+    const periods = await seeded.db.select().from(billingExemptionPeriods);
+    expect(periods.filter((p) => p.accountId === "acct_north")).toEqual([]);
+  });
+
   it("offers no Undo for a stale Set exempt on a merchant already exempt, so Undo cannot bill it", async () => {
     const stale = await post({ intent: "billing-exempt", accountId: "acct_lumen", value: "true" });
     expect(stale.data).toMatchObject({ ok: true, value: true, changed: false });

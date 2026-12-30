@@ -16,6 +16,7 @@ import {
   type RefundRefusal,
   warningCustomerLabel,
 } from "./fraud-warnings";
+import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { disputeNoticeFooterNote } from "./notices";
 import { appUrl, type DisputeNoticeOutcome, send } from "./notices.server";
 import { getConnectionCredential } from "./queries.server";
@@ -145,7 +146,9 @@ export async function sendEarlyFraudWarningNotice(
 }
 
 export type RefundWarningResult =
-  | { status: "refunded"; refundId: string }
+  /** `processing`: Stripe accepted the refund and has not finished it, so nothing is recorded yet. `amount` is what
+   *  Stripe refunds, less than the charge when part of it was refunded before. */
+  | { status: "refunded" | "processing"; refundId: string; amount: string }
   | { status: "error"; reason: RefundRefusal; message: string };
 
 function refused(reason: RefundRefusal, detail?: string): RefundWarningResult {
@@ -173,6 +176,7 @@ export async function refundEarlyFraudWarning(
 
   // Read Stripe's charge now: the warning row can be behind it.
   let refundId: string;
+  let amount: string;
   try {
     const charge = await stripe.charges.retrieve(warning.stripeChargeId);
     if (charge.refunded) return refused("stripe_refunded");
@@ -182,6 +186,10 @@ export async function refundEarlyFraudWarning(
       { idempotencyKey: `early-fraud-warning-refund:${warning.stripeWarningId}` },
     );
     refundId = refund.id;
+    amount = formatMoney(refund.amount, refund.currency);
+    // A refund is not always done when Stripe answers: https://docs.stripe.com/api/refunds/object (status).
+    if (refund.status === "failed" || refund.status === "canceled") return refused("stripe_failed");
+    if (refund.status !== "succeeded") return { status: "processing", refundId, amount };
   } catch (error) {
     if (isDefiniteRefusal(error)) {
       return refused(
@@ -214,7 +222,7 @@ export async function refundEarlyFraudWarning(
     console.error("early fraud warning refund write failed after Stripe refunded", err);
     return refused("not_recorded");
   }
-  return { status: "refunded", refundId };
+  return { status: "refunded", refundId, amount };
 }
 
 /**
@@ -285,11 +293,12 @@ export async function runWarningAction(
       : { data: { efw: { ok: false, message: "That warning is no longer open." } }, status: 409 };
   }
   const result = await refundEarlyFraudWarning(env, { accountId, warningId, now: new Date() });
-  if (result.status === "refunded") {
-    return {
-      data: { efw: { ok: true, message: `Refunded. Stripe refund ${result.refundId}.` } },
-      status: 200,
-    };
+  if (result.status !== "error") {
+    const message =
+      result.status === "refunded"
+        ? `Refunded ${result.amount}. Stripe refund ${result.refundId}.`
+        : `Stripe accepted the ${result.amount} refund and is still processing it. Check refund ${result.refundId} in Stripe; this warning clears when Stripe reports the change.`;
+    return { data: { efw: { ok: true, message } }, status: 200 };
   }
   return {
     data: { efw: { ok: false, message: result.message } },
