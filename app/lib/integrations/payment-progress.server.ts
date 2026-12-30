@@ -8,7 +8,7 @@ import {
   FAILED_PAYMENT_STATUS_CANCELLED,
   FAILED_PAYMENT_STATUS_STRIPE_RETRYING,
   FAILED_PAYMENT_STATUS_UNRECOVERED,
-  HOUR_MS,
+  MINUTE_MS,
 } from "~/lib/constants";
 import { heldReason } from "~/lib/recovery/held-reason.server";
 import { DECLINE_CATEGORY_LABELS } from "~/lib/recovery/labels";
@@ -30,10 +30,16 @@ export interface PaymentProgress {
   next: { what: string; at: Date } | null;
 }
 
-/** Hours for the first day, then days, as the home page's schedule counts them. */
+/** Minutes, then hours for the first day, then days, as the home page's schedule counts them. */
 function since(start: Date, at: Date): { label: string; words: string } {
-  const hours = Math.max(1, Math.round((at.getTime() - start.getTime()) / HOUR_MS));
-  if (hours < 24) return { label: `${hours}h`, words: `${hours} hour${hours === 1 ? "" : "s"}` };
+  const minutes = Math.max(1, Math.round((at.getTime() - start.getTime()) / MINUTE_MS));
+  const hours = Math.round(minutes / 60);
+  const counted = (count: number, unit: string) => ({
+    label: `${count}${unit[0]}`,
+    words: `${count} ${unit}${count === 1 ? "" : "s"}`,
+  });
+  if (minutes < 60) return counted(minutes, "minute");
+  if (hours < 24) return counted(hours, "hour");
   const days = Math.round(hours / 24);
   return { label: `${days}d`, words: `day ${days}` };
 }
@@ -100,7 +106,7 @@ export async function paymentProgress(
         at,
         paid: step.result === "retry_succeeded",
         waiting: step.executedAt === null,
-        words: `${retry ? "card retry" : "email"} ${label.endsWith("h") ? "at " : "on "}${words}`,
+        words: `${retry ? "card retry" : "email"} ${label.endsWith("d") ? "on " : "at "}${words}`,
         what: retry ? "card retry" : "email",
         stop: {
           mark: retry ? "retry" : "email",
@@ -124,7 +130,7 @@ export async function paymentProgress(
   if (paidAt)
     note = byRetry
       ? `Paid by the ${byRetry.words}`
-      : `Paid ${paidAt.label.endsWith("h") ? `after ${paidAt.words}` : `on ${paidAt.words}`}`;
+      : `Paid ${paidAt.label.endsWith("d") ? `on ${paidAt.words}` : `after ${paidAt.words}`}`;
 
   const list = (some: typeof steps) => some.map((step) => step.words).join(", ");
   const done = list(steps.filter((step) => step.stop.reached));

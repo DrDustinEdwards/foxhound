@@ -11,10 +11,11 @@ import { linePath, type Stop } from "./progress-line";
 export const plain = (text: string) =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
-/** A time each reader sees in their own time zone. */
-function when(at: Date): string {
+/** `words`, then a time each reader sees in their own time zone. Slack writes "Tomorrow" where the date comes first in
+ *  its tag, so the words are inside it. */
+function when(words: string, at: Date): string {
   const utc = `${at.toISOString().slice(0, 16).replace("T", " ")} UTC`;
-  return `<!date^${Math.floor(at.getTime() / 1000)}^{date_short_pretty} at {time}|${utc}>`;
+  return `<!date^${Math.floor(at.getTime() / 1000)}^${words} {date_short_pretty} at {time}|${words} ${utc}>`;
 }
 
 /** What a message says, before it is laid out. All of it is already Slack markup. */
@@ -66,7 +67,8 @@ const drawn = (line: Line | null, note: string | null) => [
 /** Where the payment stands, under its line. */
 function progressNote({ next, note }: PaymentProgress): string | null {
   if (!next) return note && plain(note);
-  return `Next: ${next.what} ${next.at.getTime() > Date.now() ? when(next.at) : "within the hour"}`;
+  const words = `Next: ${next.what}`;
+  return next.at.getTime() > Date.now() ? when(words, next.at) : `${words} within the hour`;
 }
 
 /** The payment's line with its caption, or its caption alone where no step is planned. */
@@ -125,9 +127,7 @@ function disputeLine(data: EventData): Line | null {
 function disputeNote(data: EventData): string | null {
   if (isDisputeResolved(String(data.status))) return null;
   if (data.status === "submitted") return "Waiting for the bank's decision";
-  return typeof data.respond_by === "string"
-    ? `Respond by ${when(new Date(data.respond_by))}`
-    : null;
+  return typeof data.respond_by === "string" ? when("Respond by", new Date(data.respond_by)) : null;
 }
 
 function tell(data: EventData, progress: PaymentProgress | null): Told {
