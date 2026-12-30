@@ -39,7 +39,6 @@ import { EVIDENCE_FILE_FIELD } from "~/lib/disputes/evidence-files";
 import { captureOf } from "~/lib/disputes/capture.server";
 import { getDisputeFindings } from "~/lib/disputes/findings.server";
 import {
-  ANSWERED_IN_STRIPE_LABEL,
   daysUntilDeadline,
   deadlineClassName,
   deadlineUrgency,
@@ -150,8 +149,8 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
 
   const state = dispute.state as DisputeState;
   // Editable while the dispute awaits a response and nobody has submitted, and never in the demo.
-  const answered = waitsOnBank(dispute);
-  const editable = !isDemo && !answered && canApproveDispute(state);
+  const awaiting = canApproveDispute(state) && !waitsOnBank(dispute);
+  const editable = !isDemo && awaiting;
   // An approval's hash attests the saved evidence, so it is not edited after.
   const draftEditable = editable && !approval;
   const savedOk =
@@ -163,7 +162,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
   } = useDraftDirty(savedOk ? saveFetcher.data : undefined);
   const resolved = isDisputeResolved(state);
   const outcome = outcomeWord(state);
-  const days = answered ? null : daysUntilDeadline(dispute.evidenceDeadline, nowMs);
+  const days = awaiting ? daysUntilDeadline(dispute.evidenceDeadline, nowMs) : null;
   const backLink = isDemo ? BACK_LINK_DEMO : BACK_LINK_REAL;
   const shippingEditable = draftEditable && shipsPhysical;
   const { structured, narrative, customerIp, shipping } = splitEvidence(
@@ -240,7 +239,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
           ) : null}
           {!resolved ? (
             <div className={`fh-mono fh-small ${deadlineClassName(deadlineUrgency(days))}`}>
-              {answered ? ANSWERED_IN_STRIPE_LABEL : deadlineRemaining(days)}
+              {awaiting ? deadlineRemaining(days) : "Response sent"}
             </div>
           ) : null}
           {resolved && outcome ? (
@@ -255,7 +254,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
         </div>
       </header>
 
-      {dispute.triageRecommendation ? (
+      {awaiting && dispute.triageRecommendation ? (
         <div className="fh-mb-6">
           <Banner
             tone={dispute.triageRecommendation === "fight" ? "ok" : "warn"}
