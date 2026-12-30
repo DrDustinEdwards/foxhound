@@ -38,7 +38,7 @@ export interface SubscriptionLike {
   items?: { data?: ItemLike[] | null } | null;
 }
 
-/** Normalized as the daily sync's MRR is (signals.ts). */
+/** Monthly equivalent at list price (signals.ts). Unlike the daily sync's MRR it applies no discounts. */
 function itemsMrrCents(items: ItemLike[]): number {
   return items.reduce(
     (sum, item) =>

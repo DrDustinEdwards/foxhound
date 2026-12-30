@@ -270,7 +270,7 @@ describe("a failing step is named, not just counted", () => {
         checkGuards: allowAll,
         runRetry: async () => ({ recovered: false }),
         runEmail: async () => {
-          throw "just a string";
+          throw "just a string for buyer@example.test";
         },
         flipExhausted: async () => [],
         recordMissingToken: async () => null,
@@ -279,7 +279,9 @@ describe("a failing step is named, not just counted", () => {
       spy.mockRestore();
     }
 
-    expect(logged.find((l) => l.includes("s_string_throw"))).toContain("just a string");
+    const line = logged.find((l) => l.includes("s_string_throw"));
+    expect(line).toContain("just a string for [email]");
+    expect(line).not.toContain("buyer@example.test");
 
     expect(result.message).toContain("s_string_throw(string)");
     expect(result.message).toMatch(/1 failed/);

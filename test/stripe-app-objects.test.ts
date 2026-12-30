@@ -155,6 +155,11 @@ describe("the Stripe App's detail panels", () => {
     expect(outcome({ stepType: "retry_day2", result: "retry_card_declined" }).outcome).toBe(
       "Declined",
     );
+    // A retry that failed for another reason is not a declined card.
+    expect(outcome({ stepType: "retry_day2", result: "retry_failed" }).outcome).toBe(
+      "Retry failed",
+    );
+    expect(outcome({ stepType: "retry_day2", result: "retry_error" }).outcome).toBe("Retry error");
     expect(
       outcome({ stepType: "retry_day2", result: "retry_skipped_stripe_retrying" }).outcome,
     ).toBe("Skipped: Stripe is still retrying");

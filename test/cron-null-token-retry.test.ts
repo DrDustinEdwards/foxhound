@@ -1,3 +1,4 @@
+import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
@@ -8,7 +9,7 @@ import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 const ACCOUNT_ID = "acct_1";
 const DETECTED_AT = new Date("2026-07-25T00:00:00.000Z");
 
-const harness = vi.hoisted(() => ({ db: null as unknown }));
+const harness = vi.hoisted(() => ({ db: null as unknown, sqlite: null as unknown }));
 
 vi.mock("~/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/db")>()),
@@ -26,6 +27,7 @@ const schema = await import("~/db/schema");
 async function seed(mode: "null-token" | "no-connection") {
   const { db, sqlite } = createInMemoryDb();
   harness.db = db;
+  harness.sqlite = sqlite;
 
   addAccount(sqlite, { liveSendsEnabled: true });
   addConnection(sqlite, { stripeAccessToken: null });
@@ -66,6 +68,15 @@ describe("a disconnected connection", () => {
 });
 
 describe("an unrunnable retry step gets bounded grace", () => {
+  it("is not read when it belongs to another account", async () => {
+    await seed("null-token");
+    const sqlite = harness.sqlite as Database.Database;
+    addAccount(sqlite, { id: "acct_other" });
+    sqlite.prepare("UPDATE stripe_connections SET account_id = 'acct_other'").run();
+    const [row] = await queryDueRecoverySteps({} as Env, T0);
+    expect(row.connection).toBeNull();
+  });
+
   it.each(["null-token", "no-connection"] as const)(
     "reschedules with backoff instead of dying on the first tick (%s)",
     async (mode) => {

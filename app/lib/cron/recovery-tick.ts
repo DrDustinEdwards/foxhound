@@ -217,7 +217,6 @@ export async function runRecoveryTick(
     failedPaymentId: string;
     stepType: string;
     errorClass: string;
-    message: string;
   }[] = [];
 
   // Emails this run did not send because an earlier one carried their payment (due-together.ts).
@@ -291,9 +290,13 @@ export async function runRecoveryTick(
         failedPaymentId: row.failedPaymentId,
         stepType: row.stepType,
         errorClass: err instanceof Error ? err.constructor.name : typeof err,
-        message: errorMessage(err),
       });
-      console.error("recovery step failed:", JSON.stringify(failedSteps[failedSteps.length - 1]));
+      // logEvent cuts email addresses and query parameters from the message.
+      logEvent(
+        "recovery_step_failed",
+        { ...failedSteps[failedSteps.length - 1], error: errorMessage(err) },
+        { level: "error" },
+      );
     }
   }
 

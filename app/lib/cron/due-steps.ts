@@ -328,7 +328,13 @@ function selectStepRows(db: Db) {
     .from(recoverySteps)
     .innerJoin(failedPayments, eq(failedPayments.id, recoverySteps.failedPaymentId))
     .innerJoin(accounts, eq(accounts.id, recoverySteps.accountId))
-    .leftJoin(stripeConnections, eq(stripeConnections.id, failedPayments.stripeConnectionId));
+    .leftJoin(
+      stripeConnections,
+      and(
+        eq(stripeConnections.id, failedPayments.stripeConnectionId),
+        eq(stripeConnections.accountId, failedPayments.accountId),
+      ),
+    );
 }
 
 export async function queryDueRecoverySteps(env: Env, now: Date): Promise<DueStepRow[]> {
