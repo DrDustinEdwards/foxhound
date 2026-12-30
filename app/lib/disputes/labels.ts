@@ -27,6 +27,9 @@ export function isInquiryStatus(status: string | null | undefined): boolean {
 
 export const SUBMITTED_EXTERNALLY = "merchant_or_stripe";
 
+/** Shown for approval.ts waitsOnBank. */
+export const ANSWERED_IN_STRIPE_LABEL = "Answered in Stripe";
+
 export const SUBMITTED_AUTOMATICALLY = "foxhound_auto";
 
 export interface DisputeListStatusInput {

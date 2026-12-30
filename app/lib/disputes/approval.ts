@@ -17,6 +17,16 @@ export function canApproveDispute(state: DisputeState): boolean {
   return !(SUBMITTED_OR_RESOLVED as readonly string[]).includes(state);
 }
 
+/** Stripe holds a response the merchant sent there, so submittedAt stays null. */
+export const answeredInStripe = (d: {
+  submittedAt: Date | null;
+  stripeSubmissionCount: number | null;
+}): boolean => d.submittedAt === null && (d.stripeSubmissionCount ?? 0) > 0;
+
+/** Answered there and not decided yet: nothing is due, though Foxhound's own state still reads as waiting. */
+export const waitsOnBank = (d: Parameters<typeof answeredInStripe>[0] & { state: string }) =>
+  answeredInStripe(d) && canApproveDispute(d.state as DisputeState);
+
 /**
  * SHA-256 hex of the evidence fields, proving which version was approved. Sorted by code unit, not localeCompare,
  * so it is the same on every runtime and locale; JSON pairs, so no value can make two field sets read as one.

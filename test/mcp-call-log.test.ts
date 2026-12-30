@@ -113,7 +113,7 @@ describe("every tool call leaves one row", () => {
 });
 
 describe("what the log never keeps", () => {
-  it("a Slack webhook URL or a brand voice sample is stored as [redacted]", async () => {
+  it("a Slack webhook URL, a brand voice sample or a customer's address is stored as [redacted]", async () => {
     const { sqlite, token } = await seed();
     auditRows.length = 0;
     const url = "https://hooks.slack.com/services/T0LOG/B0LOG/logPangolinSecret";
@@ -123,15 +123,18 @@ describe("what the log never keeps", () => {
     await callTool(token, "foxhound_update_settings", {
       brand_voice: { connection_id: `sc_${MINE}`, samples: ["Hi Zebulon Quicksilver, thanks."] },
     });
+    await callTool(token, "foxhound_get_customer", { email: "quicksilver@example.test" });
     const rows = logRows(sqlite);
     expect(rows[0].outcome).toBe("tool_error");
     expect(JSON.parse(rows[0].arguments)).toEqual({
       notifications: { slack_webhook_url: "[redacted]" },
     });
-    expect(JSON.parse(rows.at(-1)!.arguments).confirm).toBe("[redacted]");
+    expect(JSON.parse(rows.at(-2)!.arguments).confirm).toBe("[redacted]");
+    expect(JSON.parse(rows.at(-1)!.arguments)).toEqual({ email: "[redacted]" });
     for (const kept of [JSON.stringify(rows), JSON.stringify(auditRows)]) {
       expect(kept).not.toContain("logPangolinSecret");
       expect(kept).not.toContain("Zebulon");
+      expect(kept).not.toContain("quicksilver@");
     }
   });
 
@@ -142,8 +145,20 @@ describe("what the log never keeps", () => {
     });
     const [row] = logRows(sqlite);
     expect(row.outcome).toBe("tool_error");
-    expect(row.error).not.toContain("wanda.lowell@example.test");
+    expect(JSON.stringify(row)).not.toContain("wanda.lowell@example.test");
     expect(row.error).toContain("w***@example.test");
+  });
+
+  it("an address sent as an argument's name or as the tool's name is masked in both logs", async () => {
+    const { sqlite, token } = await seed();
+    auditRows.length = 0;
+    await callTool(token, "foxhound_get_customer", { "wanda.lowell@example.test": "x" });
+    await callTool(token, "wanda.lowell@localhost", {});
+    const rows = logRows(sqlite);
+    expect(rows).toHaveLength(2);
+    expect(rows[1].tool).toBe("w***@localhost");
+    for (const kept of [JSON.stringify(rows), JSON.stringify(auditRows)])
+      expect(kept).not.toContain("wanda.lowell");
   });
 });
 

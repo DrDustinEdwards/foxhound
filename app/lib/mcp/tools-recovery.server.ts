@@ -18,6 +18,7 @@ import {
   CURSOR_PROPERTY,
   cursorOffset,
   pageInfo,
+  pageUrl,
   slicePage,
 } from "./tool-input";
 
@@ -108,7 +109,7 @@ export const GET_PAYMENT_TOOL: McpTool = {
   name: "foxhound_get_payment",
   title: "Get one failed payment",
   description:
-    "Read one of this account's failed payments with its recovery steps in order (what ran, when and how the customer engaged; never the email text), the recovery if there was one, the same customer's previous failures and any open disputes. Payment ids come from foxhound_list_payments. Cannot retry, pause, resume or cancel recovery; that stays in the Foxhound app.",
+    "Read one of this account's failed payments with its recovery steps in order (what ran, when and how the customer engaged; never the email text), the recovery if there was one, the same customer's previous failures and any open disputes. Payment ids come from foxhound_list_payments. url is its page in Foxhound, where the merchant can send the next step now, stop recovery or mark it paid; no tool does those.",
   inputSchema: {
     type: "object",
     additionalProperties: false,
@@ -120,7 +121,7 @@ export const GET_PAYMENT_TOOL: McpTool = {
     },
     required: ["payment_id"],
   },
-  outputSchema: result(["steps"]),
+  outputSchema: result(["steps", "url"]),
   annotations: READ,
   scope: "read",
   execute: async (ctx, args) => {
@@ -131,7 +132,11 @@ export const GET_PAYMENT_TOOL: McpTool = {
         `No failed payment ${paymentId} on this account. Take an id from foxhound_list_payments.`,
       );
     }
-    return { ...detail, steps: detail.steps.map(stepForAgent) };
+    return {
+      ...detail,
+      steps: detail.steps.map(stepForAgent),
+      url: pageUrl(ctx, `/recovery/payments/${paymentId}`),
+    };
   },
 };
 

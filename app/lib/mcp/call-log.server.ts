@@ -21,8 +21,9 @@ import { maskEmailsInText } from "./redact";
 // `started` row goes first, and a call that cannot be traced is refused.
 
 /** Kept as "[redacted]". A confirm code approves one exact call (./confirm.server.ts). Samples are past emails that
- *  name customers, and this log is append-only, so account deletion could not take them out. */
-const CREDENTIAL_ARGUMENTS = new Set(["slack_webhook_url", "confirm", "samples"]);
+ *  name customers and `email` is a customer's address, and this log is append-only, so account deletion could not take
+ *  them out. */
+const CREDENTIAL_ARGUMENTS = new Set(["slack_webhook_url", "confirm", "samples", "email"]);
 
 type McpCallOutcome = "ok" | "tool_error" | "protocol_error";
 
@@ -69,7 +70,8 @@ export function toolCallsIn(body: unknown): McpToolCallRequest[] {
     return [
       {
         id: m.id,
-        tool: typeof m.params?.name === "string" ? m.params.name : "",
+        // A made-up tool name or argument name can hold an address too.
+        tool: typeof m.params?.name === "string" ? maskEmailsInText(m.params.name) : "",
         arguments:
           args && typeof args === "object" && !Array.isArray(args)
             ? (args as Record<string, unknown>)
@@ -125,10 +127,12 @@ function outcomeOf(answer: JsonRpcMessage | undefined): {
 
 function redactArguments(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(redactArguments);
+  // An address can arrive under any name.
+  if (typeof value === "string") return maskEmailsInText(value);
   if (!value || typeof value !== "object") return value;
   return Object.fromEntries(
     Object.entries(value as Record<string, unknown>).map(([key, item]) => [
-      key,
+      maskEmailsInText(key),
       CREDENTIAL_ARGUMENTS.has(key) ? "[redacted]" : redactArguments(item),
     ]),
   );

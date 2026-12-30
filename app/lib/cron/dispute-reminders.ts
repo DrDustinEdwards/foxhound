@@ -2,6 +2,7 @@ import { and, asc, eq, gte, isNotNull, isNull, lt, not, notInArray, sql } from "
 
 import { accountEvents, accounts, disputes, getDb, integrations, type Db } from "~/db";
 import { SUBMITTED_OR_RESOLVED } from "~/lib/disputes/approval";
+import { notAnsweredInStripe } from "~/lib/disputes/approval.server";
 import { REMINDER_BANDS, reminderKey, type ReminderBucket } from "~/lib/disputes/notices";
 import { sendDisputeReminderNotice } from "~/lib/disputes/notices.server";
 import { recordOutcome } from "~/lib/engine/outcomes";
@@ -41,6 +42,7 @@ async function dueInBand(env: Env, now: Date, band: (typeof REMINDER_BANDS)[numb
       and(
         notInArray(disputes.state, [...SUBMITTED_OR_RESOLVED]),
         isNull(disputes.submittedAt),
+        notAnsweredInStripe,
         isNotNull(disputes.evidenceDeadline),
         gte(disputes.evidenceDeadline, new Date(now.getTime() + band.fromHours * HOUR_MS)),
         lt(disputes.evidenceDeadline, new Date(now.getTime() + band.toHours * HOUR_MS)),
@@ -65,7 +67,7 @@ export async function queueDueSoon(db: Db, now: Date, band: (typeof REMINDER_BAN
     SELECT lower(hex(randomblob(16))), d.account_id, 'dispute.due_soon', d.id, ${now.getTime()}
     FROM ${disputes} d
     WHERE d.evidence_deadline >= ${from} AND d.evidence_deadline < ${to}
-      AND d.submitted_at IS NULL
+      AND d.submitted_at IS NULL AND coalesce(d.stripe_submission_count, 0) = 0
       AND d.state NOT IN (${sql.join(
         SUBMITTED_OR_RESOLVED.map((state) => sql`${state}`),
         sql`, `,

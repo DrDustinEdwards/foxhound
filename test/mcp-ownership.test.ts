@@ -53,6 +53,7 @@ async function seed() {
       id: `fp_${account}`,
       accountId: account,
       stripeCustomerId: `cus_${account}`,
+      customerEmail: `${account}@example.test`,
       planName: `plan ${mark}`,
       amountCents: account === THEIRS ? 777_700 : 1_100,
       detectedAt: NOW,
@@ -79,6 +80,7 @@ async function seed() {
       accountId: account,
       stripeDisputeId: `dp_stripe_${account}`,
       stripeChargeId: `ch_${account}`,
+      customerEmail: `${account}@example.test`,
       amountCents: 2_500,
       currency: "usd",
       reason: "fraudulent",
@@ -273,7 +275,11 @@ describe("the lists only ever hold my rows", () => {
     const { tokens } = await seed();
     for (const tool of MERCHANT_TOOLS.list().filter((t) => t.annotations.readOnlyHint)) {
       if (idPaths(tool.inputSchema).length > 0 && tool.inputSchema.required?.length) continue;
-      const answer = await callTool(tokens[MINE], tool.name, {});
+      // The lookup by address, asked for a customer only the other merchant has.
+      const args = "email" in (tool.inputSchema.properties ?? {}) && {
+        email: `${THEIRS}@example.test`,
+      };
+      const answer = await callTool(tokens[MINE], tool.name, args || {});
       expect(toolOutput(answer).isError, tool.name).toBe(false);
       expect(answer.text, tool.name).not.toContain(THEIR_MARK);
       expect(answer.text, tool.name).not.toContain(THEIRS);

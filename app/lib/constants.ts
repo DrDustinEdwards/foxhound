@@ -309,3 +309,6 @@ export const OAUTH_CODE_TTL_MS = 10 * MINUTE_MS;
 /** Sending from a merchant's own domain is built but closed until Amazon SES is set up: set true with the three SES
  *  secrets (app/lib/email/ses.ts). The public pages read this. */
 export const OWN_DOMAIN_SENDING_OPEN: boolean = false;
+
+/** How many of a customer's recoveries and disputes a panel lists, newest first. */
+export const PANEL_ROWS = 10;

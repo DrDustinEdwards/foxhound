@@ -97,6 +97,8 @@ describe("who is reminded", () => {
     seedDispute("dmid", "a1", 60);
     seedDispute("dlate", "a1", 10);
     seedDispute("dnone", "a1", null);
+    seedDispute("danswered", "a1", 80);
+    sqlite.exec("UPDATE disputes SET stripe_submission_count = 1 WHERE id = 'danswered'");
 
     const result = await runDisputeReminders(env, NOW);
 

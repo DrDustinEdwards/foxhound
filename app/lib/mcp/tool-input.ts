@@ -1,6 +1,9 @@
 import { pageCursor, readPageCursor } from "@dustinedwards/site-runtime/encoding";
 
-import { type McpToolAnnotations, ToolInputError } from "./registry";
+import { appOrigin } from "~/lib/app-origin";
+import { openPath } from "~/lib/nav/open-path";
+
+import { type McpToolAnnotations, type McpToolContext, ToolInputError } from "./registry";
 
 export type ToolArgs = Record<string, unknown>;
 
@@ -49,6 +52,10 @@ export function cursorOffset(tool: string, args: ToolArgs): number {
   if (p === null || p < 1) throw refusal;
   return p;
 }
+
+/** Where the merchant does what no tool does, on this account. */
+export const pageUrl = (ctx: McpToolContext, path: string): string =>
+  `${appOrigin(ctx.env)}${openPath(ctx.accountId, path)}`;
 
 /** At least 1: an empty list is page 1 of 1. */
 export function pageCount(total: number, pageSize: number): number {

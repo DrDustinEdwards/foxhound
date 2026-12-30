@@ -1,21 +1,26 @@
 import { describe, expect, it, vi } from "vitest";
+import { eq, sql } from "drizzle-orm";
 
 import {
+  accounts,
   adminAuditLog,
   billingInvoices,
   billingLineItems,
+  customerContext,
   disputeApprovals,
   disputeEvidence,
   disputes,
   expiringCardAlerts,
+  failedPayments,
   intelligenceReports,
   recoverySteps,
+  stripeConnections,
   winBackSequences,
 } from "~/db/schema";
-import { customerContext } from "~/db/schema";
 import { narrativeWithCustomerIds } from "~/lib/intelligence/narrative";
 import { maskEmail, redactToolResult } from "~/lib/mcp/redact";
 
+import { customerByEmail } from "~/lib/integrations/customer.server";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 import {
   mintMerchantKey,
@@ -195,8 +200,18 @@ describe("customer names and addresses never leave", () => {
     expect(text).not.toContain(MY_EMAIL);
   });
 
-  it("foxhound_get_customer replaces a name inside a stored assessment", async () => {
+  it("foxhound_get_customer replaces a name inside a stored assessment, and finds payments by a whole address only", async () => {
     const { db, tokens } = await seed();
+    const found = await callTool(tokens[MINE], "foxhound_get_customer", {
+      email: MY_EMAIL.toUpperCase(),
+    });
+    expect((found.data.payments as { id: string }[]).map((p) => p.id)).toEqual([`fp_${MINE}`]);
+    expect((found.data.disputes as { id: string }[]).map((d) => d.id)).toEqual([`dp_${MINE}`]);
+    for (const leaked of [MY_NAME, MY_EMAIL, "Coriander"]) expect(found.text).not.toContain(leaked);
+    const part = await callTool(tokens[MINE], "foxhound_get_customer", {
+      email: MY_EMAIL.slice(1),
+    });
+    expect(part.data).toMatchObject({ payments: [], disputes: [], may_have_older: false });
     await db.update(customerContext).set({ aiAssessment: `${MY_NAME} is likely to leave.` });
     const { text, isError } = await callTool(tokens[MINE], "foxhound_get_customer", {
       stripe_customer_id: `cus_${MINE}`,
@@ -204,6 +219,54 @@ describe("customer names and addresses never leave", () => {
     expect(isError, text).toBe(false);
     expect(text).toContain(`cus_${MINE} is likely to leave.`);
     expect(text).not.toContain(MY_NAME);
+  });
+
+  it("foxhound_get_customer refuses a blank address, says when a list is full, and leaves out a card that has expired", async () => {
+    const { db, tokens } = await seed(10);
+    await db
+      .update(failedPayments)
+      .set({ customerEmail: "" })
+      .where(eq(failedPayments.accountId, THEIRS));
+    const blank = await callTool(tokens[THEIRS], "foxhound_get_customer", { email: "   " });
+    expect(blank.isError).toBe(true);
+    await db
+      .update(failedPayments)
+      .set({ customerEmail: MY_EMAIL })
+      .where(eq(failedPayments.accountId, MINE));
+    const card = { accountId: MINE, customerEmail: MY_EMAIL, createdAt: NOW };
+    await db.delete(expiringCardAlerts);
+    await db
+      .insert(expiringCardAlerts)
+      .values([{ ...card, stripeCustomerId: "cus_old", expiresMonth: 7, expiresYear: 2026 }]);
+    // A card is good to the end of its month.
+    const [year, month] = [new Date().getUTCFullYear(), new Date().getUTCMonth() + 1];
+    const old = await callTool(tokens[MINE], "foxhound_get_customer", { email: MY_EMAIL });
+    expect(old.data).toMatchObject({ expiring_card: null, may_have_older: true });
+    expect(old.data.payments).toHaveLength(10);
+    // Slack, Intercom, and Plain show these lines as they are.
+    const { lines } = await customerByEmail(db, MINE, "https://example.test", MY_EMAIL);
+    expect(lines.at(-1)).toMatchObject({ detail: "Only the 10 newest are listed" });
+    await db
+      .insert(expiringCardAlerts)
+      .values([{ ...card, stripeCustomerId: "cus_now", expiresMonth: month, expiresYear: year }]);
+    const current = await callTool(tokens[MINE], "foxhound_get_customer", { email: MY_EMAIL });
+    expect(current.data).toMatchObject({ expiring_card: { month, year } });
+  });
+
+  it("a lookup that fails in the database logs no customer address", async () => {
+    const { db, tokens } = await seed();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    await db.run(sql`alter table ${disputes} rename to disputes_gone`);
+    // The database error names the address, as D1's does by listing the query's values.
+    await db.run(sql.raw(`create view disputes as select * from "${MY_EMAIL}"`));
+    const { isError, text } = await callTool(tokens[MINE], "foxhound_get_customer", {
+      email: MY_EMAIL,
+    });
+    expect(isError).toBe(true);
+    const lines = JSON.stringify(logged.mock.calls);
+    logged.mockRestore();
+    expect(lines).toContain("mcp tool failed");
+    expect(lines + text).not.toContain(MY_EMAIL);
   });
 
   it("the walk: masks fail closed, keeps Dates as Dates, and a cycle terminates redacted", () => {
@@ -352,6 +415,29 @@ describe("text the field walk cannot see into", () => {
     });
     const { isError, data, text } = await callTool(tokens[MINE], "foxhound_get_overview");
     expect(isError, text).toBe(false);
+    expect(data.setup).toMatchObject({ needed: "Turn on recovery" });
+    const setup = async () =>
+      (await callTool(tokens[MINE], "foxhound_get_overview")).data.setup as { needed: string };
+    await db.update(accounts).set({ liveSendsEnabled: true });
+    expect(await setup()).toBeNull();
+    await db.update(stripeConnections).set({ disconnectedAt: NOW });
+    expect(await setup()).toMatchObject({ needed: "Connect Stripe" });
+    await db.insert(billingInvoices).values({
+      id: "inv_overdue",
+      accountId: MINE,
+      currency: "usd",
+      periodStart: new Date("2026-05-01T00:00:00.000Z"),
+      periodEnd: new Date("2026-06-01T00:00:00.000Z"),
+      finalizedAt: new Date("2026-06-01T00:00:00.000Z"),
+      stripeInvoiceId: "in_overdue",
+      status: "payment_failed",
+      totalCents: 840,
+      idempotencyKey: "idem_overdue",
+      createdAt: NOW,
+    });
+    expect(await setup()).toMatchObject({ needed: "Pay the overdue Foxhound bill" });
+    await db.update(accounts).set({ processingPaused: true });
+    expect(await setup()).toMatchObject({ needed: expect.stringContaining("end the pause") });
     expect((data.overview as { narrative: string }).narrative).toBe(
       `The lowest health score is cus_${MINE} at 12/100. Reach out to cus_${MINE} this week.`,
     );
@@ -370,6 +456,44 @@ describe("dispute, invoice, win-back and report reads keep names, addresses and 
       fieldValue: `${MY_NAME} wrote to us on 3 May.`,
       createdAt: NOW,
     });
+    await db.insert(disputeEvidence).values({
+      id: "de_file",
+      disputeId: `dp_${MINE}`,
+      accountId: MINE,
+      fieldName: "file_upload",
+      fieldValue: `${MINE}/dp_${MINE}/shipping_documentation/receipt.pdf`,
+      createdAt: NOW,
+    });
+    const open = await callTool(tokens[MINE], "foxhound_list_disputes", {
+      dispute_id: `dp_${MINE}`,
+    });
+    // The files that help a fraud dispute, less the shipping one it holds.
+    expect(
+      (open.data.dispute as { missing_files: { kind: string }[] }).missing_files.map((f) => f.kind),
+    ).toEqual([
+      "service_documentation",
+      "customer_communication",
+      "customer_signature",
+      "uncategorized_file",
+    ]);
+    // Answered in the Stripe Dashboard: Stripe takes no more, and nothing is due.
+    await db.update(disputes).set({ stripeSubmissionCount: 1 });
+    const answered = await callTool(tokens[MINE], "foxhound_list_disputes", {
+      dispute_id: `dp_${MINE}`,
+    });
+    expect(answered.data.dispute).toMatchObject({
+      submittedAt: null,
+      answeredInStripe: true,
+      missing_files: [],
+      auto_submit_due_at: null,
+    });
+    const byEmail = async () =>
+      (await callTool(tokens[MINE], "foxhound_get_customer", { email: MY_EMAIL })).data.disputes;
+    expect(await byEmail()).toMatchObject([
+      { stateLabel: "Answered in Stripe", evidenceDeadline: null },
+    ]);
+    await db.update(disputes).set({ stripeSubmissionCount: 0 });
+    expect(await byEmail()).toMatchObject([{ stateLabel: "Draft" }]);
     await db.insert(disputeApprovals).values({
       id: "da_mine",
       disputeId: `dp_${MINE}`,
@@ -385,19 +509,54 @@ describe("dispute, invoice, win-back and report reads keep names, addresses and 
     });
     expect(isError, text).toBe(false);
     const dispute = data.dispute as Record<string, unknown>;
-    expect(dispute.evidence).toEqual([
-      {
-        field: "customer_communication",
-        characters: `${MY_NAME} wrote to us on 3 May.`.length,
-        staged_at: NOW.toISOString(),
-      },
-    ]);
+    expect(dispute.evidence).toHaveLength(2);
+    expect(dispute.evidence).toContainEqual({
+      field: "customer_communication",
+      characters: `${MY_NAME} wrote to us on 3 May.`.length,
+      staged_at: NOW.toISOString(),
+    });
+    // An approved response takes no more files.
+    expect(dispute.missing_files).toEqual([]);
+    expect(new URL(dispute.url as string).searchParams.get("to")).toBe(`/disputes/dp_${MINE}`);
     // Automatic, because the approval stands on an opt-in, and the approver is masked.
     expect((dispute.approval as Record<string, unknown>).automatic).toBe(true);
     expect((dispute.approval as Record<string, unknown>).approved_by).toBe("o***@example.test");
     for (const leaked of [MY_NAME, MY_EMAIL, "203.0.113.77", "Coriander", "owner.person"]) {
       expect(text, leaked).not.toContain(leaked);
     }
+  });
+
+  it("gives a dispute an auto-submit time only when the auto-submit job would send it", async () => {
+    const { db, tokens } = await seed();
+    const deadline = new Date(Date.now() + 5 * 86_400_000);
+    await db
+      .update(accounts)
+      .set({
+        disputesEnabled: true,
+        disputeAutoSubmit: true,
+        disputeAutoSubmitAt: NOW,
+        disputeAutoSubmitByEmail: "owner.person@example.test",
+      })
+      .where(eq(accounts.id, MINE));
+    const mine = eq(disputes.id, `dp_${MINE}`);
+    await db
+      .update(disputes)
+      .set({ evidenceDeadline: deadline, stripeConnectionId: `sc_${MINE}` })
+      .where(mine);
+    const dueAt = async () =>
+      (
+        (await callTool(tokens[MINE], "foxhound_list_disputes", { dispute_id: `dp_${MINE}` })).data
+          .dispute as { auto_submit_due_at: string | null }
+      ).auto_submit_due_at;
+    const due = new Date(deadline.getTime() - 86_400_000).toISOString();
+    expect(await dueAt()).toBe(due);
+    await db.update(disputes).set({ status: "warning_needs_response" }).where(mine);
+    expect(await dueAt()).toBeNull();
+    await db.update(disputes).set({ status: "needs_response" }).where(mine);
+    await db.update(accounts).set({ processingPaused: true });
+    expect(await dueAt()).toBeNull();
+    await db.update(accounts).set({ processingPaused: false, disputesEnabled: false });
+    expect(await dueAt()).toBeNull();
   });
 
   it("an invoice in full returns its lines without the dispute row or the admin's address", async () => {

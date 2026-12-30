@@ -91,6 +91,7 @@ export interface PanelDispute {
   amountCents: number;
   currency: string;
   reason: string;
+  /** Null when nothing is due, as once the merchant has answered in Stripe. */
   evidenceDeadline: string | null;
   path: string;
 }
