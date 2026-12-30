@@ -18,6 +18,7 @@ import {
 } from "~/lib/constants";
 import { eq } from "drizzle-orm";
 import { accountPost, accountScope } from "~/lib/auth/context";
+import { isOwner } from "~/lib/auth/roles";
 import { REPLY_TO_EMAIL_MAX_LENGTH } from "~/lib/settings/reply-to";
 import { UPDATE_PAGE_URL_MAX_LENGTH } from "~/lib/settings/update-page";
 import { SENDER_NAME_MAX_LENGTH } from "~/lib/settings/sender-name";
@@ -68,6 +69,8 @@ const TEST_RESULT_MS = 4000;
 const UPDATE_PAGE_HELP =
   "Your own page where a customer can change their card. Emails about a failed subscription payment or an expiring card link here instead of Foxhound's page. The new card must be saved in Stripe as the customer's or the subscription's default.";
 
+const UPDATE_PAGE_OWNER_ONLY = "Only the account owner can change the update payment page.";
+
 const TEST_FORM_ID = "settings-test-email";
 
 export async function loader({ context }: Route.LoaderArgs) {
@@ -91,6 +94,7 @@ export async function loader({ context }: Route.LoaderArgs) {
     senderName: connection?.senderName ?? "",
     replyToEmail: connection?.replyToEmail ?? "",
     updatePageUrl: connection?.updatePageUrl ?? "",
+    isOwner: isOwner(auth.membership),
     senderDomain,
     senderDomainAvailable: sesConfig(env) !== null,
     winbackNotificationsEnabled: features?.winbackNotificationsEnabled ?? NULL_IS_ON,
@@ -134,6 +138,13 @@ export async function action({ request, context }: Route.ActionArgs) {
   const { env, auth, db, accountId, form, intent } = await accountPost(context, request, "_action");
 
   if (intent === "sender") {
+    // Customers type a card on this page, so a teammate never chooses it.
+    if (form.has("updatePageUrl") && !isOwner(auth.membership)) {
+      return data<ActionResult>(
+        { action: intent, ok: false, error: UPDATE_PAGE_OWNER_ONLY, field: "updatePageUrl" },
+        { status: 403 },
+      );
+    }
     // Shared with the MCP `set_sender_name` tool.
     let result: Awaited<ReturnType<typeof applySenderName>>;
     try {
@@ -280,7 +291,12 @@ export default function EmailSettings({ loaderData, actionData }: Route.Componen
                 name="updatePageUrl"
                 type="url"
                 label="Update payment page (optional)"
-                help={UPDATE_PAGE_HELP}
+                help={
+                  loaderData.isOwner
+                    ? UPDATE_PAGE_HELP
+                    : `${UPDATE_PAGE_HELP} ${UPDATE_PAGE_OWNER_ONLY}`
+                }
+                disabled={!loaderData.isOwner}
                 defaultValue={updatePageUrl}
                 placeholder="https://yourapp.com/billing"
                 maxLength={UPDATE_PAGE_URL_MAX_LENGTH}

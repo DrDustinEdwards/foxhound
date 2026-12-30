@@ -13,7 +13,7 @@ import {
 import { LedgerFreeRow, LedgerLineItemRow } from "~/components/billing-ledger-row";
 import { accounts, type Db } from "~/db";
 import { isOwner } from "~/lib/auth";
-import { accountScope } from "~/lib/auth/context";
+import { accountPost, accountScope } from "~/lib/auth/context";
 import { buildDisputeFeeRows, buildRecoveryHistory } from "~/lib/billing/page.server";
 import {
   createBillingSetupSession,
@@ -28,8 +28,6 @@ import { getBillingLedger, listBillingInvoices } from "~/lib/billing/queries.ser
 import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/index";
 import { noindexMeta } from "~/lib/seo/noindex";
-import { readForm } from "@dustinedwards/site-runtime/body";
-import { BODY_MAX_BYTES } from "~/lib/http/body";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
 // PRICING.md requires the evidence ledger ("action -> recovery -> fee for every charge"). The loader is read-only.
@@ -84,15 +82,14 @@ export async function loader({ context, request }: Route.LoaderArgs) {
 }
 
 export async function action({ context, request }: Route.ActionArgs) {
-  const { env, auth, db, accountId } = accountScope(context);
+  const { env, auth, db, accountId, intent } = await accountPost(context, request);
 
   // OWNERS ONLY: this card pays every fee the account owes.
   if (!isOwner(auth.membership)) {
     return data({ error: "Only the account owner can set up billing." }, { status: 403 });
   }
 
-  const form = await readForm(request, BODY_MAX_BYTES);
-  if (String(form.get("intent") ?? "") !== "setup_billing") {
+  if (intent !== "setup_billing") {
     return data({ error: "Unknown action." }, { status: 400 });
   }
 

@@ -6,13 +6,13 @@ import { TextField } from "capsomer/react/field";
 import { Pill } from "capsomer/react/status";
 import "capsomer/banner.css";
 
+import { accountPost, accountScope } from "~/lib/auth/context";
 import { DemoForm, useDemoConfirmForm } from "~/lib/demo/use-demo-guard";
 import { InlineConfirm } from "capsomer/react/inline-confirm";
 import "capsomer/inline-confirm.css";
 import { SettingsLayout } from "capsomer/react/settings-row";
 import { routerRenderLink } from "capsomer/react/link";
 import {
-  accountScope,
   createInvite,
   hasOpenInviteForEmail,
   listAccountMembers,
@@ -31,8 +31,6 @@ import {
 
 import type { Route } from "./+types/team";
 import { noindexMeta } from "~/lib/seo/noindex";
-import { readForm } from "@dustinedwards/site-runtime/body";
-import { BODY_MAX_BYTES } from "~/lib/http/body";
 
 export const meta = noindexMeta("Team - Foxhound");
 
@@ -64,9 +62,8 @@ export async function action({ request, context }: Route.ActionArgs) {
     env,
     auth: { membership },
     db,
-  } = accountScope(context);
-
-  const form = await readForm(request, BODY_MAX_BYTES);
+    form,
+  } = await accountPost(context, request);
   // No `_action` is an invite.
   const intent = String(form.get("_action") ?? "invite") === "remove" ? "remove" : "invite";
 
