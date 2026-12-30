@@ -40,6 +40,26 @@ describe("cumulativeRecoveryRateDaily", () => {
   });
 });
 
+describe("all time, drawn as its last days", () => {
+  it("counts what came before the first day drawn, so the line ends at the headline rate", () => {
+    const today = dayKey(new Date(NOW));
+    const lastYear = dayKey(new Date(NOW - 300 * DAY_MS));
+    const points = cumulativeRecoveryRateDaily(
+      new Map([
+        [lastYear, 3],
+        [today, 1],
+      ]),
+      new Map([
+        [lastYear, 1],
+        [today, 1],
+      ]),
+      90,
+      NOW,
+    );
+    expect(points.map((p) => p.rate)).toEqual([...Array(89).fill(33), 50]);
+  });
+});
+
 describe("categorySparklineWindow", () => {
   it("a failure inside the window shows up on its exact day", () => {
     const target = new Date(NOW - 5 * DAY_MS);

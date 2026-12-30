@@ -490,7 +490,7 @@ describe("reviewing and approving a dispute in Stripe", () => {
 });
 
 describe("two Stripe connections on one Foxhound account", () => {
-  const other = { userId: "usr_1", stripeAccountId: "acct_b", livemode: true };
+  const other = { userId: "usr_1", stripeAccountId: "acct_b", livemode: false };
   const asOther = (path: string, extra: object) =>
     ask(path, { ...extra, account_id: "acct_b" }, other);
 
@@ -502,6 +502,7 @@ describe("two Stripe connections on one Foxhound account", () => {
       id: "conn_2",
       accountId: "acc_1",
       stripeUserId: "acct_b",
+      livemode: false,
       createdAt: at,
     });
     // The same person owns the account and confirmed both installs, so only the connection tells the rows apart.
@@ -511,7 +512,7 @@ describe("two Stripe connections on one Foxhound account", () => {
         accountId: "acc_1",
         stripeUserId: "usr_1",
         stripeAccountId,
-        livemode: true,
+        livemode: stripeAccountId === "acct_m",
         userId: "u_1",
         createdAt: at,
       })),

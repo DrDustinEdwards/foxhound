@@ -106,6 +106,29 @@ describe("a billing exemption forgives the fees that came due while exempt", () 
     expect(ids(await getBillableDisputes(db, ACCOUNT, asOf))).toEqual(["dp_won_after"]);
   });
 
+  it("bills a fee that was due before the exemption once Set exempt is undone, but not once it is ended", async () => {
+    const db = await seed();
+    await recovery(db, "rp_due", 0); // matures day 30
+    await wonDispute(db, "dp_due", 30);
+    const due = async () => [
+      ...ids(await getBillableRecoveries(db, ACCOUNT, day(50).getTime())),
+      ...ids(await getBillableDisputes(db, ACCOUNT, day(50).getTime())),
+    ];
+    const undo = () =>
+      setBillingExempt(ENV, ACCOUNT, false, day(40), undefined, { undoOfExempt: true });
+    expect(await undo()).toBe(false);
+
+    await setBillingExempt(ENV, ACCOUNT, true, day(40));
+    expect(await due()).toEqual([]);
+    expect(await undo()).toBe(true);
+    expect(await due()).toEqual(["rp_due", "dp_due"]);
+
+    await setBillingExempt(ENV, ACCOUNT, true, day(41));
+    await setBillingExempt(ENV, ACCOUNT, false, day(42));
+    expect(await due()).toEqual([]);
+    expect(await undo()).toBe(false);
+  });
+
   it("stays right when an exemption is turned on and off more than once", async () => {
     const db = await seed();
     await recovery(db, "rp_gap", 0); // matures day 30, between the two exemptions

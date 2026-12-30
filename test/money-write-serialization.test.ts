@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { sql } from "drizzle-orm";
+import { eq, ne, sql } from "drizzle-orm";
 
-import { accounts } from "~/db/schema";
+import { accounts, failedPayments, stripeConnections } from "~/db/schema";
+import { isLiveAttachmentConflict } from "~/lib/stripe/connections.server";
 
-import { createInMemoryDb } from "./helpers/inmemory-db";
-import { addAccount } from "./helpers/seed";
+import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
+import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 
 const harness = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("~/db", async (importOriginal) => ({
@@ -26,17 +27,12 @@ import {
 /** A runBatch that records concurrency and can be made slow/failing. */
 function instrumentedDeps(opts: { onRun: (stmts: CompiledStatement[]) => Promise<void> }): {
   deps: CommitterDeps;
-  seen: Set<string>;
   maxConcurrent: () => number;
 } {
-  const seen = new Set<string>();
   let inFlight = 0;
   let maxConcurrent = 0;
   const deps: CommitterDeps = {
-    hasSeen: async (k) => seen.has(k),
-    markSeen: async (k) => {
-      seen.add(k);
-    },
+    hasSeen: async () => false,
     runBatch: async (stmts) => {
       inFlight += 1;
       maxConcurrent = Math.max(maxConcurrent, inFlight);
@@ -47,7 +43,7 @@ function instrumentedDeps(opts: { onRun: (stmts: CompiledStatement[]) => Promise
       }
     },
   };
-  return { deps, seen, maxConcurrent: () => maxConcurrent };
+  return { deps, maxConcurrent: () => maxConcurrent };
 }
 
 const stmt = (sql: string): CompiledStatement => ({ sql, params: [] });
@@ -76,24 +72,20 @@ describe("SerialMoneyCommitter", () => {
     expect(order).toEqual(["start:A", "end:A", "start:B", "end:B", "start:C", "end:C"]);
   });
 
-  it("no-ops a duplicate idempotency key without re-running the batch", async () => {
+  it("no-ops a key marked before writes kept their own key row", async () => {
     let runs = 0;
     const { deps } = instrumentedDeps({
       onRun: async () => {
         runs += 1;
       },
     });
-    const committer = new SerialMoneyCommitter(deps);
+    const committer = new SerialMoneyCommitter({ ...deps, hasSeen: async (key) => key === "old" });
 
-    const first = await committer.commit({ idempotencyKey: "dup", statements: [stmt("X")] });
-    const second = await committer.commit({ idempotencyKey: "dup", statements: [stmt("X")] });
-
-    expect(first.applied).toBe(true);
-    expect(second.applied).toBe(false);
-    expect(runs).toBe(1);
+    const old = await committer.commit({ idempotencyKey: "old", statements: [stmt("X")] });
+    expect(old.applied).toBe(false);
+    expect(runs).toBe(0);
   });
 
-  // The DB is the authority: a replay it refuses is not recorded as seen, so a true replay is refused again.
   it.each([
     "outcomes.idempotency_key",
     "webhook_events.stripe_event_id, webhook_events.account_id",
@@ -102,8 +94,8 @@ describe("SerialMoneyCommitter", () => {
     "dispute_balance_transactions.account_id, dispute_balance_transactions.stripe_balance_transaction_id",
     "subscription_changes.account_id, subscription_changes.stripe_event_id, subscription_changes.kind",
     "win_back_sequences.account_id, win_back_sequences.stripe_subscription_id",
-  ])("reads a replay on the key %s as a no-op, never marking it seen", async (key) => {
-    const { deps, seen } = instrumentedDeps({
+  ])("reads a replay on the key %s as a no-op", async (key) => {
+    const { deps } = instrumentedDeps({
       onRun: async () => {
         throw new Error(`D1_ERROR: UNIQUE constraint failed: ${key}: SQLITE_CONSTRAINT`);
       },
@@ -113,7 +105,6 @@ describe("SerialMoneyCommitter", () => {
       statements: [stmt("R")],
     });
     expect(result.applied).toBe(false);
-    expect(seen.has("k")).toBe(false);
   });
 
   it.each([
@@ -122,8 +113,8 @@ describe("SerialMoneyCommitter", () => {
       "D1_ERROR: UNIQUE constraint failed: stripe_connections.stripe_user_id: SQLITE_CONSTRAINT",
     ],
     ["a non-constraint failure", "D1_ERROR: network blip"],
-  ])("throws on %s and does NOT mark the key seen (retryable)", async (_case, message) => {
-    const { deps, seen } = instrumentedDeps({
+  ])("throws on %s (retryable)", async (_case, message) => {
+    const { deps } = instrumentedDeps({
       onRun: async () => {
         throw new Error(message);
       },
@@ -133,7 +124,6 @@ describe("SerialMoneyCommitter", () => {
     await expect(
       committer.commit({ idempotencyKey: "k", statements: [stmt("C")] }),
     ).rejects.toThrow(message);
-    expect(seen.has("k")).toBe(false);
   });
 
   it("keeps serializing after a failed commit (tail survives rejection)", async () => {
@@ -155,23 +145,13 @@ describe("SerialMoneyCommitter", () => {
   });
 });
 
-describe("a write whose Durable Object lost its seen mark", () => {
-  it("is refused by its own key row, so a batch with no unique row of its own still lands once", async () => {
+describe("a write's own key row", () => {
+  function setup() {
     const { db, sqlite } = createInMemoryDb();
     harness.db = db;
     addAccount(sqlite);
-    // The Durable Object as it is after a crash between the batch and markSeen: it has seen nothing.
-    const committer = new SerialMoneyCommitter({
-      hasSeen: async () => false,
-      markSeen: async () => {},
-      runBatch: async (statements) =>
-        sqlite.transaction(() =>
-          statements.map((s) => sqlite.prepare(s.sql).run(...(s.params as never[])).changes),
-        )(),
-    });
-    const env = {
-      MONEY_WRITER: { idFromName: (name: string) => name, get: () => committer },
-    } as never as Env;
+    const { binding } = inMemoryMoneyWriter(() => sqlite);
+    const env = { MONEY_WRITER: binding } as never as Env;
     const write = (accountId: string) =>
       executeMoneyWrite(env, {
         accountId,
@@ -180,12 +160,108 @@ describe("a write whose Durable Object lost its seen mark", () => {
           d.update(accounts).set({ name: sql`coalesce(${accounts.name}, '') || '!'` }),
         ],
       });
+    const nameNow = async () => (await db.select({ name: accounts.name }).from(accounts))[0].name;
+    return { sqlite, env, write, nameNow };
+  }
 
-    expect((await write("acct_1")).applied).toBe(true);
-    const [{ name }] = await db.select({ name: accounts.name }).from(accounts);
+  it("refuses a replay, so a batch with no unique row of its own still lands once", async () => {
+    const { write, nameNow } = setup();
+    // The caller's own statement, without the key's.
+    expect(await write("acct_1")).toEqual({ applied: true, changes: [1] });
+    const name = await nameNow();
     expect((await write("acct_1")).applied).toBe(false);
-    expect(await db.select({ name: accounts.name }).from(accounts)).toEqual([{ name }]);
+    expect(await nameNow()).toBe(name);
     // The same key under another account's Durable Object is another write.
     expect((await write("acct_2")).applied).toBe(true);
+  });
+
+  it("goes with the data when the database is restored, so the write applies again", async () => {
+    const { sqlite, write, nameNow } = setup();
+    const before = await nameNow();
+    await write("acct_1");
+    const after = await nameNow();
+    sqlite.prepare("UPDATE accounts SET name = ?").run(before);
+    sqlite.exec("DELETE FROM money_write_keys");
+    expect((await write("acct_1")).applied).toBe(true);
+    expect(await nameNow()).toBe(after);
+  });
+
+  it("is checked first, so a replay is not read as a conflict on another key", async () => {
+    const { env } = setup();
+    const connect = () =>
+      executeMoneyWrite(env, {
+        accountId: "acct_1",
+        idempotencyKey: "connect:1",
+        build: (d) => [
+          d.insert(stripeConnections).values({
+            id: crypto.randomUUID(),
+            accountId: "acct_1",
+            stripeUserId: "acct_stripe",
+            createdAt: new Date(),
+          }),
+        ],
+      });
+    expect((await connect()).applied).toBe(true);
+    expect((await connect()).applied).toBe(false);
+  });
+});
+
+describe("rows that two writes at once must not both leave", () => {
+  function seeded() {
+    const { db, sqlite } = createInMemoryDb();
+    addAccount(sqlite);
+    return { db, sqlite };
+  }
+  const connection = (id: string, over = {}) => ({
+    id,
+    accountId: "acct_1",
+    stripeUserId: id,
+    createdAt: new Date(),
+    ...over,
+  });
+
+  it("is one live Stripe account per account, whatever it had before or tests with", async () => {
+    const { db, sqlite } = seeded();
+    addConnection(sqlite, connection("old", { disconnectedAt: new Date() }));
+    addConnection(sqlite, connection("test", { livemode: false }));
+    addConnection(sqlite, connection("first"));
+    const refused = await db
+      .insert(stripeConnections)
+      .values(connection("second"))
+      .then(
+        () => null,
+        (err: Error) => err.cause ?? err,
+      );
+    // Read as a lost race, so the person is told the account already has one.
+    expect(isLiveAttachmentConflict(refused)).toBe(true);
+  });
+
+  it("is one open failure per invoice, while Stripe retries it too", () => {
+    const { sqlite } = seeded();
+    const failure = (id: string, status: string) =>
+      addFailedPayment(sqlite, { id, stripeInvoiceId: "in_1", status });
+    failure("ended", "failed_unrecovered");
+    failure("retrying", "stripe_retrying");
+    expect(() => failure("again", "stripe_retrying")).toThrow(/UNIQUE/);
+    expect(() => failure("started", "active")).toThrow(/UNIQUE/);
+  });
+
+  it("is one recovered one-time payment per PaymentIntent that paid", async () => {
+    const { db, sqlite } = seeded();
+    const failure = (id: string, kind: string) =>
+      addFailedPayment(sqlite, { id, stripeInvoiceId: id, kind, processorPaymentId: "pi_paid" });
+    failure("pi_1", "payment");
+    failure("pi_2", "checkout");
+    failure("in_1", "invoice");
+    const recover = (id: string) =>
+      db.update(failedPayments).set({ status: "recovered" }).where(eq(failedPayments.id, id));
+    await recover("pi_1");
+    await recover("in_1");
+    await expect(recover("pi_2")).rejects.toThrow();
+    const open = await db
+      .select({ id: failedPayments.id })
+      .from(failedPayments)
+      .where(ne(failedPayments.status, "recovered"));
+    expect(open).toEqual([{ id: "pi_2" }]);
   });
 });

@@ -30,10 +30,10 @@ Closures and Drizzle internals never cross the DO boundary; only compiled
 - **Atomicity.** The DO executes `env.DB.batch()`, which D1 runs in a single
   implicit transaction: every statement commits or none do.
 
-## Idempotency (two layers)
+## Idempotency
 
-1. **Database (authoritative).** `executeMoneyWrite` adds the write's own key
-   to every batch as a `money_write_keys` row (primary key: the Durable Object's
+1. **Database (authoritative).** `executeMoneyWrite` puts the write's own key
+   first in every batch as a `money_write_keys` row (primary key: the Durable Object's
    name and the idempotency key), so the key commits with the data or not at
    all. Many batches also carry their own UNIQUE row
    (e.g. `outcomes.idempotency_key`, `outcomes_idempotency_uq`).
@@ -44,12 +44,14 @@ Closures and Drizzle internals never cross the DO boundary; only compiled
    conflict (a live Stripe account already connected elsewhere, for example)
    and throws, so callers never read it as "already done". A new unique index
    a money batch relies on for exactly-once must be added to that list.
-2. **DO storage (fast path).** A `seen` set in DO storage short-circuits a key we
-   already know landed, avoiding a redundant batch. It is only an optimization;
-   the DB is the guarantee.
+2. **Old marks in DO storage.** Before `money_write_keys` (migration 0124) the
+   Durable Object marked each landed key in its own storage, which D1 restores do
+   not touch. Those marks are still read, because those writes have no key row.
+   Nothing is marked now: after D1 is restored to an earlier time, a write the
+   restore undid has no key row either, so Stripe's event applies again.
 
-A batch that fails for any OTHER reason (network, non-constraint SQL error) is
-**not** marked seen and the error propagates, so the caller (or a Stripe retry)
+A batch that fails for any OTHER reason (network, non-constraint SQL error)
+leaves no key row and the error propagates, so the caller (or a Stripe retry)
 can safely retry.
 
 ## Public API
@@ -81,8 +83,8 @@ can safely retry.
 
 `test/money-write-serialization.test.ts` proves the core: concurrent commits
 serialize (max concurrency 1, arrival order preserved), duplicate keys no-op,
-UNIQUE violations become idempotent no-ops, other failures propagate without
-marking seen, and the chain survives a failed commit. There is no staging
+replay-key violations become idempotent no-ops, other failures propagate, a write
+a restore undid applies again, and the chain survives a failed commit. There is no staging
 environment; the real DO's D1 batch + storage adapters run in production on
 every money write, the Stripe Connect write path included.
 

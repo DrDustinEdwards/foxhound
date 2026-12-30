@@ -128,6 +128,7 @@
     "0127_engagement_events_email_send_idx.sql": "72e0f78bccda5b508abbf73809467f0ada92952837a04e72b3ae58e3f337defb",
     "0128_credit_line_has_note.sql": "d897b132cdfa6a2d8a85028f35f03c4eb3efe2b002d5db4f10d9ff7cdaea5929",
     "0129_slack_messages.sql": "e699d0ed4846612ee8fae5ab6ed588667915bd954d9bb0a660ddd70c3f7dc117",
-    "0130_account_events_occurred_idx.sql": "cd6453d999b96595ff31c52a2e2917579da7ee2af9bd531b6f200b15074d706d"
+    "0130_account_events_occurred_idx.sql": "cd6453d999b96595ff31c52a2e2917579da7ee2af9bd531b6f200b15074d706d",
+    "0131_one_live_row_each.sql": "9eca61801efbb59ee3f9bfceec33ebf489f78fd55839f7617d8fc6fc49c111de"
   }
 }

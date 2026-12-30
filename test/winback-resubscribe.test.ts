@@ -16,6 +16,7 @@ const harness = vi.hoisted(() => ({
   connectedTokens: [] as string[],
   platformClientCalls: 0,
   sessionsCreated: [] as Record<string, unknown>[],
+  sessionKeys: [] as unknown[],
   subscriptionsRetrieved: [] as string[],
   subscription: null as unknown,
   current: [] as unknown[],
@@ -35,7 +36,8 @@ vi.mock("~/lib/stripe/client", () => {
   const stripe = {
     checkout: {
       sessions: {
-        create: async (params: Record<string, unknown>) => {
+        create: async (params: Record<string, unknown>, options?: { idempotencyKey?: string }) => {
+          harness.sessionKeys.push(options?.idempotencyKey);
           harness.sessionsCreated.push(params);
           return { url: "https://checkout.stripe.test/c/pay/cs_1" };
         },
@@ -91,6 +93,7 @@ beforeEach(() => {
   harness.connectedTokens = [];
   harness.platformClientCalls = 0;
   harness.sessionsCreated = [];
+  harness.sessionKeys = [];
   harness.subscriptionsRetrieved = [];
   harness.subscription = canceledSubscription({
     latest_invoice: "in_last",
@@ -245,6 +248,27 @@ describe("the click creates exactly one Checkout Session", () => {
     expect(
       sqlite.prepare("SELECT status, reactivated_at AS at FROM win_back_sequences").all(),
     ).toEqual([{ status: "active", at: null }]);
+  });
+
+  it("a double click asks Stripe for the same session, and a click after it expired for a new one", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-10T12:01:00Z") });
+    try {
+      seedSequence();
+      const token = await resubscribeToken();
+      for (const at of ["12:01:00", "12:01:02", "13:20:00"]) {
+        vi.setSystemTime(new Date(`2026-11-10T${at}Z`));
+        await post(token);
+        const opensFor = (harness.sessionsCreated.at(-1)!.expires_at as number) * 1000 - Date.now();
+        expect(opensFor).toBeGreaterThanOrEqual(60 * 60 * 1000);
+      }
+      const [first, second, later] = harness.sessionKeys;
+      expect(first).toMatch(/^winback-checkout:[0-9a-f]{64}$/);
+      expect(second).toBe(first);
+      expect(harness.sessionsCreated[1]).toEqual(harness.sessionsCreated[0]);
+      expect(later).not.toBe(first);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("a subscription whose price cannot be read refuses, and creates no session", async () => {

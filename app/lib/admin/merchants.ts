@@ -145,7 +145,11 @@ export function toggleMessage(r: Omit<ToggleResult, "ok">): ToggleMessage {
   }
   if (r.intent === "billing-exempt") {
     return r.value
-      ? { said: `${who} is billing exempt.`, undone: `${who} is billed again.`, undo }
+      ? {
+          said: `${who} is billing exempt. Fees due and not yet billed are forgiven.`,
+          undone: `${who} is billed again.`,
+          undo,
+        }
       : { said: `${who} is billed again.`, undone: `${who} is billing exempt again.`, undo };
   }
   if (r.value) {

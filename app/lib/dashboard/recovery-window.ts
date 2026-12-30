@@ -9,6 +9,8 @@ export type RecoveryRange = (typeof RECOVERY_RANGES)[number];
 /** Always trailing 30 days, whatever the range. */
 export const SPARKLINE_TRAILING_DAYS = 30;
 
+export const ALL_TIME = "all time";
+
 export interface RangeResolution {
   /** Epoch ms cutoff (inclusive-from), or null for "all time". */
   cutoffMs: number | null;
@@ -19,7 +21,7 @@ export interface RangeResolution {
 export function resolveRangeCutoff(range: RecoveryRange, nowMs: number): RangeResolution {
   if (range === "7d") return { cutoffMs: nowMs - 7 * DAY_MS, rangeDays: 7, rangeLabel: "7d" };
   if (range === "90d") return { cutoffMs: nowMs - 90 * DAY_MS, rangeDays: 90, rangeLabel: "90d" };
-  if (range === "all") return { cutoffMs: null, rangeDays: 90, rangeLabel: "all time" };
+  if (range === "all") return { cutoffMs: null, rangeDays: 90, rangeLabel: ALL_TIME };
   return { cutoffMs: nowMs - 30 * DAY_MS, rangeDays: 30, rangeLabel: "30d" };
 }
 
@@ -54,7 +56,8 @@ export interface DailyRatePoint {
   rate: number | null;
 }
 
-/** Cumulative, so a recovery of an earlier day's failure still counts in the running total. Oldest first. */
+/** Cumulative, so a recovery of an earlier day's failure still counts in the running total, and so does all that came
+ *  before the first day drawn (all time draws the last 90). Oldest first. */
 export function cumulativeRecoveryRateDaily(
   failedByDay: Map<string, number>,
   recoveredByDay: Map<string, number>,
@@ -62,8 +65,11 @@ export function cumulativeRecoveryRateDaily(
   nowMs: number,
 ): DailyRatePoint[] {
   const points: DailyRatePoint[] = [];
-  let cumulativeRecovered = 0;
-  let cumulativeFailed = 0;
+  const firstDay = dayKey(new Date(nowMs - (rangeDays - 1) * DAY_MS));
+  const before = (byDay: Map<string, number>) =>
+    [...byDay].reduce((sum, [day, count]) => (day < firstDay ? sum + count : sum), 0);
+  let cumulativeRecovered = before(recoveredByDay);
+  let cumulativeFailed = before(failedByDay);
   for (let i = rangeDays - 1; i >= 0; i--) {
     const key = dayKey(new Date(nowMs - i * DAY_MS));
     cumulativeRecovered += recoveredByDay.get(key) ?? 0;
@@ -170,7 +176,7 @@ export function classifyWebhookHealth(lastWebhookAt: Date | null, nowMs: number)
   return { tone: "failure", label: "No webhook in over 3 days" };
 }
 
-/** "all time" reads "All Time" in a panel title. */
+/** ALL_TIME reads "All Time" in a panel title. */
 export function rangeTitle(rangeLabel: string): string {
-  return rangeLabel === "all time" ? "All Time" : rangeLabel;
+  return rangeLabel === ALL_TIME ? "All Time" : rangeLabel;
 }

@@ -234,6 +234,7 @@ describe("the send", () => {
 
   it("speaks for the connection whose customer it is, and waits while that one is disconnected", async () => {
     seedAccount({ enabled: null });
+    sqlite.prepare("UPDATE stripe_connections SET livemode = 0").run();
     addConnection(sqlite, {
       id: "c2",
       stripeUserId: "acct_second",

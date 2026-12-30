@@ -1,6 +1,7 @@
 import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { FORM_ACCOUNT_FIELD } from "~/lib/auth/roles";
 import { hashEvidence } from "~/lib/disputes/approval";
 import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
 import { A, B, NOW, contextFor, evidenceBucket, seedAccount } from "./helpers/two-accounts";
@@ -447,8 +448,9 @@ function snapshotOf(accountId: string): string {
 /** What a post answered: an HTTP status and body, or the error it threw. */
 type Outcome = { status: number; body: string } | { threw: string };
 
-async function post(c: Case, px: string): Promise<Outcome> {
+async function post(c: Case, px: string, drawnFor?: string): Promise<Outcome> {
   const form = new FormData();
+  if (drawnFor) form.append(FORM_ACCOUNT_FIELD, drawnFor);
   for (const [key, value] of Object.entries(c.form(px))) {
     for (const one of Array.isArray(value) ? value : [value]) form.append(key, one);
   }
@@ -471,6 +473,7 @@ async function post(c: Case, px: string): Promise<Outcome> {
     );
   } catch (thrown) {
     if (thrown instanceof Response) return answered(thrown);
+    if ((thrown as { type?: string }).type === "DataWithResponseInit") return answered(thrown);
     return { threw: thrown instanceof Error ? thrown.message : String(thrown) };
   }
 }
@@ -529,6 +532,25 @@ describe("no form changes another merchant's rows", () => {
       expect(snapshotOf(B), `${c.name} wrote Beta's rows`).toBe(before);
       expect(outbound.filter((call) => /_beta|acct_stripe_beta/.test(call))).toEqual([]);
       if (c.refused) expectAnswer(outcome, c.refused, `${c.name} with Beta's ids`);
+    });
+  }
+});
+
+describe("a tab left open on the other account changes nothing", () => {
+  // These two do not read the form through accountPost: one names its dispute in the path, the other only writes a report.
+  const outside: unknown[] = [routes.disputeDetail.action, routes.intelligence.action];
+  for (const c of CASES.filter((one) => !outside.includes(one.action))) {
+    it(`${c.name} drawn for Beta is refused, and drawn for Alpha is not`, async () => {
+      fresh();
+      const before = snapshotOf(A);
+      expectAnswer(
+        await post(c, "alph", B),
+        { status: 409, says: /Reload the page and try again\./ },
+        c.name,
+      );
+      expect(snapshotOf(A)).toBe(before);
+      expect(outbound).toEqual([]);
+      expect(await post(c, "alph", A)).not.toMatchObject({ status: 409 });
     });
   }
 });

@@ -10,6 +10,7 @@ import { routerRenderLink } from "capsomer/react/link";
 import { accounts } from "~/db";
 import { eq } from "drizzle-orm";
 import { accountPost, accountScope } from "~/lib/auth/context";
+import { isOwner } from "~/lib/auth/roles";
 import { syncPlatformCustomerEmail } from "~/lib/billing/platform-customer";
 import {
   ALERT_INTENTS,
@@ -35,6 +36,8 @@ export const meta = noindexMeta("Notification Settings - Foxhound");
 const NULL_IS_ON = true;
 const NULL_IS_OFF = false;
 
+const WEBHOOK_OWNER_ONLY = "Only the account owner can see or change the Slack webhook.";
+
 export async function loader({ context }: Route.LoaderArgs) {
   const { env, auth, db } = accountScope(context);
   const alertsSection = loadAlertsSection(env, db, auth.membership.accountId);
@@ -51,10 +54,14 @@ export async function loader({ context }: Route.LoaderArgs) {
     .where(eq(accounts.id, auth.membership.accountId))
     .limit(1);
 
+  const owner = isOwner(auth.membership);
   return {
+    isOwner: owner,
     notificationEmail: row?.notificationEmail ?? "",
-    // Opened for the merchant's own form only; the column holds it sealed.
-    slackWebhookUrl: (await openSlackWebhook(env, row?.slackWebhookUrl ?? null)) ?? "",
+    // Opened for the owner's own form only, since whoever holds it can post to the channel; the column holds it sealed.
+    slackWebhookUrl: owner
+      ? ((await openSlackWebhook(env, row?.slackWebhookUrl ?? null)) ?? "")
+      : "",
     slackNotificationsEnabled: row?.slackNotificationsEnabled ?? NULL_IS_OFF,
     digestEnabled: row?.digestEnabled ?? NULL_IS_OFF,
     recoveryNotificationsEnabled: row?.recoveryNotificationsEnabled ?? NULL_IS_ON,
@@ -84,7 +91,14 @@ export async function action({ request, context }: Route.ActionArgs) {
     return answerAlertsAction(db, auth.membership.accountId, form, intent);
   }
 
-  // Shared with the MCP `set_notification_settings` tool.
+  const owner = isOwner(auth.membership);
+  if (form.has("slackWebhookUrl") && !owner) {
+    return data<ActionResult>(
+      { ok: false, error: WEBHOOK_OWNER_ONLY, field: "slackWebhookUrl" },
+      { status: 403 },
+    );
+  }
+
   let result: Awaited<ReturnType<typeof applyNotificationSettings>>;
   let before:
     | {
@@ -104,7 +118,7 @@ export async function action({ request, context }: Route.ActionArgs) {
       .limit(1);
     result = await applyNotificationSettings(env, db, auth.membership.accountId, {
       notificationEmail: form.get("notificationEmail"),
-      slackWebhookUrl: String(form.get("slackWebhookUrl") ?? ""),
+      slackWebhookUrl: owner ? String(form.get("slackWebhookUrl") ?? "") : undefined,
       slackNotificationsEnabled: checked(form, "slackNotificationsEnabled"),
       digestEnabled: checked(form, "digestEnabled"),
       recoveryNotificationsEnabled: checked(form, "recoveryNotificationsEnabled"),
@@ -174,7 +188,9 @@ export default function NotificationSettings({ loaderData, actionData }: Route.C
               type="text"
               label="Slack webhook URL"
               defaultValue={loaderData.slackWebhookUrl}
-              placeholder={SLACK_WEBHOOK_PLACEHOLDER}
+              placeholder={loaderData.isOwner ? SLACK_WEBHOOK_PLACEHOLDER : undefined}
+              help={loaderData.isOwner ? undefined : WEBHOOK_OWNER_ONLY}
+              disabled={!loaderData.isOwner}
               error={webhookError}
             />
           </div>

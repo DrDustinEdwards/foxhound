@@ -31,7 +31,7 @@ import {
 import type { Route } from "./+types/stripe";
 import { noindexMeta } from "~/lib/seo/noindex";
 
-import { errorMessage } from "@dustinedwards/site-runtime/log";
+import { errorMessage, scrubText } from "@dustinedwards/site-runtime/log";
 // Each row's form names its connection (an id-less disconnect would silently pick the primary), the action refuses one the ACTIVE account does not hold, and the write is disconnectConnection, never an agent tool.
 
 export const meta = noindexMeta("Stripe Connections - Foxhound");
@@ -106,7 +106,10 @@ export async function action({ request, context }: Route.ActionArgs) {
         try {
           return await deauthorizeConnectedAccount(e, stripeUserId);
         } catch (err) {
-          console.error("stripe deauthorize threw after the disconnect committed:", err);
+          console.error(
+            "stripe deauthorize threw after the disconnect committed:",
+            scrubText(errorMessage(err)),
+          );
           return {
             ok: false,
             error: errorMessage(err),
@@ -124,7 +127,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     }
   } catch (err) {
     // Carries no form values beyond the id.
-    console.error("stripe disconnect failed:", err);
+    console.error("stripe disconnect failed:", scrubText(errorMessage(err)));
     return data<DisconnectResult>(
       { action: intent, ok: false, error: "Could not disconnect Stripe." },
       { status: 500 },

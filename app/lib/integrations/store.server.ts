@@ -119,7 +119,11 @@ export async function getIntegration(db: Db, accountId: string, id: string) {
 /** The connection a tool's own call speaks for. */
 export async function findByExternalId(db: Db, kind: IntegrationKind, externalId: string) {
   const [row] = await db
-    .select({ id: integrations.id, accountId: integrations.accountId })
+    .select({
+      id: integrations.id,
+      accountId: integrations.accountId,
+      disabledAt: integrations.disabledAt,
+    })
     .from(integrations)
     .innerJoin(accounts, eq(accounts.id, integrations.accountId))
     .where(

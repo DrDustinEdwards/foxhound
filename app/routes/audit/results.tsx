@@ -50,7 +50,8 @@ import "~/audit-tool.css";
 // PERSISTENCE NEEDS ONE CHECK: a run is stored only when a signed-in account resolves AND the audited Stripe account is live on the caller's ACTIVE account, so a merchant auditing somebody else's Stripe account never files that account's MRR, disputes and failed invoices into their own history; the page says plainly when it did not store.
 
 // Hydrates: this page has client logic (root.tsx renders <Scripts/> only for a route that says so).
-export const handle = { hydrate: true };
+// Private: it shows one merchant's figures and its address names their Stripe account, so it carries no beacon.
+export const handle = { hydrate: true, privatePage: true };
 
 // A token-gated render of somebody's live financials. Never indexable.
 export const meta = noindexMeta("Your Stripe Audit - Foxhound");

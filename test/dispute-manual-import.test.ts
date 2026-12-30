@@ -47,22 +47,15 @@ const STRIPE_DISPUTE_ID = "dp_manual_1";
 
 /** The real serializer over SQLite, each batch one transaction as D1's batch() is. */
 function makeCommitter(sqlite: ReturnType<typeof createInMemoryDb>["sqlite"]) {
-  const seen = new Set<string>();
-  const attempts = { runBatch: 0 };
-  const committer = new SerialMoneyCommitter({
-    hasSeen: async (key) => seen.has(key),
-    markSeen: async (key) => {
-      seen.add(key);
-    },
+  return new SerialMoneyCommitter({
+    hasSeen: async () => false,
     runBatch: async (statements: CompiledStatement[]) => {
-      attempts.runBatch += 1;
       const run = sqlite.transaction((stmts: CompiledStatement[]) => {
         for (const s of stmts) sqlite.prepare(s.sql).run(...(s.params as never[]));
       });
       run(statements);
     },
   });
-  return { committer, attempts };
 }
 
 function compile(batch: unknown[]): CompiledStatement[] {
@@ -166,7 +159,7 @@ describe("intake of an inquiry Stripe already closed", () => {
 describe("two imports of one dispute converge on one row", () => {
   function setup() {
     const fixture = seeded();
-    return { ...fixture, ...makeCommitter(fixture.sqlite) };
+    return { ...fixture, committer: makeCommitter(fixture.sqlite) };
   }
 
   async function disputeRows(db: Db) {
@@ -174,7 +167,7 @@ describe("two imports of one dispute converge on one row", () => {
   }
 
   it("double click: manual then manual", async () => {
-    const { db, committer, attempts } = setup();
+    const { db, committer } = setup();
     const click = (rowId: string) => ({
       idempotencyKey: manualImportClaimKey(STRIPE_DISPUTE_ID),
       statements: compile(intake(db, manualClaim, rowId)),
@@ -186,10 +179,6 @@ describe("two imports of one dispute converge on one row", () => {
     expect(first.applied).toBe(true);
     expect(second.applied).toBe(false);
     expect(await disputeRows(db)).toHaveLength(1);
-    // One row would survive a clock-bearing key too (the unique index rolls the
-    // second batch back); only a dispute-id key answers the second click from
-    // the seen-set without reaching the database.
-    expect(attempts.runBatch).toBe(1);
   });
 });
 

@@ -68,7 +68,7 @@ describe("cancelMerchant against the real schema", () => {
 });
 
 describe("cancelMerchant disconnects by account", () => {
-  it("every live connection of the account, and no other account's", async () => {
+  it("every connection of the account, and no other account's", async () => {
     const { sqlite, db } = createInMemoryDb();
     harness.db = db;
     for (const id of ["acc_real", "acc_other"]) addAccount(sqlite, { id });
@@ -77,6 +77,7 @@ describe("cancelMerchant disconnects by account", () => {
       accountId: "acc_real",
       id: "c2",
       stripeUserId: "acct_2",
+      livemode: false,
       isPrimary: false,
     });
     addConnection(sqlite, { accountId: "acc_other", id: "c3", stripeUserId: "acct_3" });

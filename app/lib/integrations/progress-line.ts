@@ -55,7 +55,7 @@ export function linePath(kind: LineKind, stops: Stop[]): string {
 }
 
 /** The line an address names, or null for one linePath never wrote. */
-export function readLine(kind: string, file: string): { kind: LineKind; stops: Stop[] } | null {
+export function readLinePath(kind: string, file: string): { kind: LineKind; stops: Stop[] } | null {
   if (!Object.hasOwn(LINE_COLORS, kind) || !file.endsWith(".png")) return null;
   const written = file.slice(0, -".png".length).split("-");
   if (written.length < 2 || written.length > MAX_STOPS) return null;

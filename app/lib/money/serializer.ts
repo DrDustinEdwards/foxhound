@@ -1,8 +1,8 @@
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
 // The serialization core (workers/money-writer.ts supplies D1 and storage). One account's DO runs one commit at a
-// time. The DB's UNIQUE keys are the exactly-once guarantee, the write's own row in money_write_keys among them; the
-// storage "seen" set is only a fast path, and a batch that fails otherwise is not marked seen, so a retry is safe.
+// time. The DB's UNIQUE keys are the exactly-once guarantee, the write's own row in money_write_keys among them, so
+// what landed is always read from the data itself, a restored database included.
 // See docs/engine/money-writes.md.
 
 export interface CompiledStatement {
@@ -22,8 +22,9 @@ export interface CommitResult {
 }
 
 export interface CommitterDeps {
+  /** Marked in storage as landed. Nothing is marked now: these are the writes from before money_write_keys, which have
+   *  no row there. */
   hasSeen(idempotencyKey: string): Promise<boolean>;
-  markSeen(idempotencyKey: string): Promise<void>;
   /** ONE atomic batch; throws on any failure. */
   runBatch(statements: CompiledStatement[]): Promise<number[] | void>;
 }
@@ -113,10 +114,7 @@ export class SerialMoneyCommitter {
     try {
       changes = await this.deps.runBatch(request.statements);
     } catch (err) {
-      if (isReplayConstraintError(err)) {
-        // Not marked seen: the DB stays the authority.
-        return { applied: false };
-      }
+      if (isReplayConstraintError(err)) return { applied: false };
       if (isUniqueConstraintError(err)) {
         // Throws, so a webhook answers 500 and Stripe retries. No values logged.
         console.warn("money write refused on a non-replay unique key:", constraintName(err));
@@ -124,7 +122,6 @@ export class SerialMoneyCommitter {
       throw err;
     }
 
-    await this.deps.markSeen(request.idempotencyKey);
     return changes ? { applied: true, changes } : { applied: true };
   }
 }

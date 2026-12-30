@@ -7,14 +7,14 @@ import {
   LINE_WIDTH,
   lineHeight,
   lineHtml,
-  readLine,
+  readLinePath,
 } from "~/lib/integrations/progress-line";
 
 import type { Route } from "./+types/line";
 
 /** /line/soft/R4h-E1d-r2d.png: a recovery's or dispute's line, for a message in another tool. */
 export async function loader({ params, request }: Route.LoaderArgs) {
-  const line = readLine(params.kind, params.file);
+  const line = readLinePath(params.kind, params.file);
   if (!line) throw new Response("Not found", { status: 404 });
   const { origin, pathname } = new URL(request.url);
   return shareCardResponse(drawShareCard, {

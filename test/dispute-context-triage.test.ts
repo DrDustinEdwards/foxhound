@@ -43,6 +43,7 @@ function fakeStripe(
         if (overrides.chargeThrows) throw new Error("stripe down");
         return {
           id: "ch_disputed",
+          currency: "usd",
           created: day("2026-09-01"),
           customer: "cus_1",
           payment_intent: "pi_disputed",
@@ -75,44 +76,32 @@ function fakeStripe(
           },
         };
       },
-      list: () =>
-        pages([
-          {
-            id: "ch_disputed",
-            amount: 5000,
-            currency: "usd",
-            status: "succeeded",
-            created: day("2026-09-01"),
-          },
-          {
-            id: "ch_a",
-            amount: 5000,
-            currency: "usd",
-            status: "succeeded",
-            created: day("2026-08-01"),
-          },
-          {
-            id: "ch_b",
-            amount: 5000,
-            currency: "usd",
-            status: "succeeded",
-            created: day("2026-07-01"),
-          },
-          {
-            id: "ch_c",
-            amount: 5000,
-            currency: "usd",
-            status: "succeeded",
-            created: day("2026-06-01"),
-          },
-          {
-            id: "ch_failed",
-            amount: 5000,
-            currency: "usd",
-            status: "failed",
-            created: day("2026-05-01"),
-          },
-        ]),
+      list: ({ created }: { created: { lt: number } }) => {
+        const charge = (id: string, on: string, over: object = {}) => ({
+          id,
+          amount: 5000,
+          amount_refunded: 0,
+          currency: "usd",
+          status: "succeeded",
+          refunded: false,
+          disputed: false,
+          created: day(on),
+          ...over,
+        });
+        return pages(
+          [
+            charge("ch_later", "2026-09-15"),
+            charge("ch_disputed", "2026-09-01"),
+            charge("ch_a", "2026-08-01"),
+            charge("ch_euro", "2026-07-15", { currency: "eur" }),
+            charge("ch_b", "2026-07-01"),
+            charge("ch_refunded", "2026-06-15", { refunded: true, amount_refunded: 5000 }),
+            charge("ch_part_refunded", "2026-06-01", { amount_refunded: 1000 }),
+            charge("ch_also_disputed", "2026-05-15", { disputed: true }),
+            charge("ch_failed", "2026-05-01", { status: "failed" }),
+          ].filter((c) => c.created < created.lt),
+        );
+      },
     },
     invoicePayments: {
       list: async () => ({ data: overrides.oneTime ? [] : [{ invoice: "in_disputed" }] }),
@@ -157,7 +146,7 @@ describe("dispute context and triage from Stripe", () => {
       threeDSecure: "authenticated",
       smartDisputesStatus: "available",
       priorChargesCount: 3,
-      priorChargesTotal: 15000,
+      priorChargesTotal: 14000,
     });
     expect(context.subscriptionJson?.id).toBe("sub_disputed");
     expect(context.purchase).toBe("Gold");

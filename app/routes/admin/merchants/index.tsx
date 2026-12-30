@@ -152,7 +152,9 @@ export async function action({ context, request }: Route.ActionArgs) {
   };
   const changed =
     intent === "billing-exempt"
-      ? await setBillingExempt(env, accountId, value, new Date(), audit)
+      ? await setBillingExempt(env, accountId, value, new Date(), audit, {
+          undoOfExempt: undo && !value,
+        })
       : await setProcessingPausedIfChanged(db, accountId, value, { undoOfPause: undo, audit });
 
   if (undo && !changed) {

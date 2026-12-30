@@ -1,8 +1,8 @@
 name: restore-drill
 
 # The weekly restore drill (devkit's restore-drill.yml): d1-dump downloads the newest complete dump from
-# foxhound-backups, restores it into a scratch SQLite file and checks the copy. The token reads the backups bucket only
-# (R2: Read), so the drill changes nothing.
+# foxhound-backups, restores it into a scratch SQLite file and checks the copy. The drill only reads the bucket, but its
+# token is the deploy token ci.yml uses, which can do more.
 
 on:
   schedule:

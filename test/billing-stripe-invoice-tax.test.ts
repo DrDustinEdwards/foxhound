@@ -11,6 +11,7 @@ const stripe = vi.hoisted(() => ({
   invoices: {
     create: vi.fn(async (_params: unknown) => ({ id: "in_1" })),
     finalizeInvoice: vi.fn(async () => ({ id: "in_1", hosted_invoice_url: null })),
+    retrieve: vi.fn(async () => ({ amount_remaining: 0 })),
     listLineItems: async function* () {
       yield { id: "il_1", metadata: { fee_line_item_id: "fee_1" } };
     },
@@ -78,5 +79,16 @@ describe("platform invoice tax", () => {
       lines,
       credit_amount: 108,
     });
+  });
+
+  it("credits an unpaid taxed invoice itself, with only the rest going to the balance", async () => {
+    stripe.invoices.retrieve.mockResolvedValueOnce({ amount_remaining: 100 });
+    await createCreditNote({} as Env, {
+      stripeInvoiceId: "in_1",
+      creditedTotalCents: 100,
+      feeLineItemId: "fee_1",
+      memo: "m",
+    });
+    expect(stripe.creditNotes.create.mock.calls[0]![0]).toMatchObject({ credit_amount: 8 });
   });
 });

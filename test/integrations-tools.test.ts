@@ -344,6 +344,15 @@ describe("the /foxhound command", () => {
       expect((await typed(text, "C9")).text).toContain("not connected to Foxhound");
   });
 
+  it("says nothing of the account in a channel that is turned off", async () => {
+    sqlite.exec("UPDATE integrations SET disabled_at = 1");
+    for (const text of ["", "ada@example.com"]) {
+      const said = await typed(text);
+      expect(said.text).toContain("turned off for this channel");
+      expect(JSON.stringify(said)).not.toContain("24.00");
+    }
+  });
+
   it("does not let typed text become Slack markup", async () => {
     expect((await typed("<!channel>@x")).text).toContain("&lt;!channel&gt;@x");
   });
@@ -433,9 +442,11 @@ describe("what a tool sends", () => {
     await removed();
     expect(rows()).toHaveLength(1);
     const { fetch } = globalThis;
-    vi.stubGlobal("fetch", async () => new Response(null, { status: 429 }));
-    await expect(removed()).rejects.toThrow("429");
-    expect(rows()).toHaveLength(1);
+    for (const status of [429, 403, 200]) {
+      vi.stubGlobal("fetch", async () => Response.json({}, { status }));
+      await expect(removed()).rejects.toThrow(String(status));
+      expect(rows()).toHaveLength(1);
+    }
     vi.stubGlobal("fetch", fetch);
     delete answers["https://api.eu.intercom.io/me"];
     await removed();

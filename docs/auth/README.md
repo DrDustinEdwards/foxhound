@@ -62,9 +62,9 @@ deleted the old password rows.
   team permissions within one merchant account. Owner-only, refused with 403 on
   the server and hidden or disabled for members: connecting Stripe, disconnecting
   Stripe, early fraud warning refunds, dispute Approve and Accept, the dispute
-  auto-submit switch, API keys, OAuth consent, inviting and removing members, and
-  canceling the account. Deleting your own login deletes only the accounts you
-  own. Billing setup (`/billing`) has no role check today.
+  auto-submit switch, API keys, OAuth consent, the update payment page, the Slack
+  webhook, billing setup, inviting and removing members, and canceling the account. Deleting your own login deletes only the accounts you
+  own.
 
 ## Guard matrix (route tree -> requirement)
 

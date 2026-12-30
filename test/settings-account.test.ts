@@ -126,12 +126,28 @@ describe("account: the profile form", () => {
       ...page,
     };
     const Stub = createRoutesStub([
-      { path: "/settings/account", Component: () => createElement(Page, { loaderData }) },
+      {
+        id: "app-shell",
+        path: "/settings/account",
+        loader: () => null,
+        Component: () => createElement(Page, { loaderData }),
+      },
     ]);
+    const hydrationData = { loaderData: { "app-shell": { activeAccountId: ACTIVE } } };
     return renderToStaticMarkup(
-      createElement(Stub, { initialEntries: [`/settings/account${search}`] }),
+      createElement(Stub, { initialEntries: [`/settings/account${search}`], hydrationData }),
     );
   }
+
+  it("names the account on every form that changes it", () => {
+    const html = renderPage({}, {}, "?confirm=cancel-account");
+    for (const intent of ["profile", "cancel-account"]) {
+      const form = html
+        .match(/<form[\s\S]*?<\/form>/g)
+        ?.find((f) => f.includes(`value="${intent}"`));
+      expect(form, intent).toContain(`name="formAccountId" value="${ACTIVE}"`);
+    }
+  });
 
   it("keeps an industry stored outside the list, so a save does not erase it", () => {
     // The merchant's agent tool takes free text through the same apply layer.
@@ -292,6 +308,7 @@ describe("account: cancel and delete", () => {
       id: "c_b",
       accountId: ACTIVE,
       stripeUserId: "acct_b",
+      livemode: false,
       isPrimary: false,
     });
   });
@@ -315,7 +332,7 @@ describe("account: cancel and delete", () => {
       }
     ).m;
 
-  it("cancel stamps the account, disconnects every live connection and moves the session", async () => {
+  it("cancel stamps the account, disconnects every connection and moves the session", async () => {
     const res = await post({ intent: "cancel-account" });
     expect(res.data).toMatchObject({ intent: "cancel-account", ok: true });
     expect(state().cancelledAt).not.toBeNull();

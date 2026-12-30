@@ -55,6 +55,7 @@
     ],
     "ask": [
       "Bash(npm run deploy*)",
+      "Bash(npm run db:migrate*)",
       "Bash(npx cf deploy*)",
       "Bash(cf deploy*)",
       "Bash(npx cf workers secrets*)",

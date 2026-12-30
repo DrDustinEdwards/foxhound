@@ -9,12 +9,17 @@ import { executeMoneyWrite } from "~/lib/money/execute";
  * Exempt or un-exempt an account from billing, and record the stretch.
  *
  * An exemption forgives: a fee earned or due while the account is exempt is
- * never billed. app/db/billable.ts reads billing_exemption_periods for that, so
+ * never billed, a fee already due and unbilled when it starts included.
+ * app/db/billable.ts reads billing_exemption_periods for that, so
  * the flag and its stretch are one money write, through the account's money
  * Durable Object, which also orders it against that account's billing batches.
  * Returns whether it changed, so the Merchants page offers Undo only for a real
  * change: a stale row's "Set exempt" on a merchant someone else exempted
  * changes nothing, and its Undo must not un-exempt them.
+ *
+ * Ending an exemption keeps its stretch, so what it forgave stays forgiven.
+ * Undoing one (`undoOfExempt`) deletes the stretch: nothing was billed while
+ * the account was exempt, so every fee is due again as if it was never set.
  */
 export async function setBillingExempt(
   env: Env,
@@ -23,13 +28,14 @@ export async function setBillingExempt(
   now: Date,
   /** The admin's audit row, committed in the same batch as the change. */
   audit?: LogAdminActionInput,
+  { undoOfExempt = false }: { undoOfExempt?: boolean } = {},
 ): Promise<boolean> {
   const db = getDb(env);
   const changeId = crypto.randomUUID();
   const nowMs = now.getTime();
   const openPeriod = (bdb: Db) =>
     bdb
-      .select({ one: sql`1` })
+      .select({ id: billingExemptionPeriods.id })
       .from(billingExemptionPeriods)
       .where(
         and(
@@ -54,6 +60,34 @@ export async function setBillingExempt(
         .from(accounts)
         .where(where),
     );
+
+  if (undoOfExempt) {
+    const [open] = await openPeriod(db);
+    if (!open) return false;
+    const thisPeriod = eq(billingExemptionPeriods.id, open.id);
+    await executeMoneyWrite(env, {
+      accountId,
+      idempotencyKey: `billing-exempt:${accountId}:${changeId}`,
+      build: (bdb) => {
+        const batch: MoneyWriteBatch = [
+          bdb
+            .delete(billingExemptionPeriods)
+            .where(and(thisPeriod, isNull(billingExemptionPeriods.endedAt))),
+          bdb
+            .update(accounts)
+            .set({ billingExempt: false })
+            .where(and(flagIs(true), notExists(openPeriod(bdb)))),
+        ];
+        if (audit) batch.push(buildAdminAuditLogInsert(bdb, audit).statement);
+        return batch;
+      },
+    });
+    const kept = await db
+      .select({ id: billingExemptionPeriods.id })
+      .from(billingExemptionPeriods)
+      .where(thisPeriod);
+    return kept.length === 0;
+  }
 
   await executeMoneyWrite(env, {
     accountId,

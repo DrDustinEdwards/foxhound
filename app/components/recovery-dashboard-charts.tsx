@@ -18,7 +18,7 @@ import {
   recoveryTimingAlt,
 } from "~/lib/dashboard/recovery-dashboard";
 import { formatAmounts } from "~/lib/money/totals";
-import { rangeTitle, type DailyRatePoint } from "~/lib/dashboard/recovery-window";
+import { ALL_TIME, type DailyRatePoint } from "~/lib/dashboard/recovery-window";
 import { formatMoney, fromMajorUnits } from "@dustinedwards/site-runtime/money";
 import { markup } from "capsomer/behavior/trusted-html";
 
@@ -49,8 +49,12 @@ const REVENUE_HEIGHT = 180;
 
 const pctText = (v: number) => `${v}%`;
 
+/** The days a daily chart draws: 7, 30 or 90, and the last 90 for all time. */
+const dailyTitle = (w: RecoveryDashboardWindow) =>
+  w.rangeLabel === ALL_TIME ? `Last ${w.rangeDays} Days` : w.rangeLabel;
+
 export function RecoveryRateChart({ w }: { w: RecoveryDashboardWindow }) {
-  const title = `Recovery Rate · ${rangeTitle(w.rangeLabel)}`;
+  const title = `Recovery Rate · ${dailyTitle(w)}`;
   if (!w.recoveryRateDaily.some((p) => p.rate !== null)) {
     return (
       <ChartPanel
@@ -69,7 +73,7 @@ export function RecoveryRateChart({ w }: { w: RecoveryDashboardWindow }) {
       width={HALF_WIDTH}
       draw={drawWith(areaChart, {
         title,
-        source: { name: "Stripe payments recovered by Foxhound" },
+        source: { name: "Recovered payments in Stripe" },
         data: rows,
         x: "Day" as const,
         y: "rate" as const,
@@ -87,11 +91,10 @@ export function RecoveryRateChart({ w }: { w: RecoveryDashboardWindow }) {
 }
 
 export function RevenueChart({ w, nowMs }: { w: RecoveryDashboardWindow; nowMs: number }) {
-  // 7, 30 or 90 days, and 90 for all time.
   const days = w.rangeDays;
   const { rows, currencies } = dailyRecoveredRows(w.recoveredPayments, days, nowMs, w.currency);
   const single = currencies.length === 1 ? currencies[0]! : null;
-  const title = `Recovered Revenue · ${rangeTitle(w.rangeLabel)}`;
+  const title = `Recovered Revenue · ${dailyTitle(w)}`;
   return (
     <div className="fh-recchart-grid">
       <ChartPanel
@@ -99,13 +102,14 @@ export function RevenueChart({ w, nowMs }: { w: RecoveryDashboardWindow; nowMs: 
         more={
           <span className="fh-mono fh-body fh-semibold cap-num fh-text">
             {formatAmounts(w.recoveredRevenue, { currency: w.currency })}
+            {w.rangeLabel === ALL_TIME ? " all time" : null}
           </span>
         }
         gridlines="none"
         width={SIDE_WIDTH}
         draw={drawWith(barChart, {
           title,
-          source: { name: "Stripe payments recovered by Foxhound" },
+          source: { name: "Recovered payments in Stripe" },
           data: rows,
           x: "Day" as const,
           xType: "time" as const,
@@ -255,7 +259,7 @@ export function RecoveryTimingChart({ w }: { w: RecoveryDashboardWindow }) {
       width={HALF_WIDTH}
       draw={drawWith(barChart, {
         title,
-        source: { name: "Stripe payments recovered by Foxhound" },
+        source: { name: "Recovered payments in Stripe" },
         data: rows,
         x: "Bucket" as const,
         y: "share" as const,

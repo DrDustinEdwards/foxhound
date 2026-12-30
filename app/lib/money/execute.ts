@@ -13,13 +13,13 @@ interface SqlWrapper {
 
 export async function executeMoneyWrite(env: Env, write: MoneyWrite): Promise<CommitResult> {
   const db = getDb(env);
-  // The write's key rides in its own batch, so the key and the data commit together: a write whose Durable Object lost
-  // the "seen" mark after its batch landed is refused by this row and reported as a replay.
+  // The write's key rides in its own batch, so the key and the data commit together. It goes first, so a replay is
+  // refused by this row before any other key can read it as a conflict.
   const batch = [
-    ...write.build(db),
     db
       .insert(moneyWriteKeys)
       .values({ scope: write.accountId, key: write.idempotencyKey, createdAt: new Date() }),
+    ...write.build(db),
   ];
   const statements: CompiledStatement[] = batch.map((item) => {
     const { sql, params } = (item as unknown as SqlWrapper).toSQL();
@@ -31,5 +31,7 @@ export async function executeMoneyWrite(env: Env, write: MoneyWrite): Promise<Co
     throw new Error("Durable Object binding 'MONEY_WRITER' is not available in this environment");
   }
   const stub = ns.get(ns.idFromName(write.accountId));
-  return stub.commit({ idempotencyKey: write.idempotencyKey, statements });
+  const result = await stub.commit({ idempotencyKey: write.idempotencyKey, statements });
+  // The caller's own statements only.
+  return result.changes ? { ...result, changes: result.changes.slice(1) } : result;
 }

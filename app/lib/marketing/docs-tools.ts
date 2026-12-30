@@ -89,7 +89,7 @@ const SLACK_GUIDE: Guide = {
             [[{ code: "/foxhound help" }], "These instructions."],
           ],
         },
-        "It works in a connected channel, and only the person who typed it sees the answer. Anyone in the channel can use it, so connect a channel whose members may see your customers' payments.",
+        "It works in a connected channel that is turned on, and only the person who typed it sees the answer. Anyone in the channel can use it, so connect a channel whose members may see your customers' payments.",
       ],
     },
     {

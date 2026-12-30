@@ -25,6 +25,8 @@ const harness = vi.hoisted(() => ({
     options: Record<string, unknown> | undefined;
   }[],
   failCreditNote: false,
+  /** What the merchant has yet to pay on the invoice. */
+  unpaid: 0,
   /** Runs while a credit note is at Stripe, as another run's write landing would. */
   whileAtStripe: null as null | (() => Promise<unknown>),
   seen: new Set<string>(),
@@ -45,16 +47,21 @@ vi.mock("~/db", async (importOriginal) => ({
 
 vi.mock("~/lib/stripe/client", () => ({
   getStripe: () => ({
+    invoices: { retrieve: async () => ({ amount_remaining: harness.unpaid }) },
     creditNotes: {
       create: async (args: Record<string, unknown>, options?: Record<string, unknown>) => {
         harness.creditNoteCalls.push({ args, options });
         if (harness.failCreditNote) throw new Error("stripe unavailable");
+        // Stripe's rule: the balance takes exactly what the note leaves after the unpaid part.
+        const toBalance = Math.max(0, (args.amount as number) - harness.unpaid);
+        if ((args.credit_amount ?? 0) !== toBalance)
+          throw new Error("credit_amount must equal post_payment_amount");
         await harness.whileAtStripe?.();
         const note = {
           id: `cn_${harness.creditNoteCalls.length}`,
           invoice: args.invoice as string,
           status: "issued",
-          amount: args.credit_amount as number,
+          amount: args.amount as number,
           metadata: args.metadata as Record<string, string>,
         };
         harness.stripeNotes.push(note);
@@ -181,6 +188,7 @@ beforeEach(() => {
   harness.db = null;
   harness.creditNoteCalls = [];
   harness.failCreditNote = false;
+  harness.unpaid = 0;
   harness.whileAtStripe = null;
   harness.seen = new Set<string>();
   harness.stripeNotes = [];
@@ -210,6 +218,22 @@ describe("a refund AFTER the fee was invoiced", () => {
     expect(credits[0].recoveredPaymentId).toBe(RECOVERY);
     expect(credits[0].currency).toBe("usd");
   });
+
+  it.each([
+    ["unpaid", 5_000, undefined],
+    ["part paid", 500, FEE_CENTS - 500],
+  ])(
+    "on an invoice that is %s, lowers it first, with only the rest going to the balance",
+    async (_, unpaid, rest) => {
+      const db = await seed();
+      await refund(db);
+      harness.unpaid = unpaid;
+
+      expect((await issueCreditNoteForEvidence(ENV, RECOVERY_EVIDENCE, OPTS)).credited).toBe(true);
+      expect(harness.creditNoteCalls[0].args.credit_amount).toBe(rest);
+      expect((await lines(db))[0].amountCents).toBe(-FEE_CENTS);
+    },
+  );
 });
 
 describe("a second refund event on the same line", () => {

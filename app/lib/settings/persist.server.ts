@@ -18,7 +18,8 @@ export function buildAccountProfileUpdate(db: Db, accountId: string, input: { na
 
 interface NotificationSettingsInput {
   notificationEmail: string | null;
-  slackWebhookUrl: string | null;
+  /** Absent leaves the stored one. */
+  slackWebhookUrl?: string | null;
   slackNotificationsEnabled: boolean;
   digestEnabled: boolean;
   recoveryNotificationsEnabled: boolean;

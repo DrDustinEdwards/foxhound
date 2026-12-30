@@ -8,8 +8,10 @@ export const TERMS_CONTENT: LegalSection[] = [
     body: (
       <p>
         The Services do not let users submit or post content. A file you upload, such as evidence
-        for a dispute, is your own file and is not posted or shown to anyone else through the
-        Services. It is handled in accordance with the Services’ Privacy Policy.
+        for a dispute, is your own file. When a response to a dispute is submitted, its evidence
+        files are sent to Stripe, which passes them to the card network and the customer’s bank. A
+        file you upload is not posted publicly or shown to other accounts on the Services. It is
+        handled in accordance with the Services’ Privacy Policy.
       </p>
     ),
   },

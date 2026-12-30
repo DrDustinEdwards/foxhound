@@ -44,7 +44,7 @@ function refundTitle(w: WarningView): string {
 
 function refundBody(w: WarningView): string[] {
   return [
-    `Stripe refunds the full ${formatMoney(w.amountCents, w.currency)} charge ${w.stripeChargeId} to ${warningCustomerLabel(w)}, marked as fraudulent.`,
+    `Stripe refunds the ${formatMoney(w.amountCents, w.currency)} charge ${w.stripeChargeId} to ${warningCustomerLabel(w)}, less anything already refunded, marked as fraudulent.`,
     "A refund cannot be undone. Foxhound charges no fee for it.",
   ];
 }
