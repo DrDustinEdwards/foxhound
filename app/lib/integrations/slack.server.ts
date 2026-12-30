@@ -69,6 +69,12 @@ export async function slackCommand(env: Env, form: URLSearchParams): Promise<Res
       "This channel is not connected to Foxhound.",
       `The account owner can connect it in <${origin}/settings/integrations|Settings, Integrations>.`,
     ]);
+  // Settings shows it as Off, so it says nothing of the account either.
+  if (channel.disabledAt)
+    return answer([
+      "Foxhound is turned off for this channel.",
+      `The account owner can turn it back on in <${origin}/settings/integrations|Settings, Integrations>.`,
+    ]);
   if (text === "") return summary(db, channel.accountId, origin);
   if (!/^\S+@\S+$/.test(text)) return answer(HELP);
   const { lines } = await customerByEmail(db, channel.accountId, origin, text);

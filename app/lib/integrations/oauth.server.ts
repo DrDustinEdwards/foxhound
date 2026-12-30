@@ -53,19 +53,20 @@ const post = (url: string, form: Record<string, string>) =>
   timedFetch(url, { method: "POST", body: new URLSearchParams(form) });
 
 /** Whose token this is, or null once it is revoked. The token does not say which region its workspace is in, and each
- *  region answers only for its own. */
+ *  region answers only for its own. Only a 401 from every region means revoked: any other answer proves nothing. */
 async function intercomWorkspace(token: string) {
+  let unclear: number | undefined;
   for (const host of ["api.intercom.io", "api.eu.intercom.io", "api.au.intercom.io"]) {
     const response = await timedFetch(`https://${host}/me`, {
       headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
     });
-    if (response.status >= 500 || response.status === 429)
-      throw new Error(`Intercom answered ${response.status}`);
     const { app } = response.ok
       ? ((await response.json()) as { app?: { id_code?: string; name?: string } })
       : {};
     if (app?.id_code) return { externalId: app.id_code, label: app.name || app.id_code };
+    if (response.status !== 401) unclear = response.status;
   }
+  if (unclear !== undefined) throw new Error(`Intercom answered ${unclear}`);
   return null;
 }
 

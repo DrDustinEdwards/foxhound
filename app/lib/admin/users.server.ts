@@ -147,7 +147,7 @@ export async function countSignupSources(db: Db): Promise<SourceCount[]> {
       source: user.signupSource,
       signedUp: sql<number>`count(distinct ${user.id})`,
       connected: sql<number>`count(distinct case when ${stripeConnections.id} is not null then ${user.id} end)`,
-      recovering: sql<number>`count(distinct case when ${accounts.recoveryStartedAt} is not null then ${user.id} end)`,
+      recovering: sql<number>`count(distinct case when ${accounts.recoveryStartedAt} is not null or ${accounts.liveSendsEnabled} then ${user.id} end)`,
     })
     .from(user)
     .leftJoin(
