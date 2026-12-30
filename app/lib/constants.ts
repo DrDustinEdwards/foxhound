@@ -2,6 +2,10 @@
 
 /** Every link to the Stripe App listing reads this. */
 export const STRIPE_APP_LISTING_URL = "https://marketplace.stripe.com/apps/foxhound";
+export const SOCIAL_LINKS = [
+  { to: "https://x.com/usefoxhound", label: "X" },
+  { to: "https://bsky.app/profile/foxhoundapp.com", label: "Bluesky" },
+];
 
 export const CHROME_EXTENSION_URL =
   "https://chromewebstore.google.com/detail/bhinlaiepojpnpdiloobgilmcmifiikj";

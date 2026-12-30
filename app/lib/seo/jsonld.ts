@@ -8,7 +8,7 @@ import {
 } from "@drdustinedwards/site-helpers/schema";
 
 import { RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
-import { STRIPE_APP_LISTING_URL, SUPPORT_EMAIL } from "~/lib/constants";
+import { SOCIAL_LINKS, STRIPE_APP_LISTING_URL, SUPPORT_EMAIL } from "~/lib/constants";
 
 // Absolute URLs derive from siteUrl(env), never a hardcoded domain.
 /** For code with no Env, and siteUrl's fallback. */
@@ -31,7 +31,7 @@ export function organizationJsonLd(url: string) {
     description:
       "Pay-on-lift recovery, review-and-sign disputes, and free MRR intelligence for Stripe merchants.",
     email: SUPPORT_EMAIL,
-    sameAs: [STRIPE_APP_LISTING_URL],
+    sameAs: [STRIPE_APP_LISTING_URL, ...SOCIAL_LINKS.map((link) => link.to)],
     knowsAbout: [
       "Failed payment recovery",
       "Stripe dunning",
@@ -132,7 +132,12 @@ export function blogPostJsonLd(
 /** NO AUTHOR AND NO dateModified. */
 export function techArticleJsonLd(
   url: string,
-  opts: { headline: string; description: string; path: string; datePublished: string },
+  opts: {
+    headline: string;
+    description: string;
+    path: string;
+    datePublished: string;
+  },
 ) {
   return thing("TechArticle", {
     headline: opts.headline,
