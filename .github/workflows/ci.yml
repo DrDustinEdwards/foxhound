@@ -178,6 +178,9 @@ jobs:
     with:
       cf: true
       worker-name: foxhound
+      # After a change in the Cloudflare dashboard, a new secret included, cf stops rather than deploy over it. Read the
+      # difference it prints, then merge a pull request whose title ends in [cf-force] to deploy anyway, that once.
+      cf-force: ${{ contains(github.event.head_commit.message, '[cf-force]') }}
       # site-runtime withAdminIdle's key and audit-log's signing key (0.85), minted once by the deploy and never shown (devkit "generated-secrets").
       generated-secrets: ADMIN_IDLE_SECRET AUDIT_SIGNING_KEY
       health-url: https://foxhoundapp.com/health
