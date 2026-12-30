@@ -304,7 +304,6 @@ describe("concurrent account creation cannot land two active memberships", () =>
     vi.mocked(executeMoneyWrite).mockImplementation(async (_env, write) => {
       const committer = new SerialMoneyCommitter({
         hasSeen: async () => false,
-        markSeen: async () => {},
         runBatch: async (statements) => {
           sqlite.transaction(() => {
             for (const s of statements) sqlite.prepare(s.sql).run(...(s.params as never[]));

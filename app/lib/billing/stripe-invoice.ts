@@ -309,7 +309,7 @@ async function findInvoiceLineId(
   throw new Error(`no invoice line for fee line ${feeLineItemId} on ${stripeInvoiceId}`);
 }
 
-/** Credit a fee line back on its platform invoice, up to `creditedTotalCents`. `credit_amount` applies to the customer's balance (not `refund_amount`, which moves cash), so no card is touched. */
+/** Credit a fee line back on its platform invoice, up to `creditedTotalCents`. No card is touched: a note first lowers what is unpaid on the invoice, and only the rest goes to the customer's balance (`credit_amount`). Stripe refuses any other split (docs.stripe.com/api/credit_notes/create). */
 export async function createCreditNote(
   env: Env,
   input: CreditNoteInput,
@@ -334,25 +334,27 @@ export async function createCreditNote(
   const delta = input.creditedTotalCents - credited;
   const params: Stripe.CreditNoteCreateParams = {
     invoice: input.stripeInvoiceId,
-    credit_amount: delta,
     memo: input.memo,
     metadata: {
       fee_line_item_id: input.feeLineItemId,
       credited_total: String(input.creditedTotalCents),
     },
   };
+  let total = delta;
   if (PLATFORM_TAX_ENABLED) {
-    // A taxed invoice rejects a bare amount: credit against the invoice line so Stripe credits its tax too, then credit the balance by the total Stripe worked out (docs.stripe.com/invoicing/dashboard/credit-notes).
+    // A taxed invoice rejects a bare amount: credit against the invoice line so Stripe credits its tax too, then split the total Stripe worked out (docs.stripe.com/invoicing/dashboard/credit-notes).
     const lineId = await findInvoiceLineId(stripe, input.stripeInvoiceId, input.feeLineItemId);
     params.lines = [{ type: "invoice_line_item", invoice_line_item: lineId, amount: delta }];
     const preview = await stripe.creditNotes.preview({
       invoice: input.stripeInvoiceId,
       lines: params.lines,
     });
-    params.credit_amount = preview.total;
+    total = preview.total;
   } else {
     params.amount = delta;
   }
+  const { amount_remaining: unpaid } = await stripe.invoices.retrieve(input.stripeInvoiceId);
+  if (total > unpaid) params.credit_amount = total - unpaid;
   const note = await stripe.creditNotes.create(params, {
     idempotencyKey: creditNoteIdempotencyKey(input.feeLineItemId, input.creditedTotalCents),
   });
