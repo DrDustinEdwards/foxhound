@@ -22,7 +22,7 @@ import { readStoredType } from "./events";
 import { readEventData, type OutboundEvent } from "./payload.server";
 import { slackMessage } from "./slack-message";
 import { postToSlack } from "./slack-post.server";
-import { burstRef, forSlack, type ForSlack } from "./slack-subject.server";
+import { burstRef, BY_WEBHOOK, forSlack, type ForSlack } from "./slack-subject.server";
 import { openConfig, type Integration, type IntegrationConfig } from "./store.server";
 
 // Sends what the triggers queued (event_deliveries), every minute. A delivery is claimed by moving its next try on
@@ -106,13 +106,15 @@ export async function sendEvent(
   // Checked again at the fetch, and a redirect is refused, so a stored address is the only place an event goes.
   const url = readEndpoint(config.url);
   if (!url) return { ok: false, gone: false, result: "address not allowed" };
+  // The channel's webhook has already said that many payments are failing.
+  if (slack.ref === BY_WEBHOOK) return { ok: true, gone: false, result: "200", ref: slack.ref };
   try {
     if (isSlack && config.token) {
       const channel = tool.externalId!.split(":")[1]!;
       const posted = await postToSlack(config.token, channel, slack);
       if (posted) return posted;
     }
-    const { text, blocks } = slack.message;
+    const { text, blocks } = slack.burst ?? slack.message;
     const init: RequestInit = isSlack
       ? {
           body: JSON.stringify({ text, blocks }),
@@ -131,6 +133,7 @@ export async function sendEvent(
       // Slack answers 404 for a webhook whose app or channel is gone.
       gone: response.status === 410 || (isSlack && response.status === 404),
       result: String(response.status),
+      ref: isSlack ? BY_WEBHOOK : undefined,
     };
   } catch (error) {
     const timedOut = error instanceof Error && error.name === "TimeoutError";

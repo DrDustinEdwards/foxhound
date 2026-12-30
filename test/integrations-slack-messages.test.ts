@@ -235,12 +235,11 @@ describe("a failed payment's message", () => {
       ]);
     });
 
-    it("goes by the webhook once the bot is taken out, and keeps its count", async () => {
+    it("is said once by the webhook when the bot is taken out", async () => {
       refuse = { "chat.update": "not_in_channel", "chat.postMessage": "not_in_channel" };
-      await failMore(8, 9);
+      await failMore(8, 10);
       expect(said().filter(([method]) => method === HOOK)).toEqual([
-        [HOOK, "3 more payments failed: $150.00"],
-        [HOOK, "4 more payments failed: $200.00"],
+        [HOOK, "Many payments are failing"],
       ]);
     });
 
@@ -254,6 +253,21 @@ describe("a failed payment's message", () => {
       ).toEqual({ n: 1 });
       expect(sent).toEqual([]);
     });
+  });
+
+  it("many at once say so once where only the webhook may write", async () => {
+    refuse["chat.postMessage"] = "channel_not_found";
+    for (let n = 1; n <= 9; n += 1)
+      addFailedPayment(sqlite, { id: `p${n}`, detectedAt: new Date() });
+    await deliver();
+    const byHook = () => sent.filter(({ method }) => method === HOOK).map(({ text }) => text);
+    expect(byHook().slice(5)).toEqual(["Many payments are failing"]);
+    sent = [];
+    sqlite.exec(
+      "UPDATE failed_payments SET status = 'failed_unrecovered' WHERE id IN ('p1', 'p9')",
+    );
+    await deliver();
+    expect(byHook()).toEqual(["$50.00 payment not recovered: buyer@example.test"]);
   });
 
   it("where the bot may not post, the channel's webhook does, and steps are left out", async () => {

@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, isNotNull } from "drizzle-orm";
+import { and, count, desc, eq, gte, isNotNull, sum } from "drizzle-orm";
 
 import { accountEvents, eventDeliveries, failedPayments, type Db } from "~/db";
 import { MINUTE_MS } from "~/lib/constants";
@@ -15,8 +15,9 @@ import type { Integration } from "./store.server";
 export interface ForSlack {
   message: SlackMessage;
   ref: string | null;
-  /** One message for many payments, kept on their deliveries as BURST and its ts. */
-  burst?: boolean;
+  /** One message for many payments, kept on their deliveries as BURST and its ts. This is what the channel's webhook
+   *  says instead, once: it cannot redraw a count. */
+  burst?: SlackMessage;
 }
 
 /** When many payments fail at once, the first few have messages and the rest share one, so an outage does not bury the
@@ -24,6 +25,8 @@ export interface ForSlack {
 const BURST_WINDOW_MS = 10 * MINUTE_MS;
 const BURST_AFTER = 5;
 const BURST = "burst:";
+/** The ref of a message the channel's webhook wrote, which can never be redrawn. */
+export const BY_WEBHOOK = "webhook";
 export const burstRef = (ref: string | null) => ref && `${BURST}${ref}`;
 
 async function inBurst(
@@ -52,22 +55,30 @@ async function inBurst(
   // All of the message's payments, however long ago the first of them failed.
   const before = last
     ? await db
-        .select({ cents: failedPayments.amountCents, currency: failedPayments.currency })
+        .select({
+          payments: count(),
+          cents: sum(failedPayments.amountCents).mapWith(Number),
+          currency: failedPayments.currency,
+        })
         .from(eventDeliveries)
         .innerJoin(accountEvents, eq(accountEvents.id, eventDeliveries.eventId))
         .innerJoin(failedPayments, eq(failedPayments.id, accountEvents.subjectId))
         .where(
           and(eq(eventDeliveries.integrationId, tool.id), eq(eventDeliveries.messageRef, last)),
         )
+        .groupBy(failedPayments.currency)
     : [];
-  const shared = [...before, { cents: amount, currency }];
-  const title = `${shared.length} more ${shared.length === 1 ? "payment" : "payments"} failed`;
-  const total = formatAmounts(groupSumByCurrency(shared));
+  const payments = before.reduce((all, each) => all + each.payments, 1);
+  const title = `${payments} more ${payments === 1 ? "payment" : "payments"} failed`;
+  const total = formatAmounts(groupSumByCurrency([...before, { cents: amount, currency }]));
   const url = `${origin}${openPath(tool.accountId, "/recovery")}`;
   return {
     message: { text: `${title}: ${total}`, blocks: [headed(title, total, url)] },
     ref: last && last.slice(BURST.length),
-    burst: true,
+    burst: {
+      text: "Many payments are failing",
+      blocks: [headed("Many payments are failing", "Foxhound has the full list.", url)],
+    },
   };
 }
 
@@ -91,9 +102,10 @@ export async function forSlack(
       ),
     )
     .orderBy(desc(accountEvents.occurredAt));
-  const ref = refs.find((each) => !each.ref!.startsWith(BURST))?.ref ?? null;
-  if (!ref && event.type !== "payment.recovered" && (event.type === PROGRESS || refs.length > 0))
-    return null;
+  const inOne = refs.some((each) => each.ref!.startsWith(BURST));
+  const ref =
+    refs.find((each) => each.ref !== BY_WEBHOOK && !each.ref!.startsWith(BURST))?.ref ?? null;
+  if (!ref && event.type !== "payment.recovered" && (event.type === PROGRESS || inOne)) return null;
   if (event.type === "payment.failed" && !ref) {
     const shared = await inBurst(db, tool, event, origin);
     if (shared) return shared;
