@@ -223,7 +223,7 @@ export const UPDATE_SETTINGS_TOOL: McpTool = {
   name: "foxhound_update_settings",
   title: "Change settings",
   description:
-    "Change one group of this account's settings per call: send exactly one of audit, features, notifications, sender_name, brand_voice or intelligence_context. Read the current values first with foxhound_get_settings. Values overwrite what is there: in notifications every switch is replaced and the email and Slack webhook cannot be changed; in brand_voice and intelligence_context an omitted field is left alone and an empty string clears it. Connection ids come from foxhound_get_settings and must belong to this account. Every change is confirmed first: the first call changes nothing and answers what it would change and a confirm code; show that to the merchant and call again with the same arguments and confirm only if they say yes.",
+    "Change one group of this account's settings per call: each call takes exactly one of audit, features, notifications, sender_name, brand_voice or intelligence_context. foxhound_get_settings returns the current values. Values overwrite what is there: in notifications every switch is replaced and the email and Slack webhook cannot be changed; in brand_voice and intelligence_context an omitted field is left alone and an empty string clears it. Connection ids come from foxhound_get_settings and must belong to this account. Every change takes two calls: the first changes nothing and answers what it would change and a confirm code, and a second with the same arguments and that code makes the change the merchant approved.",
   inputSchema: {
     type: "object",
     additionalProperties: false,
