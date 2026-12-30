@@ -102,7 +102,7 @@ describe("a mid-engage failure is diagnosable and releasable", () => {
       db,
       { actorEmail: ACTOR },
       {
-        runBatch: async (d, statements) => {
+        commitBatch: async (d, statements) => {
           call += 1;
           if (call === 2) throw new Error("simulated D1 chunk failure");
           return d.batch(statements as never);
@@ -134,7 +134,7 @@ describe("a mid-engage failure is diagnosable and releasable", () => {
 });
 
 describe("engage cannot steal a merchant paused for cause mid-write", () => {
-  // The race is simulated at the runBatch seam, between the eligibility read and the chunk write.
+  // The race is simulated at the commitBatch seam, between the eligibility read and the chunk write.
   it("a for-cause pause landing between the read and the write survives, and release never resumes it", async () => {
     const { db } = createInMemoryDb();
     await seedThirty(db);
@@ -145,7 +145,7 @@ describe("engage cannot steal a merchant paused for cause mid-write", () => {
       db,
       { actorEmail: ACTOR },
       {
-        runBatch: async (d, statements) => {
+        commitBatch: async (d, statements) => {
           batchCalls += 1;
           if (batchCalls === 1) await setProcessingPaused(d, VICTIM, true);
           return d.batch(statements as never);
@@ -180,7 +180,7 @@ describe("engage cannot steal a merchant paused for cause mid-write", () => {
       db,
       { actorEmail: ACTOR },
       {
-        runBatch: async (d, statements) => {
+        commitBatch: async (d, statements) => {
           batchCalls += 1;
           if (batchCalls === 1) await setProcessingPaused(d, "acc_normal", true);
           return d.batch(statements as never);

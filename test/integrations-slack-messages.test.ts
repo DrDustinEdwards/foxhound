@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DAY_MS, HOUR_MS } from "~/lib/constants";
 import { listensTo, EVENT_TYPES } from "~/lib/integrations/events";
-import { linePath, lineHtml, readLine } from "~/lib/integrations/progress-line";
+import { linePath, lineHtml, readLinePath } from "~/lib/integrations/progress-line";
 
 import { createInMemoryDb } from "./helpers/inmemory-db";
 import { addTool, ENCRYPTION } from "./helpers/integrations";
@@ -155,7 +155,7 @@ describe("a failed payment's message", () => {
     await deliver();
     const path = image(sent[0]!)!.image_url!;
     expect(path).toContain("/line/soft/PFailed-W5m-r4h-e1d-r2d-e7d.png?v=2");
-    expect(readLine("soft", new URL(path).pathname.split("/").at(-1)!)).not.toBeNull();
+    expect(readLinePath("soft", new URL(path).pathname.split("/").at(-1)!)).not.toBeNull();
     expect(note(sent[0]!)![0]!.text).toBe("Paid after 5 minutes");
   });
 
@@ -337,7 +337,7 @@ describe("the line's address", () => {
     ] as const;
     const path = linePath("soft", [...stops]);
     expect(path).toBe("/line/soft/R4h-e1d.png?v=2");
-    expect(readLine("soft", "R4h-e1d.png")).toEqual({ kind: "soft", stops });
+    expect(readLinePath("soft", "R4h-e1d.png")).toEqual({ kind: "soft", stops });
     for (const [kind, file] of [
       ["toString", "R4h-R1d.png"],
       ["soft", "R4h-R1d"],
@@ -347,7 +347,7 @@ describe("the line's address", () => {
       ["soft", "RHello-R1d.png"],
       ["soft", `${Array.from({ length: 13 }, () => "R4h").join("-")}.png`],
     ])
-      expect(readLine(kind!, file!)).toBeNull();
+      expect(readLinePath(kind!, file!)).toBeNull();
     expect(lineHtml("soft", [...stops])).toContain(">4h</div>");
   });
 });

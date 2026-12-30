@@ -127,14 +127,14 @@ export interface BrakeResult {
  * without a broken D1. Defaults to the real db.batch.
  */
 export interface BrakeDeps {
-  runBatch: (db: Db, statements: BatchStatements) => Promise<unknown>;
+  commitBatch: (db: Db, statements: BatchStatements) => Promise<unknown>;
 }
 type BatchStatements = BatchItem<"sqlite">[];
 
 // db.batch's signature demands a non-empty tuple. The caller already guarantees
 // that (an empty group is skipped), so the assertion is confined to this one
 // line rather than smeared across every call site.
-const defaultRunBatch: BrakeDeps["runBatch"] = (db, statements) =>
+const defaultCommitBatch: BrakeDeps["commitBatch"] = (db, statements) =>
   db.batch(statements as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]]);
 
 /**
@@ -180,7 +180,7 @@ async function applyBrakeTransition(
   },
   deps: Partial<BrakeDeps> = {},
 ): Promise<BrakeResult> {
-  const runBatch = deps.runBatch ?? defaultRunBatch;
+  const commitBatch = deps.commitBatch ?? defaultCommitBatch;
   const { accountIds } = input;
 
   const auditLogId = await logAdminAction(db, {
@@ -213,7 +213,7 @@ async function applyBrakeTransition(
       buildSetProcessingPaused(db, accountId, input.paused, input.reason, input.guard),
     ]);
     try {
-      const results = (await runBatch(db, writes)) as unknown[];
+      const results = (await commitBatch(db, writes)) as unknown[];
       committed.push(...transitionedIds(results.filter((_, i) => i % 2 === 1)));
     } catch (err) {
       error = errorMessage(err);
