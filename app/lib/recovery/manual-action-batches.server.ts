@@ -38,7 +38,7 @@ export function buildSaveNoteBatch(db: Db, input: SaveNoteInput): MoneyWriteBatc
  *  engine's own labels so "how much mail was resent by hand" is one WHERE clause. */
 export const TEMPLATE_LABEL_RESEND = "recovery_resend";
 
-const RESEND_STEP_TYPE = "email_resend";
+export const RESEND_STEP_TYPE = "email_resend";
 
 /**
  * The resend key's repeat token: one per send, not per submission. The send precedes the write, so a double click
