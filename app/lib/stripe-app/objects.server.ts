@@ -13,10 +13,10 @@ import { byAccountActive, countRows } from "~/db/scope";
 import { startOfUtcMonthMs } from "~/lib/billing/preview.server";
 import { disputesDueSoonWhere, openDisputesWhere } from "~/lib/dashboard/console.server";
 import { recoveryFunnel } from "~/lib/dashboard/stats.server";
-import { answeredInStripe, canApproveDispute, hashEvidence } from "~/lib/disputes/approval";
+import { canApproveDispute, hashEvidence, waitsOnBank } from "~/lib/disputes/approval";
 import { NARRATIVE_FIELD, evidenceFieldLabel, evidenceFieldText } from "~/lib/disputes/detail";
 import { EVIDENCE_FILE_FIELD, fileNameFromPath } from "~/lib/disputes/evidence-files";
-import { DISPUTE_STATE_LABELS } from "~/lib/disputes/labels";
+import { ANSWERED_IN_STRIPE_LABEL, DISPUTE_STATE_LABELS } from "~/lib/disputes/labels";
 import { getDisputeDetail, type DisputeDetail } from "~/lib/disputes/queries.server";
 import { groupSumByCurrency } from "~/lib/money/totals";
 import { openPath } from "~/lib/nav/open-path";
@@ -291,10 +291,6 @@ const panelDisputeColumns = {
   stripeSubmissionCount: disputes.stripeSubmissionCount,
 };
 
-/** Answered in the Stripe Dashboard and not decided yet: Foxhound's own state still reads as waiting. */
-const waitsOnBank = (d: Parameters<typeof answeredInStripe>[0] & { state: string }) =>
-  answeredInStripe(d) && canApproveDispute(d.state as DisputeState);
-
 /** A dispute row of `accountId` as a panel lists it. */
 function panelDispute(
   accountId: string,
@@ -305,7 +301,7 @@ function panelDispute(
     id: d.id,
     state: d.state,
     stateLabel: answered
-      ? "Answered in Stripe"
+      ? ANSWERED_IN_STRIPE_LABEL
       : (DISPUTE_STATE_LABELS[d.state as DisputeState] ?? d.state),
     amountCents: d.amountCents,
     currency: d.currency,

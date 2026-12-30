@@ -18,7 +18,7 @@ import { Pill, Status } from "capsomer/react/status";
 import { SyncDisputeLink } from "~/components/sync-dispute-link";
 import { isOwner } from "~/lib/auth";
 import { accountScope } from "~/lib/auth/context";
-import { canApproveDispute, hashEvidence } from "~/lib/disputes/approval";
+import { canApproveDispute, hashEvidence, waitsOnBank } from "~/lib/disputes/approval";
 import {
   BACK_LINK_DEMO,
   BACK_LINK_REAL,
@@ -39,6 +39,7 @@ import { EVIDENCE_FILE_FIELD } from "~/lib/disputes/evidence-files";
 import { captureOf } from "~/lib/disputes/capture.server";
 import { getDisputeFindings } from "~/lib/disputes/findings.server";
 import {
+  ANSWERED_IN_STRIPE_LABEL,
   daysUntilDeadline,
   deadlineClassName,
   deadlineUrgency,
@@ -149,9 +150,9 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
 
   const state = dispute.state as DisputeState;
   // Editable while the dispute awaits a response and nobody has submitted, and never in the demo.
-  const editable = !isDemo && canApproveDispute(state);
-  // The draft locks once an approval row exists: the approval's
-  // hash attests the saved evidence, so it is not edited after.
+  const answered = waitsOnBank(dispute);
+  const editable = !isDemo && !answered && canApproveDispute(state);
+  // An approval's hash attests the saved evidence, so it is not edited after.
   const draftEditable = editable && !approval;
   const savedOk =
     saveFetcher.state === "idle" && saveFetcher.data !== undefined && "ok" in saveFetcher.data;
@@ -162,7 +163,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
   } = useDraftDirty(savedOk ? saveFetcher.data : undefined);
   const resolved = isDisputeResolved(state);
   const outcome = outcomeWord(state);
-  const days = daysUntilDeadline(dispute.evidenceDeadline, nowMs);
+  const days = answered ? null : daysUntilDeadline(dispute.evidenceDeadline, nowMs);
   const backLink = isDemo ? BACK_LINK_DEMO : BACK_LINK_REAL;
   const shippingEditable = draftEditable && shipsPhysical;
   const { structured, narrative, customerIp, shipping } = splitEvidence(
@@ -170,8 +171,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
     draftEditable,
     shippingEditable,
   );
-  // The merchant's uploaded files have their own section; "drafted" is
-  // everything else, which is what Staged evidence speaks of.
+  // The merchant's uploaded files have their own section; Staged evidence is everything else.
   const files = evidence.filter((e) => e.fieldName === EVIDENCE_FILE_FIELD);
   const drafted = evidence.filter((e) => e.fieldName !== EVIDENCE_FILE_FIELD);
   const inStripe = new Set(evidence.filter((e) => e.fromStripe).map((e) => e.fieldName));
@@ -240,7 +240,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
           ) : null}
           {!resolved ? (
             <div className={`fh-mono fh-small ${deadlineClassName(deadlineUrgency(days))}`}>
-              {deadlineRemaining(days)}
+              {answered ? ANSWERED_IN_STRIPE_LABEL : deadlineRemaining(days)}
             </div>
           ) : null}
           {resolved && outcome ? (

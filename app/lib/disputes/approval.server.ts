@@ -5,6 +5,9 @@ import type { Db } from "~/db";
 import { disputeApprovals, disputes } from "~/db";
 import { SUBMITTED_OR_RESOLVED } from "~/lib/disputes/approval";
 
+/** approval.ts answeredInStripe in SQL, negated. */
+export const notAnsweredInStripe = sql`coalesce(${disputes.stripeSubmissionCount}, 0) = 0`;
+
 // Query builders for approve-and-submit (ordering: ./approval.ts). Separate from approval.ts, which the detail page
 // imports on the client. Deliberately not a MoneyWriteBatch: it does not go through the money-write DO.
 type OperationalBatch = [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]];
