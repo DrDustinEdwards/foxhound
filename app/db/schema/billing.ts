@@ -55,7 +55,7 @@ export const billingLineItems = sqliteTable(
     adminAuditLogId: text("admin_audit_log_id").references(() => adminAuditLog.id),
     description: text("description"),
     createdAt: ts("created_at").notNull(),
-    /** The Stripe credit note this line records (type 'credit' only), so the ledger can show the merchant the note and a replay can recognize the work as already done. */
+    /** The latest Stripe credit note this line records (type 'credit' only; a second partial refund replaces the id, and Stripe keeps each note), so the ledger can show the merchant the note and a replay can recognize the work as already done. */
     stripeCreditNoteId: text("stripe_credit_note_id"),
     /** The fee line this credit reverses (type 'credit' only). A self-reference rather than a bare flag, so "one credit note per fee line" can be a unique index. */
     creditsLineItemId: text("credits_line_item_id"),

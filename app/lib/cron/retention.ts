@@ -32,7 +32,6 @@ import {
   RETENTION_SWEEP_MAX_PASSES,
   RETENTION_WEBHOOK_EVENTS_DAYS,
 } from "~/lib/constants";
-import { computeAiCallCostCents } from "~/lib/ai/cost";
 import { monthKey } from "@dustinedwards/site-runtime/time";
 
 import type { CronJobResult } from "./run";
@@ -162,6 +161,7 @@ export interface AiCallRow {
   model: string;
   promptTokens: number;
   completionTokens: number;
+  costCents: number;
   createdAt: Date;
 }
 export interface AiCallAggregate {
@@ -170,6 +170,7 @@ export interface AiCallAggregate {
   month: string;
   promptTokens: number;
   completionTokens: number;
+  costCents: number;
 }
 
 /**
@@ -187,16 +188,18 @@ export function aggregateAiCalls(rows: AiCallRow[]): AiCallAggregate[] {
       month,
       promptTokens: 0,
       completionTokens: 0,
+      costCents: 0,
     };
     agg.promptTokens += r.promptTokens;
     agg.completionTokens += r.completionTokens;
+    agg.costCents += r.costCents;
     map.set(key, agg);
   }
   return [...map.values()];
 }
 
 /**
- * Atomic. Cost is linear in tokens, so additive upserts of per-run cost sum correctly.
+ * Atomic. The month's cost is the sum of what each call was charged, which rounds up per call.
  */
 export async function sweepAiCalls(env: Env): Promise<CronJobResult> {
   const db = getDb(env);
@@ -208,6 +211,7 @@ export async function sweepAiCalls(env: Env): Promise<CronJobResult> {
       model: aiCalls.model,
       promptTokens: aiCalls.promptTokens,
       completionTokens: aiCalls.completionTokens,
+      costCents: aiCalls.costCents,
       createdAt: aiCalls.createdAt,
     })
     .from(aiCalls)
@@ -226,7 +230,7 @@ export async function sweepAiCalls(env: Env): Promise<CronJobResult> {
         month: g.month,
         promptTokens: g.promptTokens,
         completionTokens: g.completionTokens,
-        costCents: computeAiCallCostCents(g.model, g.promptTokens, g.completionTokens),
+        costCents: g.costCents,
         updatedAt: now,
       })
       .onConflictDoUpdate({

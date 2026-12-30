@@ -1,4 +1,6 @@
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+
+import { countRows } from "~/db/scope";
 import { inList } from "@dustinedwards/site-runtime/d1";
 import type { BatchItem } from "drizzle-orm/batch";
 import {
@@ -115,18 +117,19 @@ async function readDeletionPlan(db: Db, userId: string): Promise<DeletionPlan | 
 
   const kept =
     ownedAccountIds.length === 0
-      ? []
-      : await db
-          .select({ id: recoveredPayments.id })
-          .from(recoveredPayments)
-          .where(inList(recoveredPayments.accountId, ownedAccountIds));
+      ? 0
+      : await countRows(
+          db,
+          recoveredPayments,
+          inList(recoveredPayments.accountId, ownedAccountIds),
+        );
 
   return {
     userId,
     email: found.email,
     ownedAccountIds,
     liveConnections,
-    keptRecoveredPayments: kept.length,
+    keptRecoveredPayments: kept,
   };
 }
 

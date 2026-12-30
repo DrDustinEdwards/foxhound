@@ -156,7 +156,13 @@ function billableDisputeRowConditions(accountId: string, asOfMs: number): SQL {
 function unbilledEligibleDisputes<T extends SQLiteSelect>(query: T, condition: SQL) {
   return query
     .innerJoin(accounts, eq(accounts.id, disputes.accountId))
-    .innerJoin(disputeApprovals, eq(disputeApprovals.disputeId, disputes.id))
+    .innerJoin(
+      disputeApprovals,
+      and(
+        eq(disputeApprovals.disputeId, disputes.id),
+        eq(disputeApprovals.accountId, disputes.accountId),
+      ),
+    )
     .leftJoin(billingLineItems, eq(billingLineItems.disputeId, disputes.id))
     .where(and(condition, accountBillingEligibleCondition(), isNull(billingLineItems.id)));
 }
@@ -170,20 +176,23 @@ export function getBillableDisputes(db: Db, accountId: string, asOfMs: number) {
 
 /** Won disputes that would bill but for a stored fee, across every account: the daily pricing retry's work list. */
 export function getUnpricedBillableWins(db: Db, asOfMs: number, limit: number) {
-  return unbilledEligibleDisputes(
-    db
-      .select({
-        id: disputes.id,
-        accountId: disputes.accountId,
-        amountCents: disputes.amountCents,
-        currency: disputes.currency,
-      })
-      .from(disputes)
-      .$dynamic(),
-    and(wonFoxhoundDisputeConditions(asOfMs), isNull(disputes.resolvedFeeCents)) as SQL,
-  )
-    .orderBy(disputes.resolvedAt)
-    .limit(limit);
+  return (
+    unbilledEligibleDisputes(
+      db
+        .select({
+          id: disputes.id,
+          accountId: disputes.accountId,
+          amountCents: disputes.amountCents,
+          currency: disputes.currency,
+        })
+        .from(disputes)
+        .$dynamic(),
+      and(wonFoxhoundDisputeConditions(asOfMs), isNull(disputes.resolvedFeeCents)) as SQL,
+    )
+      // Wins whose pricing already failed go last, so they cannot hold the queue.
+      .orderBy(sql`${disputes.resolvedFeeError} is not null`, disputes.resolvedAt)
+      .limit(limit)
+  );
 }
 
 /** What every guarded fee-line insert carries. The fee is a bound constant: rates stay out of SQL (PRICING.md). */

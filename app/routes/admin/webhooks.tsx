@@ -71,23 +71,7 @@ export default function AdminWebhooks({ loaderData }: Route.ComponentProps) {
           renderLink={routerRenderLink}
           label="Received"
           figure={String(summary.totalLast24h)}
-          detail="In the last 24 hours"
-        />
-        <StatTile
-          href={`${WEBHOOKS_PATH}?errors=1`}
-          renderLink={routerRenderLink}
-          label="Errors"
-          figure={String(summary.errorsLast24h)}
-          tone={summary.errorsLast24h > 0 ? "crit" : undefined}
-          detail="In the last 24 hours. Opens every event with an error."
-        />
-        <StatTile
-          href={`${WEBHOOKS_PATH}?pending=1`}
-          renderLink={routerRenderLink}
-          label="Unprocessed"
-          figure={String(summary.unprocessedCount)}
-          tone={summary.unprocessedCount > 0 ? "crit" : undefined}
-          detail="Received and not yet processed"
+          detail="In the last 24 hours. A failed event is not stored; it is in Sentry."
         />
       </StatTiles>
 
