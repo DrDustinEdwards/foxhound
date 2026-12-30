@@ -129,10 +129,12 @@ describe("a signup", () => {
       .values({ id: "m_1", accountId: "acc_1", userId: "u1", role: "owner", status: "active" });
     addConnection(sqlite, { id: "sc_1", accountId: "acc_1" });
     await db.update(stripeConnections).set({ livemode: true, disconnectedAt: new Date() });
+    const counted = [{ source: "Slack", signedUp: 1, connected: 1, recovering: 1 }];
     await db.update(accounts).set({ recoveryStartedAt: new Date() });
-    expect(await countSignupSources(db)).toEqual([
-      { source: "Slack", signedUp: 1, connected: 1, recovering: 1 },
-    ]);
+    expect(await countSignupSources(db)).toEqual(counted);
+    // On since before the start time was kept.
+    await db.update(accounts).set({ recoveryStartedAt: null, liveSendsEnabled: true });
+    expect(await countSignupSources(db)).toEqual(counted);
   });
 
   it("is counted by source with how far it got", async () => {
