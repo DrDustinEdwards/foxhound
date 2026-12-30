@@ -33,7 +33,7 @@ const OVERVIEW_TOOL: McpTool = {
   name: "foxhound_get_overview",
   title: "Account overview",
   description:
-    "Start here. Read this account's recurring-revenue overview (MRR, movement, customer counts, the latest report summary), the failed-payment counts by recovery status, and the Stripe accounts connected to it. Access tokens are never returned, and nothing can be connected or disconnected here.",
+    "Read this account's recurring-revenue overview (MRR, movement, customer counts, the latest report summary), the failed-payment counts by recovery status, and the Stripe accounts connected to it. Access tokens are never returned, and nothing can be connected or disconnected here.",
   inputSchema: { type: "object", additionalProperties: false, properties: {}, required: [] },
   outputSchema: result(["overview", "payment_status_counts", "connections"], []),
   annotations: READ,

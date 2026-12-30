@@ -16,7 +16,7 @@ export const MANAGE_ALERTS_TOOL: McpTool = {
   title: "Manage alerts",
   // Names deletion: it takes the alert's firing history, unrecoverably.
   description:
-    "Create, enable, disable or delete one of this account's metric alerts. action create takes metric, direction and threshold (whole units of the account's currency for amount metrics, a percent for the recovery rate, a plain count otherwise), an optional label and an optional channel (email, the default, or slack); enable, disable and delete take alert_id from foxhound_get_intelligence, which must belong to this account. Deleting also removes that alert's recorded breaches. A breach is recorded in the app and sent to the alert's channel at most once a day. delete is confirmed first: the first call deletes nothing and answers what it would delete and a confirm code; show that to the merchant and call again with the same arguments and confirm only if they say yes.",
+    "Create, enable, disable or delete one of this account's metric alerts. action create takes metric, direction and threshold (whole units of the account's currency for amount metrics, a percent for the recovery rate, a plain count otherwise), an optional label and an optional channel (email, the default, or slack); enable, disable and delete take alert_id from foxhound_get_intelligence, which must belong to this account. Deleting also removes that alert's recorded breaches. A breach is recorded in the app and sent to the alert's channel at most once a day. delete takes two calls: the first deletes nothing and answers what it would delete and a confirm code, and a second with the same arguments and that code deletes what the merchant approved.",
   inputSchema: {
     type: "object",
     additionalProperties: false,

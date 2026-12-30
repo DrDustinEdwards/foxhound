@@ -17,7 +17,7 @@ export const CONFIRM_ARGUMENT = "confirm";
 export const CONFIRM_PROPERTY = {
   type: "string",
   description:
-    "Leave out at first. The call then changes nothing and answers what it would change and a confirm code. Show that to the merchant; only if they say yes, call again with the same arguments and this code.",
+    "The confirm code from a first call. A call without it changes nothing and answers what it would change and a code; a second call with the same arguments and that code makes the change the merchant approved.",
 } as const;
 
 export const CONFIRM_RESULT_FIELDS = ["confirmation_required", "would", "confirm", "expires_at"];

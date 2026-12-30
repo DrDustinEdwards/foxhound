@@ -56,7 +56,7 @@ export const LIST_PAYMENTS_TOOL: McpTool = {
   name: "foxhound_list_payments",
   title: "List failed payments",
   description:
-    "List this account's failed payments, newest first, with amount, decline category and recovery status. Filter by status or decline category. Paginated: pass next_cursor back to read on. Customer emails are masked and no name is returned. Use foxhound_get_payment with an id from here for one payment's recovery steps.",
+    "List this account's failed payments, newest first, with amount, decline category and recovery status. Filter by status or decline category. Paginated: pass next_cursor back to read on. Customer emails are masked and no name is returned. The ids here are the ones foxhound_get_payment takes for one payment's recovery steps.",
   inputSchema: {
     type: "object",
     additionalProperties: false,
