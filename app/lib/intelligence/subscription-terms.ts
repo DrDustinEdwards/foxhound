@@ -1,5 +1,7 @@
 // Pure subscription-terms math: what an item bills once coupons apply, and what happens next.
 
+import type Stripe from "stripe";
+
 type CouponDuration = "once" | "repeating" | "forever";
 
 export interface CouponTerms {
@@ -20,6 +22,27 @@ export interface ItemTerms {
   unitAmountCents: number;
   quantity: number;
   discounts: DiscountTerms[];
+}
+
+/** What a tiered price bills for a quantity each period, before discounts. A flat amount is charged once per tier reached. */
+export function tieredCents(
+  price: Pick<Stripe.Price, "tiers" | "tiers_mode">,
+  quantity: number,
+): number {
+  let from = 0;
+  let total = 0;
+  for (const tier of price.tiers ?? []) {
+    const upTo = tier.up_to ?? Infinity;
+    const cents = (units: number) =>
+      Number(tier.unit_amount_decimal ?? 0) * units + Number(tier.flat_amount_decimal ?? 0);
+    if (price.tiers_mode === "volume") {
+      if (quantity <= upTo) return cents(quantity);
+    } else if (quantity > from) {
+      total += cents(Math.min(quantity, upTo) - from);
+    }
+    from = upTo;
+  }
+  return total;
 }
 
 /** `once` never recurs, so it is not MRR. */

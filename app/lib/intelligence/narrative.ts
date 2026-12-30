@@ -1,6 +1,7 @@
 import { capitalize, plural } from "@drdustinedwards/site-helpers/text";
 import { HEALTH_SCORE_AT_RISK_THRESHOLD, INTELLIGENCE_NARRATIVE_TOP_N } from "~/lib/constants";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
+import { MRR_INCOMPLETE_SENTENCE } from "./dashboard";
 
 // Written from a template, no model call: Intelligence is free (AI stays on the paths that earn a fee), and the
 // text cannot say anything the computed facts do not.
@@ -16,6 +17,8 @@ interface AtRiskCustomerFact {
 
 export interface NarrativeFacts {
   currency: string;
+  /** The last nightly run did not reach every customer, so its MRR is unknown (trends.server.ts isMrrIncomplete). */
+  mrrIncomplete: boolean;
   totalMrrCents: number;
   newMrrCents: number;
   expansionMrrCents: number;
@@ -28,7 +31,7 @@ export interface NarrativeFacts {
 }
 
 function hasNarrativeFacts(facts: NarrativeFacts): boolean {
-  return facts.totalMrrCents > 0 || facts.topAtRiskCustomers.length > 0;
+  return facts.mrrIncomplete || facts.totalMrrCents > 0 || facts.topAtRiskCustomers.length > 0;
 }
 
 export const NOT_ENOUGH_DATA_NARRATIVE =
@@ -49,7 +52,7 @@ function factorSentence(details: string[]): string {
   return `${capitalize(text)}.`;
 }
 
-/** Snapshots are daily, so movements are since the day before. */
+/** The movements are the month's so far (stats.server.ts getMrrAnalytics). */
 function movementSentence(facts: NarrativeFacts): string {
   const money = (cents: number) => formatMoney(cents, facts.currency);
   const parts = [
@@ -62,7 +65,7 @@ function movementSentence(facts: NarrativeFacts): string {
   const moved = parts
     .filter(([cents]) => cents !== 0)
     .map(([cents, label]) => `${money(cents)} ${label}`);
-  if (moved.length === 0) return "No MRR moved since the day before.";
+  if (moved.length === 0) return "No MRR has moved this month.";
   const net =
     facts.newMrrCents +
     facts.expansionMrrCents +
@@ -71,7 +74,7 @@ function movementSentence(facts: NarrativeFacts): string {
     facts.churnMrrCents;
   const netText =
     net === 0 ? "no net change" : `a net ${net > 0 ? "gain" : "loss"} of ${money(Math.abs(net))}`;
-  return `Since the day before: ${moved.join(", ")}, ${netText}.`;
+  return `This month so far: ${moved.join(", ")}, ${netText}.`;
 }
 
 function riskSentence(facts: NarrativeFacts): string {
@@ -102,6 +105,7 @@ export interface NarrativeCustomer {
 /** One computation for the nightly run and the dashboard's button. */
 export function narrativeFactsFor(input: {
   currency: string;
+  mrrIncomplete: boolean;
   mrrLatest: {
     totalMrrCents: number;
     newMrrCents: number;
@@ -129,6 +133,7 @@ export function narrativeFactsFor(input: {
     }));
   return {
     currency,
+    mrrIncomplete: input.mrrIncomplete,
     totalMrrCents: mrrLatest?.totalMrrCents ?? 0,
     newMrrCents: mrrLatest?.newMrrCents ?? 0,
     expansionMrrCents: mrrLatest?.expansionMrrCents ?? 0,
@@ -145,11 +150,13 @@ export function writeIntelligenceNarrative(facts: NarrativeFacts): NarrativeResu
   if (!hasNarrativeFacts(facts)) {
     return { narrative: NOT_ENOUGH_DATA_NARRATIVE, customerAssessments: [] };
   }
-  const narrative = [
-    `Total MRR is ${formatMoney(facts.totalMrrCents, facts.currency)}.`,
-    movementSentence(facts),
-    riskSentence(facts),
-  ].join(" ");
+  const mrr = facts.mrrIncomplete
+    ? [MRR_INCOMPLETE_SENTENCE]
+    : [
+        `Total MRR is ${formatMoney(facts.totalMrrCents, facts.currency)}.`,
+        movementSentence(facts),
+      ];
+  const narrative = [...mrr, riskSentence(facts)].join(" ");
   return {
     narrative,
     customerAssessments: facts.topAtRiskCustomers.map((c) => ({

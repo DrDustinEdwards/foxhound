@@ -226,8 +226,68 @@ export interface DailyMrrRow {
   grossRevenueRetentionBps: number | null;
 }
 
-/** One row per UTC month: its last day's row, movements and counts summed, rates against the month's starting MRR
- *  (a day's churned cents are its rate times the previous total). Unknown starting MRR keeps null rates. */
+/** Consecutive rows as one: the last row, movements and counts summed, rates against `start`, the MRR they began at (a
+ *  row's churned cents are its rate times the previous total). Unknown starting MRR keeps null rates. */
+function mergeRows<T extends DailyMrrRow>(rowsAsc: readonly T[], start: number | null): T {
+  const sum = {
+    new: 0,
+    exp: 0,
+    contr: 0,
+    churn: 0,
+    react: 0,
+    newCust: 0,
+    churnedCust: 0,
+    vol: 0,
+    invol: 0,
+  };
+  let prior = start ?? 0;
+  for (const r of rowsAsc) {
+    sum.new += r.newMrrCents;
+    sum.exp += r.expansionMrrCents;
+    sum.contr += r.contractionMrrCents;
+    sum.churn += r.churnMrrCents;
+    sum.react += r.reactivationMrrCents;
+    sum.newCust += r.newCustomersCount;
+    sum.churnedCust += r.churnedCustomersCount;
+    sum.vol += ((r.voluntaryChurnRateBps ?? 0) * prior) / 10000;
+    sum.invol += ((r.involuntaryChurnRateBps ?? 0) * prior) / 10000;
+    prior = r.totalMrrCents;
+  }
+  const known = start !== null && start > 0;
+  return {
+    ...rowsAsc[rowsAsc.length - 1],
+    newMrrCents: sum.new,
+    expansionMrrCents: sum.exp,
+    contractionMrrCents: sum.contr,
+    churnMrrCents: sum.churn,
+    reactivationMrrCents: sum.react,
+    newCustomersCount: sum.newCust,
+    churnedCustomersCount: sum.churnedCust,
+    voluntaryChurnRateBps: known ? bps(sum.vol, start) : null,
+    involuntaryChurnRateBps: known ? bps(sum.invol, start) : null,
+    netRevenueRetentionBps: known ? bps(start + sum.exp - sum.contr - sum.churn, start) : null,
+    grossRevenueRetentionBps: known ? bps(start - sum.contr - sum.churn, start) : null,
+  };
+}
+
+/** A second run on one day: its movements are only since the first run, so the first run's are added. */
+export function addToSameDay<T extends DailyMrrRow>(earlier: DailyMrrRow, later: T): T {
+  const start =
+    earlier.totalMrrCents -
+    earlier.newMrrCents -
+    earlier.expansionMrrCents -
+    earlier.reactivationMrrCents +
+    earlier.contractionMrrCents +
+    earlier.churnMrrCents;
+  // A first-ever snapshot has no rates, so nothing says what its day began at.
+  const day = mergeRows<DailyMrrRow>(
+    [earlier, later],
+    earlier.netRevenueRetentionBps === null ? null : start,
+  );
+  return { ...later, ...day };
+}
+
+/** One row per UTC month: its days merged. */
 export function rollUpByMonth<T extends DailyMrrRow>(rowsAsc: readonly T[]): T[] {
   const monthOf = (d: Date) => `${d.getUTCFullYear()}-${d.getUTCMonth()}`;
   const months: T[] = [];
@@ -236,46 +296,8 @@ export function rollUpByMonth<T extends DailyMrrRow>(rowsAsc: readonly T[]): T[]
     const key = monthOf(rowsAsc[i].snapshotDate);
     const start = i > 0 ? rowsAsc[i - 1].totalMrrCents : null;
     let j = i;
-    const sum = {
-      new: 0,
-      exp: 0,
-      contr: 0,
-      churn: 0,
-      react: 0,
-      newCust: 0,
-      churnedCust: 0,
-      vol: 0,
-      invol: 0,
-    };
-    while (j < rowsAsc.length && monthOf(rowsAsc[j].snapshotDate) === key) {
-      const r = rowsAsc[j];
-      const prior = j > 0 ? rowsAsc[j - 1].totalMrrCents : 0;
-      sum.new += r.newMrrCents;
-      sum.exp += r.expansionMrrCents;
-      sum.contr += r.contractionMrrCents;
-      sum.churn += r.churnMrrCents;
-      sum.react += r.reactivationMrrCents;
-      sum.newCust += r.newCustomersCount;
-      sum.churnedCust += r.churnedCustomersCount;
-      sum.vol += ((r.voluntaryChurnRateBps ?? 0) * prior) / 10000;
-      sum.invol += ((r.involuntaryChurnRateBps ?? 0) * prior) / 10000;
-      j += 1;
-    }
-    const known = start !== null && start > 0;
-    months.push({
-      ...rowsAsc[j - 1],
-      newMrrCents: sum.new,
-      expansionMrrCents: sum.exp,
-      contractionMrrCents: sum.contr,
-      churnMrrCents: sum.churn,
-      reactivationMrrCents: sum.react,
-      newCustomersCount: sum.newCust,
-      churnedCustomersCount: sum.churnedCust,
-      voluntaryChurnRateBps: known ? bps(sum.vol, start) : null,
-      involuntaryChurnRateBps: known ? bps(sum.invol, start) : null,
-      netRevenueRetentionBps: known ? bps(start + sum.exp - sum.contr - sum.churn, start) : null,
-      grossRevenueRetentionBps: known ? bps(start - sum.contr - sum.churn, start) : null,
-    });
+    while (j < rowsAsc.length && monthOf(rowsAsc[j].snapshotDate) === key) j += 1;
+    months.push(mergeRows(rowsAsc.slice(i, j), start));
     i = j;
   }
   return months;

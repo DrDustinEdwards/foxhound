@@ -1,10 +1,18 @@
 import { and, asc, desc, eq, gt, gte, isNotNull, sql } from "drizzle-orm";
-import { customerContext, healthScoreHistory, mrrSnapshots, predictions, type Db } from "~/db";
+import {
+  accounts,
+  customerContext,
+  healthScoreHistory,
+  mrrSnapshots,
+  predictions,
+  type Db,
+} from "~/db";
 import { DAY_MS, HEALTH_SCORE_AT_RISK_THRESHOLD } from "~/lib/constants";
 import { dayKey } from "@dustinedwards/site-runtime/time";
 import type { ChurnRatePointLike } from "./churn";
 import { sampleEveryNth, type HealthDay } from "./dashboard";
 import { healthScoreBand, WATCH_CEILING, type HealthScoreBand } from "./health-band";
+import { accountProcessingEligibleCondition } from "~/lib/cron/due-steps";
 import { accountMoneyCurrency, healthBandCondition } from "./directory.server";
 
 /** Every daily snapshot; the NRR card samples it and the movement card sums it by week. */
@@ -63,6 +71,19 @@ export async function getMrrSnapshotSeries(
     perPlanBreakdown: r.perPlanBreakdown,
     currency: r.currency,
   }));
+}
+
+/** A run stamps the customers it read and, only when that was all of them, a snapshot of the same instant. Customers newer
+ *  than every snapshot mean the last run was cut short. An account the nightly run skips is not incomplete. */
+export async function isMrrIncomplete(db: Db, accountId: string): Promise<boolean> {
+  const [row] = await db
+    .select({
+      incomplete: sql<number>`max(${customerContext.lastSeenAt}) > coalesce((select max(${mrrSnapshots.snapshotDate}) from ${mrrSnapshots} where ${mrrSnapshots.accountId} = ${accountId}), 0)`,
+    })
+    .from(customerContext)
+    .innerJoin(accounts, eq(accounts.id, customerContext.accountId))
+    .where(and(eq(customerContext.accountId, accountId), accountProcessingEligibleCondition()));
+  return Boolean(row?.incomplete);
 }
 
 const HEALTH_DISTRIBUTION_DAYS = 90;

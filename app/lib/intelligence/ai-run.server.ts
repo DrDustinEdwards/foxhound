@@ -164,7 +164,7 @@ export async function runIntelligenceAiForAccount(
   const mrr = await getMrrAnalytics(db, accountId, nowMs);
 
   const result = writeIntelligenceNarrative(
-    narrativeFactsFor({ currency, mrrLatest: mrr.latest, scored }),
+    narrativeFactsFor({ currency, mrrIncomplete: mrr.incomplete, mrrLatest: mrr.latest, scored }),
   );
   await writeNarrativeReport(db, { accountId, now, result, scored });
 

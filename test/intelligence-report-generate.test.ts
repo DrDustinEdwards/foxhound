@@ -94,7 +94,7 @@ describe("generateMonthlyReport", () => {
     const { db } = await seed();
     const result = await generateMonthlyReport(ENV, db, "acc_1", "2026-10", NOW);
     const narrative =
-      "Total MRR is $5,000.00. Since the day before: $200.00 new, $50.00 expansion, $10.00 contraction, " +
+      "Total MRR is $5,000.00. This month so far: $200.00 new, $50.00 expansion, $10.00 contraction, " +
       "$30.00 churned, a net gain of $210.00. $99.00 of MRR is at risk across 1 customer. " +
       "The lowest health score is Low Co at 20/100.";
     expect(result).toEqual({ ok: true, month: "2026-10", narrative });
@@ -110,6 +110,20 @@ describe("generateMonthlyReport", () => {
     expect(cc!.aiAssessment).toBe("Health score 20/100 on $99.00 of MRR. 2 refunds on record.");
     expect(await db.select().from(aiCalls)).toHaveLength(0);
     expect(createMock).not.toHaveBeenCalled();
+  });
+
+  it("says MRR is incomplete, with no total, when the last nightly run stopped before every customer", async () => {
+    const { db } = await seed();
+    await db.update(customerContext).set({ lastSeenAt: new Date(NOW) });
+    const result = await generateMonthlyReport(ENV, db, "acc_1", "2026-10", NOW);
+    expect(result).toEqual({
+      ok: true,
+      month: "2026-10",
+      narrative:
+        "The last nightly update could not read every Stripe customer on this account, so total MRR is not up to " +
+        "date. Health scores cover only the customers it read. $99.00 of MRR is at risk across 1 customer. " +
+        "The lowest health score is Low Co at 20/100.",
+    });
   });
 
   it("allows the hourly limit of generations per account and refuses the next", async () => {

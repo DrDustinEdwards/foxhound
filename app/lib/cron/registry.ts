@@ -144,7 +144,7 @@ const intelligenceSync: CronHandler = async (env) => {
   const truncatedAccounts = results.filter((r) => r.truncated).length;
   const truncatedNote =
     truncatedAccounts > 0
-      ? `, ${truncatedAccounts} TRUNCATED (raise INTELLIGENCE_MAX_CUSTOMERS_SCANNED)`
+      ? `, ${truncatedAccounts} INCOMPLETE (customer cap or time budget reached)`
       : "";
   return {
     rowsProcessed: customersProcessed,

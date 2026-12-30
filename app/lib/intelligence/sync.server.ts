@@ -1,6 +1,6 @@
 import type Stripe from "stripe";
 import type { BatchItem } from "drizzle-orm/batch";
-import { and, eq, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
 
 import { accounts, customerContext, getDb, mrrSnapshots } from "~/db";
 import {
@@ -8,6 +8,7 @@ import {
   INTELLIGENCE_MAX_CHARGES_PER_CUSTOMER,
   INTELLIGENCE_MAX_CUSTOMERS_SCANNED,
   INTELLIGENCE_MAX_INVOICES_PER_CUSTOMER,
+  INTELLIGENCE_SYNC_BUDGET_MS,
 } from "~/lib/constants";
 import { monthKey } from "@dustinedwards/site-runtime/time";
 import { canReachConnection, reachConnection } from "~/lib/stripe/connection-client";
@@ -25,11 +26,17 @@ import {
   type RawBillingLineObservation,
 } from "./signals";
 import { accountMoneyCurrency } from "./directory.server";
-import { buildMrrSnapshotFields, type ChurnReason, type CustomerMrrPoint } from "./mrr";
+import {
+  addToSameDay,
+  buildMrrSnapshotFields,
+  type ChurnReason,
+  type CustomerMrrPoint,
+} from "./mrr";
 import {
   discountedItemCents,
   earliestScheduledChange,
   nextScheduledChange,
+  tieredCents,
   type ItemTerms,
   type ScheduledChange,
 } from "./subscription-terms";
@@ -39,6 +46,7 @@ import { stripeMs } from "~/lib/stripe/time";
 import { cached, resolveDiscounts, type StripeObjectCaches } from "./sync-stripe-cache.server";
 import { narrowSubscriptionForSync } from "./sync-narrow.server";
 import {
+  accountDeleted,
   buildCustomerContextUpsert,
   buildDeletedCustomerContextDelete,
   fetchFoxhoundHistoryByCustomer,
@@ -94,9 +102,18 @@ async function fetchCustomerStripeSnapshot(
     );
     const itemTerms: ItemTerms[] = [];
     for (const item of sub.items) {
+      let { unitAmountCents } = item;
+      if (unitAmountCents === null && active && item.quantity > 0) {
+        const price = await cached(caches.tieredPrices, item.priceId, () =>
+          stripe.prices.retrieve(item.priceId, { expand: ["tiers"] }),
+        );
+        // Failing the account's run keeps yesterday's figures; counting the price as nothing would chart a drop.
+        if (!price) throw new Error(`tiered price ${item.priceId} could not be read`);
+        unitAmountCents = tieredCents(price, item.quantity) / item.quantity;
+      }
       itemTerms.push({
         productId: item.productId,
-        unitAmountCents: item.unitAmountCents,
+        unitAmountCents: unitAmountCents ?? 0,
         quantity: item.quantity,
         discounts: await resolveDiscounts(stripe, caches.coupons, item.discounts, sub.currency),
       });
@@ -206,8 +223,9 @@ export interface AccountSyncResult {
   accountId: string;
   customersProcessed: number;
   snapshotWritten: boolean;
-  /** Hit INTELLIGENCE_MAX_CUSTOMERS_SCANNED. There is no resumption cursor and Stripe lists newest-first, so a
-   *  truncated account rescans the same customers every run; this makes that visible in cron_run_log. */
+  /** Hit INTELLIGENCE_MAX_CUSTOMERS_SCANNED or its share of the time. There is no resumption cursor and Stripe lists
+   *  newest-first, so a truncated account rescans the same customers every run; this makes that visible in
+   *  cron_run_log, and isMrrIncomplete (trends.server.ts) to the merchant. */
   truncated: boolean;
   /** The cron handler fails the run on any. */
   error: string | null;
@@ -233,6 +251,8 @@ async function runIntelligenceSyncForAccount(
   env: Env,
   accountId: string,
   nowMs: number,
+  /** Clock time the scan stops at. */
+  deadlineMs: number,
 ): Promise<AccountSyncResult> {
   const db = getDb(env);
   const connection = await findActiveConnection(db, accountId);
@@ -246,9 +266,10 @@ async function runIntelligenceSyncForAccount(
 
   const [priorSnapshotRows, priorContextRows, history] = await Promise.all([
     db
-      .select({ id: mrrSnapshots.id })
+      .select()
       .from(mrrSnapshots)
       .where(eq(mrrSnapshots.accountId, accountId))
+      .orderBy(desc(mrrSnapshots.snapshotDate))
       .limit(1),
     db
       .select({
@@ -259,7 +280,8 @@ async function runIntelligenceSyncForAccount(
       .where(eq(customerContext.accountId, accountId)),
     fetchFoxhoundHistoryByCustomer(db, accountId),
   ]);
-  const hasPriorSnapshot = priorSnapshotRows.length > 0;
+  const priorSnapshot = priorSnapshotRows[0];
+  const hasPriorSnapshot = priorSnapshot !== undefined;
   const priorByCustomer = hasPriorSnapshot
     ? new Map(priorContextRows.map((r) => [r.stripeCustomerId, r.mrrContributionCents ?? 0]))
     : null;
@@ -272,13 +294,14 @@ async function runIntelligenceSyncForAccount(
     coupons: new Map(),
     products: new Map(),
     prices: new Map(),
+    tieredPrices: new Map(),
   };
   let scanned = 0;
   let truncated = false;
 
   for await (const customer of stripe.customers.list({ limit: 100 })) {
     scanned += 1;
-    if (scanned > INTELLIGENCE_MAX_CUSTOMERS_SCANNED) {
+    if (scanned > INTELLIGENCE_MAX_CUSTOMERS_SCANNED || Date.now() > deadlineMs) {
       truncated = true;
       break;
     }
@@ -341,19 +364,24 @@ async function runIntelligenceSyncForAccount(
     };
   }
 
-  const snapshotFields = buildMrrSnapshotFields(priorByCustomer, currentPoints);
-  // One row per account per UTC day (mrr_snapshots_account_day_uq): a same-day re-sync replaces it.
+  const today = Math.floor(nowMs / DAY_MS);
+  const fresh = { snapshotDate: now, ...buildMrrSnapshotFields(priorByCustomer, currentPoints) };
+  const snapshotFields =
+    priorSnapshot && Math.floor(priorSnapshot.snapshotDate.getTime() / DAY_MS) === today
+      ? addToSameDay(priorSnapshot, fresh)
+      : fresh;
+  // One row per account per UTC day (mrr_snapshots_account_day_uq): a same-day re-sync replaces it, its movements added.
   const replaceDay = db
     .delete(mrrSnapshots)
     .where(
       and(
         eq(mrrSnapshots.accountId, accountId),
-        sql`${mrrSnapshots.snapshotDate} / ${sql.raw(String(DAY_MS))} = ${Math.floor(now.getTime() / DAY_MS)}`,
+        sql`${mrrSnapshots.snapshotDate} / ${sql.raw(String(DAY_MS))} = ${today}`,
       ),
     );
   const insertDay = db.insert(mrrSnapshots).values({
     accountId,
-    snapshotDate: now,
+    snapshotDate: snapshotFields.snapshotDate,
     currency,
     totalMrrCents: snapshotFields.totalMrrCents,
     newMrrCents: snapshotFields.newMrrCents,
@@ -373,12 +401,32 @@ async function runIntelligenceSyncForAccount(
     grossRevenueRetentionBps: snapshotFields.grossRevenueRetentionBps,
     createdAt: now,
   });
-  await db.batch([replaceDay, insertDay]);
-
-  await db
+  // Every customer was read, so one with MRR this run did not write is gone from Stripe: churned above, and only once.
+  const zeroVanished = db
+    .update(customerContext)
+    .set({
+      mrrContributionCents: 0,
+      activeSubscriptionsCount: 0,
+      scheduledChangeKind: null,
+      scheduledChangeAt: null,
+      updatedAt: now,
+    })
+    .where(
+      and(
+        eq(customerContext.accountId, accountId),
+        gt(customerContext.mrrContributionCents, 0),
+        or(isNull(customerContext.lastSeenAt), lt(customerContext.lastSeenAt, now)),
+      ),
+    );
+  const estimate = db
     .update(accounts)
     .set({ mrrEstimateCents: snapshotFields.totalMrrCents })
-    .where(eq(accounts.id, accountId));
+    .where(and(eq(accounts.id, accountId), isNull(accounts.deletedAt)));
+  // The account can be deleted while Stripe is read: the deletion's scrub is not undone.
+  const dropIfDeleted = db
+    .delete(mrrSnapshots)
+    .where(and(eq(mrrSnapshots.accountId, accountId), accountDeleted(db, accountId)));
+  await db.batch([replaceDay, insertDay, zeroVanished, estimate, dropIfDeleted]);
 
   return {
     accountId,
@@ -400,9 +448,12 @@ export async function runIntelligenceSyncForAllAccounts(
     .where(accountProcessingEligibleCondition());
 
   const results: AccountSyncResult[] = [];
-  for (const { id } of eligible) {
+  const endMs = Date.now() + INTELLIGENCE_SYNC_BUDGET_MS;
+  for (const [i, { id }] of eligible.entries()) {
+    // An equal share of what is left, so one large account does not take the time of those after it.
+    const deadlineMs = Date.now() + (endMs - Date.now()) / (eligible.length - i);
     try {
-      results.push(await runIntelligenceSyncForAccount(env, id, nowMs));
+      results.push(await runIntelligenceSyncForAccount(env, id, nowMs, deadlineMs));
     } catch (err) {
       // Stripe answers account_invalid when the account is deleted or its grant revoked
       // (docs.stripe.com/error-codes): disconnect and skip it.

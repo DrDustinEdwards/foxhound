@@ -16,6 +16,8 @@ export interface StripeObjectCaches {
   coupons: ObjectCache<Stripe.Coupon>;
   products: ObjectCache<Stripe.Product>;
   prices: ObjectCache<Stripe.Price>;
+  /** Read with their tiers. */
+  tieredPrices: ObjectCache<Stripe.Price>;
 }
 
 export function cached<T>(

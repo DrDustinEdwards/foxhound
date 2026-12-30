@@ -9,6 +9,7 @@ import {
 
 const EMPTY_FACTS: NarrativeFacts = {
   currency: "usd",
+  mrrIncomplete: false,
   totalMrrCents: 0,
   newMrrCents: 0,
   expansionMrrCents: 0,
@@ -30,7 +31,7 @@ describe("writeIntelligenceNarrative", () => {
 
   it("says when nothing moved and nobody is at risk, rather than listing zeros", () => {
     expect(writeIntelligenceNarrative({ ...EMPTY_FACTS, totalMrrCents: 100_000 }).narrative).toBe(
-      "Total MRR is $1,000.00. No MRR moved since the day before. No customer is at risk right now.",
+      "Total MRR is $1,000.00. No MRR has moved this month. No customer is at risk right now.",
     );
   });
 
@@ -53,7 +54,7 @@ describe("writeIntelligenceNarrative", () => {
       ],
     });
     expect(result.narrative).toBe(
-      "Total MRR is $1,000.00. Since the day before: $50.00 churned, a net loss of $50.00. " +
+      "Total MRR is $1,000.00. This month so far: $50.00 churned, a net loss of $50.00. " +
         "$20.00 of MRR is at risk across 1 customer. The lowest health score is cus_1 at 18/100.",
     );
     expect(result.customerAssessments).toEqual([
@@ -78,6 +79,7 @@ describe("narrativeFactsFor", () => {
     });
     const facts = narrativeFactsFor({
       currency: "usd",
+      mrrIncomplete: false,
       mrrLatest: null,
       scored: [customer("paying", 20, 5000), customer("canceled", 10, 0)],
     });

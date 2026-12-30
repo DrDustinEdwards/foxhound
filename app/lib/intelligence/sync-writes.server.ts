@@ -1,7 +1,8 @@
 import type { BatchItem } from "drizzle-orm/batch";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, exists, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 
 import {
+  accounts,
   customerContext,
   deletedCustomers,
   disputes,
@@ -124,19 +125,32 @@ export function buildCustomerContextUpsert(
     });
 }
 
-/** Run in each batch of upserts: someone the merchant deleted while the sync was reading Stripe is not written back. */
+/** True once the merchant has deleted the account. */
+export const accountDeleted = (db: Db, accountId: string) =>
+  exists(
+    db
+      .select({ one: sql`1` })
+      .from(accounts)
+      .where(and(eq(accounts.id, accountId), isNotNull(accounts.deletedAt))),
+  );
+
+/** Run in each batch of upserts: someone the merchant deleted while the sync was reading Stripe is not written back, nor
+ *  anyone once the account itself is deleted. */
 export function buildDeletedCustomerContextDelete(db: Db, accountId: string) {
   return db
     .delete(customerContext)
     .where(
       and(
         eq(customerContext.accountId, accountId),
-        inArray(
-          customerContext.stripeCustomerId,
-          db
-            .select({ id: deletedCustomers.stripeCustomerId })
-            .from(deletedCustomers)
-            .where(eq(deletedCustomers.accountId, accountId)),
+        or(
+          accountDeleted(db, accountId),
+          inArray(
+            customerContext.stripeCustomerId,
+            db
+              .select({ id: deletedCustomers.stripeCustomerId })
+              .from(deletedCustomers)
+              .where(eq(deletedCustomers.accountId, accountId)),
+          ),
         ),
       ),
     );

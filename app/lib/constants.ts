@@ -263,6 +263,9 @@ export const MIN_EXPIRED_DECLINES_FOR_CAU_ADVISORY = 3;
  * (AccountSyncResult.truncated shows it in cron_run_log).
  */
 export const INTELLIGENCE_MAX_CUSTOMERS_SCANNED = 2000;
+/** All accounts' Stripe reads in one run, inside the ten minutes its cron is given (cron/run.ts). Past an account's share
+ *  the scan stops as if it had reached the cap above, rather than being killed with nothing written. */
+export const INTELLIGENCE_SYNC_BUDGET_MS = 8 * MINUTE_MS;
 export const INTELLIGENCE_MAX_INVOICES_PER_CUSTOMER = 24;
 export const INTELLIGENCE_MAX_CHARGES_PER_CUSTOMER = 100;
 
