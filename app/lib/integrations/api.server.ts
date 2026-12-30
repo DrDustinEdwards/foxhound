@@ -13,7 +13,7 @@ import { RATE_LIMIT_MCP, RATE_LIMIT_MCP_ANON } from "~/lib/http/rate-limit-bucke
 import { customerByEmail } from "./customer.server";
 import { ENDPOINT_ERROR, readEndpoint } from "./endpoint";
 import { EVENT_TYPES, isEventType, readEventTypes } from "./events";
-import { verifyIntegrationKey } from "./keys.server";
+import { integrationKeyLive, verifyIntegrationKey } from "./keys.server";
 import { readEventData, recentSubjects } from "./payload.server";
 import { addWebhook, getIntegration, removeIntegration } from "./store.server";
 
@@ -52,6 +52,11 @@ async function createWebhook(caller: Caller, request: Request): Promise<Response
   });
   if (!added)
     return refuse(409, "This account has as many connections as it can. Remove one first.");
+  // A key revoked while this ran had its endpoints ended before this one existed.
+  if (!(await integrationKeyLive(caller.db, caller.keyId))) {
+    await removeIntegration(caller.db, caller.accountId, added.id);
+    return refuse(401, "Unknown or revoked key", { "WWW-Authenticate": "Bearer" });
+  }
   return reply({ ...added, url, events }, 201);
 }
 
