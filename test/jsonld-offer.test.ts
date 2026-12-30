@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { faqPageJsonLd, softwareApplicationJsonLd } from "~/lib/seo/jsonld";
+import { SOCIAL_LINKS, STRIPE_APP_LISTING_URL } from "~/lib/constants";
+import { faqPageJsonLd, organizationJsonLd, softwareApplicationJsonLd } from "~/lib/seo/jsonld";
 import { FAQS } from "~/lib/marketing/home-copy";
 
 // No single price is true of the application, so JSON-LD must publish none.
@@ -24,5 +25,14 @@ describe("FAQPage JSON-LD", () => {
     expect(jsonld.mainEntity.map((q) => [q.name, q.acceptedAnswer.text])).toEqual(
       FAQS.map((faq) => [faq.question, faq.answer]),
     );
+  });
+});
+
+describe("organizationJsonLd", () => {
+  it("names the Stripe listing and both social profiles as the same organization", () => {
+    expect(organizationJsonLd("https://foxhoundapp.com").sameAs).toEqual([
+      STRIPE_APP_LISTING_URL,
+      ...SOCIAL_LINKS.map((link) => link.to),
+    ]);
   });
 });
