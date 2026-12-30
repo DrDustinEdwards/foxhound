@@ -9,6 +9,13 @@ import { makeRateLimiterNamespace } from "./helpers/rate-limiter";
 
 const harness = vi.hoisted(() => ({
   calls: { signInSocial: 0, handler: 0 },
+  held: [] as string[],
+  refuseMail: false,
+}));
+vi.mock("~/lib/signup-source.server", () => ({
+  holdSignupSource: async (_env: unknown, _request: unknown, email: string) => {
+    harness.held.push(email);
+  },
 }));
 
 vi.mock("~/lib/auth", async (importOriginal) => {
@@ -27,7 +34,7 @@ vi.mock("~/lib/auth", async (importOriginal) => {
       // The sign-in link and every /api/auth POST: Better Auth's handler.
       handler: async () => {
         harness.calls.handler++;
-        return json(200, { status: true });
+        return harness.refuseMail ? json(403, { code: "DISPOSABLE" }) : json(200, { status: true });
       },
     }),
   };
@@ -144,6 +151,16 @@ describe("signup: 5 an hour per IP, through the signup action", () => {
     // The hourly window has about half an hour left.
     expect(Number(sixth.headers.get("Retry-After"))).toBeGreaterThan(60);
     expect(Number(sixth.headers.get("Retry-After"))).toBeLessThanOrEqual(1800);
+  });
+
+  it("holds a signup source only for an address the link was sent to", async () => {
+    harness.held.length = 0;
+    harness.refuseMail = true;
+    await run(signup, signupForm());
+    harness.refuseMail = false;
+    expect(harness.held).toEqual([]);
+    await run(signup, signupForm());
+    expect(harness.held).toEqual(["a@example.com"]);
   });
 
   it("a mail request posted to the code address still spends the signup budget", async () => {
