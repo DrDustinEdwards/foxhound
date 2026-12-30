@@ -161,11 +161,12 @@ export async function findLiveAttachment(
     : { status: "held_elsewhere" };
 }
 
-/** A write refused by either live-attachment index (the account-wide one, or the per-mode one that replaces it):
- *  the Stripe account went live on some Foxhound account between the check and the write. */
+/** A write refused by a live-attachment index: between the check and the write, the Stripe account went live on some
+ *  Foxhound account (the first two), or this Foxhound account took another live Stripe account. */
 export function isLiveAttachmentConflict(err: unknown): boolean {
   return (
     isConstraintOn(err, "stripe_connections.stripe_user_id") ||
-    isConstraintOn(err, "stripe_connections.stripe_user_id, stripe_connections.livemode")
+    isConstraintOn(err, "stripe_connections.stripe_user_id, stripe_connections.livemode") ||
+    isConstraintOn(err, "stripe_connections.account_id")
   );
 }

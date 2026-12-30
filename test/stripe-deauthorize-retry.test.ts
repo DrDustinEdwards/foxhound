@@ -132,6 +132,7 @@ describe("the Stripe deauthorize retry", () => {
         accountId: "acct_b",
         stripeUserId: `acct_${id}`,
         kind: "app",
+        livemode: false,
         stripeAccessToken: "sealed",
         isPrimary: false,
       });

@@ -60,6 +60,15 @@ export const failedPayments = sqliteTable(
     uniqueIndex("failed_payments_account_active_invoice_uq")
       .on(t.accountId, t.stripeInvoiceId)
       .where(sql`${t.status} = 'active'`),
+    // The same for one Stripe is still retrying, so two failures of an invoice read at once cannot leave two rows.
+    uniqueIndex("failed_payments_account_live_invoice_uq")
+      .on(t.accountId, t.stripeInvoiceId)
+      .where(sql`${t.status} in ('active', 'stripe_retrying')`),
+    // One PaymentIntent pays for one failed one-time payment. Not an invoice's: marked recovered by hand and failed
+    // again, it can be recovered twice.
+    uniqueIndex("failed_payments_account_paid_by_uq")
+      .on(t.accountId, t.processorPaymentId)
+      .where(sql`${t.status} = 'recovered' and ${t.kind} in ('checkout', 'payment')`),
   ],
 );
 

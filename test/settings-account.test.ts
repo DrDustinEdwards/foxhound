@@ -292,6 +292,7 @@ describe("account: cancel and delete", () => {
       id: "c_b",
       accountId: ACTIVE,
       stripeUserId: "acct_b",
+      livemode: false,
       isPrimary: false,
     });
   });
@@ -315,7 +316,7 @@ describe("account: cancel and delete", () => {
       }
     ).m;
 
-  it("cancel stamps the account, disconnects every live connection and moves the session", async () => {
+  it("cancel stamps the account, disconnects every connection and moves the session", async () => {
     const res = await post({ intent: "cancel-account" });
     expect(res.data).toMatchObject({ intent: "cancel-account", ok: true });
     expect(state().cancelledAt).not.toBeNull();

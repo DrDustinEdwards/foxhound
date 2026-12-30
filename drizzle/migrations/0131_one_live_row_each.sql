@@ -1,0 +1,3 @@
+CREATE UNIQUE INDEX `stripe_connections_live_account_uq` ON `stripe_connections` (`account_id`) WHERE "stripe_connections"."disconnected_at" is null and "stripe_connections"."livemode" = 1;--> statement-breakpoint
+CREATE UNIQUE INDEX `failed_payments_account_live_invoice_uq` ON `failed_payments` (`account_id`,`stripe_invoice_id`) WHERE "failed_payments"."status" in ('active', 'stripe_retrying');--> statement-breakpoint
+CREATE UNIQUE INDEX `failed_payments_account_paid_by_uq` ON `failed_payments` (`account_id`,`processor_payment_id`) WHERE "failed_payments"."status" = 'recovered' and "failed_payments"."kind" in ('checkout', 'payment');

@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { sql } from "drizzle-orm";
+import { eq, ne, sql } from "drizzle-orm";
 
-import { accounts, stripeConnections } from "~/db/schema";
+import { accounts, failedPayments, stripeConnections } from "~/db/schema";
+import { isLiveAttachmentConflict } from "~/lib/stripe/connections.server";
 
 import { createInMemoryDb, inMemoryMoneyWriter } from "./helpers/inmemory-db";
-import { addAccount } from "./helpers/seed";
+import { addAccount, addConnection, addFailedPayment } from "./helpers/seed";
 
 const harness = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("~/db", async (importOriginal) => ({
@@ -202,5 +203,65 @@ describe("a write's own key row", () => {
       });
     expect((await connect()).applied).toBe(true);
     expect((await connect()).applied).toBe(false);
+  });
+});
+
+describe("rows that two writes at once must not both leave", () => {
+  function seeded() {
+    const { db, sqlite } = createInMemoryDb();
+    addAccount(sqlite);
+    return { db, sqlite };
+  }
+  const connection = (id: string, over = {}) => ({
+    id,
+    accountId: "acct_1",
+    stripeUserId: id,
+    createdAt: new Date(),
+    ...over,
+  });
+
+  it("is one live Stripe account per account, whatever it had before or tests with", async () => {
+    const { db, sqlite } = seeded();
+    addConnection(sqlite, connection("old", { disconnectedAt: new Date() }));
+    addConnection(sqlite, connection("test", { livemode: false }));
+    addConnection(sqlite, connection("first"));
+    const refused = await db
+      .insert(stripeConnections)
+      .values(connection("second"))
+      .then(
+        () => null,
+        (err: Error) => err.cause ?? err,
+      );
+    // Read as a lost race, so the person is told the account already has one.
+    expect(isLiveAttachmentConflict(refused)).toBe(true);
+  });
+
+  it("is one open failure per invoice, while Stripe retries it too", () => {
+    const { sqlite } = seeded();
+    const failure = (id: string, status: string) =>
+      addFailedPayment(sqlite, { id, stripeInvoiceId: "in_1", status });
+    failure("ended", "failed_unrecovered");
+    failure("retrying", "stripe_retrying");
+    expect(() => failure("again", "stripe_retrying")).toThrow(/UNIQUE/);
+    expect(() => failure("started", "active")).toThrow(/UNIQUE/);
+  });
+
+  it("is one recovered one-time payment per PaymentIntent that paid", async () => {
+    const { db, sqlite } = seeded();
+    const failure = (id: string, kind: string) =>
+      addFailedPayment(sqlite, { id, stripeInvoiceId: id, kind, processorPaymentId: "pi_paid" });
+    failure("pi_1", "payment");
+    failure("pi_2", "checkout");
+    failure("in_1", "invoice");
+    const recover = (id: string) =>
+      db.update(failedPayments).set({ status: "recovered" }).where(eq(failedPayments.id, id));
+    await recover("pi_1");
+    await recover("in_1");
+    await expect(recover("pi_2")).rejects.toThrow();
+    const open = await db
+      .select({ id: failedPayments.id })
+      .from(failedPayments)
+      .where(ne(failedPayments.status, "recovered"));
+    expect(open).toEqual([{ id: "pi_2" }]);
   });
 });

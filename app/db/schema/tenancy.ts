@@ -184,6 +184,10 @@ export const stripeConnections = sqliteTable(
     uniqueIndex("stripe_connections_live_stripe_account_mode_uq")
       .on(t.stripeUserId, t.livemode)
       .where(sql`${t.disconnectedAt} is null`),
+    // One live Stripe account to a Foxhound account (planLink's rule), held when two are linked at once.
+    uniqueIndex("stripe_connections_live_account_uq")
+      .on(t.accountId)
+      .where(sql`${t.disconnectedAt} is null and ${t.livemode} = 1`),
     // One merchant per domain once its record is found, so none can send as a domain another holds. A pending claim
     // proves nothing and keeps nobody out.
     uniqueIndex("stripe_connections_sender_domain_uq")

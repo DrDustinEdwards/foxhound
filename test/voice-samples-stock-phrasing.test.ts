@@ -90,6 +90,7 @@ describe("sample emails", () => {
       ...connection,
       id: "sc_second",
       stripeUserId: "acct_1Second",
+      livemode: false,
       isPrimary: false,
     });
     addFailedPayment(sqlite, { accountId: "acct_a", stripeConnectionId: "sc_second" });
