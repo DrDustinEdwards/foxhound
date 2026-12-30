@@ -1,0 +1,1 @@
+CREATE INDEX `account_events_occurred_idx` ON `account_events` (`occurred_at`);
