@@ -32,4 +32,9 @@ describe("private pages", () => {
     );
     expect(unmarked).toEqual([]);
   });
+
+  it("the audit results, which name one merchant's Stripe account and figures, carry no beacon", async () => {
+    const { handle } = await import("~/routes/audit/results");
+    expect(handle).toMatchObject({ privatePage: true });
+  });
 });

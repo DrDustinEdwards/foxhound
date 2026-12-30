@@ -141,12 +141,14 @@ describe("stripe disconnect", () => {
     // The local write stands; only Stripe's revoke failed.
     seedConnection("c_mine", ACTIVE);
     harness.deauthorizeThrows = true;
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const res = (await post({ _action: "disconnect-stripe", connectionId: "c_mine" })) as Answer;
     expect(disconnectedAt("c_mine")).not.toBeNull();
     expect(res.init?.status ?? 200).toBe(200);
     expect(res.data.ok).toBe(true);
     expect(res.data.warning).toContain("Revoking access at Stripe did not complete");
+    // The scrubbed message, never the error itself, which can carry a query's values.
+    expect(logged.mock.calls.flat().filter((part) => part instanceof Error)).toEqual([]);
   });
 
   it("disconnecting a Stripe App install says the app is still installed at Stripe", async () => {
