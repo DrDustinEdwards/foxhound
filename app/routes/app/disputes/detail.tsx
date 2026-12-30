@@ -307,15 +307,20 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
               type="submit"
               className="cap-btn"
               data-size="sm"
-              aria-disabled={drafting ? true : undefined}
+              // A new draft replaces what is typed below, so unsaved text is saved first.
+              aria-disabled={drafting || dirty ? true : undefined}
               onClick={(e) => {
-                if (drafting) e.preventDefault();
+                if (drafting || dirty) e.preventDefault();
               }}
             >
               {drafting ? "Drafting..." : "Draft response"}
             </button>
             <span role="status" className="fh-tiny">
-              {draftError ? <Status tone="crit">{draftError}</Status> : null}
+              {dirty ? (
+                "Save your draft first."
+              ) : draftError ? (
+                <Status tone="crit">{draftError}</Status>
+              ) : null}
             </span>
           </div>
         </draftFetcher.Form>
@@ -367,7 +372,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
                     name={narrativeEditable ? "narrative" : undefined}
                     className="cap-input"
                     defaultValue={narrative}
-                    readOnly={!narrativeEditable}
+                    readOnly={!narrativeEditable || drafting}
                     rows={10}
                   />
                   {draftEditable ? saveControls : null}

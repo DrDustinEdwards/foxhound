@@ -129,6 +129,18 @@ function everyChart(): string[] {
   ];
 }
 
+it("the daily charts name the days they draw, and count Stripe's own recoveries as Stripe's", () => {
+  const all = { ...w, rangeLabel: "all time", rangeDays: 90 };
+  for (const [Chart, name] of [
+    [RecoveryRateChart, "Recovery Rate"],
+    [RevenueChart, "Recovered Revenue"],
+  ] as const) {
+    const html = renderToString(createElement(Chart, { w: all, nowMs: day(2).getTime() }));
+    expect(html).toContain(`${name} · Last 90 Days`);
+    expect(html).not.toMatch(/recovered by Foxhound/);
+  }
+});
+
 describe("chart colors", () => {
   it("chart-colors.css is colorStyles() over every chart", () => {
     const expected = `${HEADER}${colorStyles(everyChart().join("\n")).split("\n").sort().join("\n")}\n`;

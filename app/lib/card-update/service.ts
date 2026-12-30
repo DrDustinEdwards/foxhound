@@ -125,7 +125,7 @@ export async function createResubscribeSession(input: {
     [WINBACK_SEQUENCE_METADATA_KEY]: input.winBackSequenceId,
     [WINBACK_STEP_METADATA_KEY]: String(input.winBackStepNumber),
   };
-  // Clicks within one window ask Stripe for the same session, so a double click cannot open two and sell the plan twice.
+  // Clicks within one fixed window ask Stripe for the same session, so a double click opens two only across its end.
   const window = Math.ceil(Date.now() / CLICK_WINDOW_MS) * CLICK_WINDOW_MS;
   const params: Stripe.Checkout.SessionCreateParams = {
     mode: "subscription",

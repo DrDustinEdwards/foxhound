@@ -52,7 +52,7 @@ const QUICK_ANSWERS = [
   },
   {
     q: "Why Did a Sequence Stop Before All Steps Ran?",
-    a: "Sequences stop automatically when a payment recovers: the remaining steps cancel immediately. They also stop if you use Stop recovery on the payment, if the subscription is canceled, if you cancel a one-time payment, or if the decline is classified as fraud (fraud sequences have no retry steps).",
+    a: "Sequences stop automatically when a payment recovers: the remaining steps cancel immediately. They also stop if you use Stop recovery on the payment, if the subscription is canceled, or if you cancel a one-time payment. A decline classified as fraud gets emails only: its sequence has no card retries.",
   },
   {
     q: "How Do I See What Email Was Sent to a Customer?",

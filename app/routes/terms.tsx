@@ -34,7 +34,7 @@ export default function TermsPage() {
     <LegalBody>
       <LegalDoc
         title="Terms of Service"
-        updated="2026-12-27"
+        updated="2026-12-30"
         contentsLabel="Contents"
         intro={
           <section>
