@@ -29,6 +29,7 @@ export type DocBlock =
   | { kind: "steps"; items: DocRich[] }
   | { kind: "list"; items: DocRich[] }
   | { kind: "table"; label: string; columns: string[]; rows: DocRich[][] }
+  | { kind: "picture"; src: string; alt: string; width: number; height: number }
   | { kind: "widget"; name: DocWidgetName };
 
 export interface DocGuide {

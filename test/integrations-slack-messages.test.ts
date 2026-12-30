@@ -107,7 +107,7 @@ describe("a failed payment's message", () => {
       text: "$50.00 payment failed: Sam, Pro",
     });
     expect(image(sent[0]!)).toMatchObject({
-      image_url: "https://foxhoundapp.test/line/soft/PFailed-r4h-e1d-r2d-e7d.png",
+      image_url: "https://foxhoundapp.test/line/soft/PFailed-r4h-e1d-r2d-e7d.png?v=2",
       title: { text: "Soft decline: insufficient funds" },
       alt_text:
         "To come: card retry at 4 hours, email on day 1, card retry on day 2, email on day 7.",
@@ -153,9 +153,9 @@ describe("a failed payment's message", () => {
     fail();
     recovered(5 / 60);
     await deliver();
-    const path = new URL(image(sent[0]!)!.image_url!).pathname;
-    expect(path).toBe("/line/soft/PFailed-W5m-r4h-e1d-r2d-e7d.png");
-    expect(readLine("soft", path.split("/").at(-1)!)).not.toBeNull();
+    const path = image(sent[0]!)!.image_url!;
+    expect(path).toContain("/line/soft/PFailed-W5m-r4h-e1d-r2d-e7d.png?v=2");
+    expect(readLine("soft", new URL(path).pathname.split("/").at(-1)!)).not.toBeNull();
     expect(note(sent[0]!)![0]!.text).toBe("Paid after 5 minutes");
   });
 
@@ -308,10 +308,13 @@ describe("a dispute's message", () => {
       .run(Date.now() + 9 * DAY_MS, Date.now());
     await deliver();
     expect(image(sent[0]!)).toMatchObject({
-      image_url: "https://foxhoundapp.test/line/dispute/POpened-eSubmitted-eDecided.png",
+      image_url: "https://foxhoundapp.test/line/dispute/POpened-eSubmitted-eDecided.png?v=2",
       title: { text: "Product not received" },
     });
-    expect(note(sent[0]!)![0]!.text).toMatch(/^<!date\^\d+\^Respond by \{date_short_pretty\}/);
+    expect(JSON.stringify(sent[0]!.blocks![0])).toMatch(
+      /Sam\\n<!date\^\d+\^Respond by \{date_short_pretty\}/,
+    );
+    expect(note(sent[0]!)).toBeUndefined();
     sqlite.exec("UPDATE disputes SET state = 'submitted', submitted_at = 1");
     await deliver();
     sqlite.exec("UPDATE disputes SET state = 'resolved_lost'");
@@ -333,7 +336,7 @@ describe("the line's address", () => {
       { mark: "email", reached: false, label: "1d" },
     ] as const;
     const path = linePath("soft", [...stops]);
-    expect(path).toBe("/line/soft/R4h-e1d.png");
+    expect(path).toBe("/line/soft/R4h-e1d.png?v=2");
     expect(readLine("soft", "R4h-e1d.png")).toEqual({ kind: "soft", stops });
     for (const [kind, file] of [
       ["toString", "R4h-R1d.png"],

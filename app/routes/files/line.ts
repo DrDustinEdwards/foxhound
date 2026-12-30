@@ -2,7 +2,13 @@ import { shareCardResponse } from "@dustinedwards/site-runtime/share-card";
 import { drawShareCard } from "@dustinedwards/site-runtime/share-card-draw";
 
 import dmMono500 from "~/assets/fonts/dm-mono-500.bin";
-import { LINE_HEIGHT, LINE_WIDTH, lineHtml, readLine } from "~/lib/integrations/progress-line";
+import {
+  LINE_DRAWING,
+  LINE_WIDTH,
+  lineHeight,
+  lineHtml,
+  readLine,
+} from "~/lib/integrations/progress-line";
 
 import type { Route } from "./+types/line";
 
@@ -15,8 +21,8 @@ export async function loader({ params, request }: Route.LoaderArgs) {
     html: () => lineHtml(line.kind, line.stops),
     fonts: () => [{ name: "DM Mono", data: dmMono500, weight: 500, style: "normal" }],
     width: LINE_WIDTH,
-    height: LINE_HEIGHT,
-    cacheKey: `${origin}${pathname}`,
+    height: lineHeight(line.kind),
+    cacheKey: `${origin}${pathname}${LINE_DRAWING}`,
     headers: { "Cache-Control": "public, max-age=31536000, immutable" },
   });
 }
