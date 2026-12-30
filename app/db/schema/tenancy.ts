@@ -38,6 +38,8 @@ export const accounts = sqliteTable("accounts", {
   cancelledAt: ts("cancelled_at"),
   // When the owner deleted their account. The row survives, emptied of personal data, because billing joins it and its fee evidence hangs from its id; this stamp says why it is empty. Written only by app/lib/auth/delete-account.server.ts. Like cancelledAt it is NOT a billing gate: fees already earned stay owed.
   deletedAt: ts("deleted_at"),
+  // Set when the account is emptied and cleared once its evidence files are gone from R2; the nightly retention run retries while it is set.
+  evidenceCleanupPendingAt: ts("evidence_cleanup_pending_at"),
   // Foxhound's OWN Stripe account customer id for this merchant (PRICING.md rev 3: direct platform invoicing, not Connect application fees). Null until billing-setup runs; createPlatformInvoice refuses to charge without it.
   platformStripeCustomerId: text("platform_stripe_customer_id"),
   disputeProductDescription: text("dispute_product_description"),

@@ -50,6 +50,21 @@ beforeEach(() => {
 const T0 = new Date("2026-07-26T00:00:00.000Z");
 const minutesAfter = (base: Date, m: number) => new Date(base.getTime() + m * 60_000);
 
+describe("a disconnected connection", () => {
+  it("reads as having no token, though the row keeps it until Stripe confirms the revoke", async () => {
+    const db = await seed("null-token");
+    await db
+      .update(schema.stripeConnections)
+      .set({ stripeAccessToken: "iv:cipher", disconnectedAt: T0 });
+    const [row] = await queryDueRecoverySteps({} as Env, T0);
+    expect(row.connection?.stripeAccessToken).toBeNull();
+
+    await db.update(schema.stripeConnections).set({ disconnectedAt: null });
+    const [live] = await queryDueRecoverySteps({} as Env, T0);
+    expect(live.connection?.stripeAccessToken).toBe("iv:cipher");
+  });
+});
+
 describe("an unrunnable retry step gets bounded grace", () => {
   it.each(["null-token", "no-connection"] as const)(
     "reschedules with backoff instead of dying on the first tick (%s)",

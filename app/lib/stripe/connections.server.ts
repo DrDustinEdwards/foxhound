@@ -86,11 +86,16 @@ export const verifiedSender = sql<
   string | null
 >`case when ${stripeConnections.senderDomainStatus} = 'verified' then ${stripeConnections.senderAddress} end`;
 
+/** A disconnected Connect row keeps its token until Stripe confirms the revoke, so it reads as no token here. */
+export const liveAccessToken = sql<
+  string | null
+>`case when ${stripeConnections.disconnectedAt} is null then ${stripeConnections.stripeAccessToken} end`;
+
 /** What stripeForConnection needs: spread it, or nest it under a key. */
 export const connectionCredentialColumns = {
   kind: stripeConnections.kind,
   stripeUserId: stripeConnections.stripeUserId,
-  stripeAccessToken: stripeConnections.stripeAccessToken,
+  stripeAccessToken: liveAccessToken,
   livemode: stripeConnections.livemode,
 };
 

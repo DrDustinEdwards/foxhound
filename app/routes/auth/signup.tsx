@@ -3,6 +3,7 @@ import { redirect, useNavigation } from "react-router";
 
 import {
   AuthFootnote,
+  TermsFootnote,
   SIGN_IN_CODE_QUERY,
   SignInLinkForm,
   SignInLinkSent,
@@ -93,10 +94,7 @@ export default function Signup({ loaderData, actionData }: Route.ComponentProps)
             busy={busy}
             attempt={actionData}
           />
-          <AuthFootnote>
-            By continuing, you agree to the <AuthLink to="/terms">Terms of Service</AuthLink> and
-            the <AuthLink to="/privacy">Privacy Policy</AuthLink>.
-          </AuthFootnote>
+          <TermsFootnote />
         </>
       )}
 

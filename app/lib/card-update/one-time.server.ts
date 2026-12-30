@@ -13,7 +13,7 @@ import type { CardUpdateTarget, ConnectionCandidate } from "~/lib/card-update/ta
 import { KIND_CHECKOUT } from "~/lib/recovery/payment-kind";
 import { refreshPublishableKey } from "~/lib/stripe-app/tokens.server";
 import { reachConnection } from "~/lib/stripe/connection-client";
-import { senderNameOrAccountName } from "~/lib/stripe/connections.server";
+import { liveAccessToken, senderNameOrAccountName } from "~/lib/stripe/connections.server";
 import { stripeErrorSummary } from "~/lib/billing/stripe-invoice";
 import { storePayUrlOf } from "~/lib/webhooks/store-order";
 import { logEvent } from "@dustinedwards/site-runtime/log";
@@ -59,7 +59,7 @@ async function readFacts(env: Env, accountId: string, connectionId: string) {
     .select({
       merchantName: senderNameOrAccountName(stripeConnections.senderName, accounts.name),
       publishableKey: stripeConnections.stripePublishableKey,
-      stripeAccessToken: stripeConnections.stripeAccessToken,
+      stripeAccessToken: liveAccessToken,
     })
     .from(stripeConnections)
     .innerJoin(accounts, eq(accounts.id, stripeConnections.accountId))

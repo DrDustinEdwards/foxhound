@@ -6,6 +6,7 @@ import { Button } from "capsomer/react/button";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { Form } from "react-router";
 
+import { AuthLink } from "~/components/auth-link";
 import { betterAuthClient } from "~/lib/auth/client.client";
 
 import "capsomer/banner.css";
@@ -47,6 +48,16 @@ function EmailField({
 
 export function AuthFootnote({ children }: { children: ReactNode }) {
   return <p className="fh-auth-foot fh-small fh-quiet">{children}</p>;
+}
+
+/** Under every form that can make an account: /signup, and /login, which makes one for an email it has not seen. */
+export function TermsFootnote() {
+  return (
+    <AuthFootnote>
+      By continuing, you agree to the <AuthLink to="/terms">Terms of Service</AuthLink> and the{" "}
+      <AuthLink to="/privacy">Privacy Policy</AuthLink>.
+    </AuthFootnote>
+  );
 }
 
 /** The one-button confirm page: a plain form posting to this URL, token and all, and the browser follows the redirect. */

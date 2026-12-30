@@ -167,6 +167,13 @@ export function buildAccountScrubStatements(
         merchantMrrSelfReported: null,
         disputeProductDescription: null,
         disputeShipsPhysical: null,
+        // The standing approval names the owner by email and user id.
+        disputeAutoSubmit: null,
+        disputeAutoSubmitByUserId: null,
+        disputeAutoSubmitByEmail: null,
+        disputeAutoSubmitAt: null,
+        // Owed from this write, so files a failed delete leaves are retried nightly (evidence-retention.server.ts).
+        evidenceCleanupPendingAt: now,
         liveSendsEnabled: false,
         // The cancel stamp, kept if the account was already canceled so the
         // date the merchant actually canceled is not overwritten.

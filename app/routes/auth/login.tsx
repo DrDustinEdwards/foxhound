@@ -3,6 +3,7 @@ import { redirect, useNavigation } from "react-router";
 
 import {
   AuthFootnote,
+  TermsFootnote,
   PasskeyContinue,
   SignInLinkForm,
   SignInLinkSent,
@@ -87,6 +88,7 @@ export default function Login({ loaderData, actionData }: Route.ComponentProps) 
             busy={busy}
             attempt={actionData}
           />
+          <TermsFootnote />
         </>
       )}
 

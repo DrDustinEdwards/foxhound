@@ -1,0 +1,1 @@
+ALTER TABLE `accounts` ADD `evidence_cleanup_pending_at` integer;
