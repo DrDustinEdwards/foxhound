@@ -89,7 +89,7 @@ function linesOf({
   });
   const card = expiringCard && {
     title: `Card expires ${formatDate(Date.UTC(expiringCard.year, expiringCard.month - 1, 15), { style: "monthYear" })}`,
-    detail: `${humanize(expiringCard.brand ?? "card")} ${expiringCard.last4 ?? ""}`,
+    detail: [humanize(expiringCard.brand ?? "card"), expiringCard.last4].filter(Boolean).join(" "),
   };
   return [
     ...disputes.filter(dueOf).map(dispute),
