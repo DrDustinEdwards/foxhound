@@ -1,6 +1,6 @@
 import { humanizeDisputeReason, isDisputeResolved } from "~/lib/disputes/labels";
 
-import { PROGRESS, type EventType } from "./events";
+import type { EventType, PROGRESS } from "./events";
 import type { EventData, OutboundEvent } from "./payload.server";
 import type { PaymentProgress } from "./payment-progress.server";
 import { linePath, type Stop } from "./progress-line";
@@ -25,7 +25,7 @@ interface Told {
 }
 
 interface Line {
-  path: string;
+  image: string;
   words: string;
   caption: string;
 }
@@ -47,12 +47,12 @@ export const headed = (title: string, body: string, url?: string) => ({
 });
 
 /** The line's picture, then the note under it. */
-const drawn = (url: string, line: Line | null, note: string | null) => [
+const drawn = (line: Line | null, note: string | null) => [
   ...(line
     ? [
         {
           type: "image",
-          image_url: new URL(line.path, url).href,
+          image_url: line.image,
           alt_text: line.words,
           title: { type: "plain_text", text: line.caption },
         },
@@ -68,12 +68,12 @@ function progressNote({ next, note }: PaymentProgress): string | null {
 }
 
 /** The payment's line with its caption, or its caption alone where no step is planned. */
-export function progressBlocks(url: string, progress: PaymentProgress) {
+export function progressBlocks(progress: PaymentProgress) {
   const { caption, line } = progress;
   const note = progressNote(progress);
   return line
-    ? drawn(url, { ...line, caption }, note)
-    : drawn(url, null, [plain(caption), note].filter(Boolean).join(". "));
+    ? drawn({ ...line, caption }, note)
+    : drawn(null, [plain(caption), note].filter(Boolean).join(". "));
 }
 
 const PAYMENT_TITLES: Record<string, string> = {
@@ -111,7 +111,7 @@ function disputeLine(data: EventData): Line | null {
     end,
   ];
   return {
-    path: linePath("dispute", stops),
+    image: new URL(linePath("dispute", stops), data.url).href,
     words: `Done: ${stops
       .filter((stop) => stop.reached)
       .map((stop) => stop.label.toLowerCase())
@@ -135,7 +135,6 @@ function tell(data: EventData, progress: PaymentProgress | null): Told {
     .filter((fact): fact is string => typeof fact === "string" && fact !== "")
     .map(plain)
     .join(", ");
-  const { url } = data;
   switch (data.object) {
     case "payment": {
       const paid = data.recovered as { amount_text: string } | null;
@@ -146,23 +145,23 @@ function tell(data: EventData, progress: PaymentProgress | null): Told {
         title,
         who,
         note: progress && progressNote(progress),
-        detail: progress ? progressBlocks(url, progress) : [],
+        detail: progress ? progressBlocks(progress) : [],
       };
     }
     case "dispute": {
       const title = `${amount} ${DISPUTE_TITLES[String(data.status)] ?? "dispute opened"}`;
       const note = disputeNote(data);
-      return { title, who, note, detail: drawn(url, disputeLine(data), note) };
+      return { title, who, note, detail: drawn(disputeLine(data), note) };
     }
     case "card": {
       const month = String(data.expires_month).padStart(2, "0");
       const card = [data.brand ?? "Card", data.last4].filter(Boolean).join(" ");
       const note = plain(`${card}, expires ${month}/${String(data.expires_year)}`);
-      return { title: "Card about to expire", who, note, detail: drawn(url, null, note) };
+      return { title: "Card about to expire", who, note, detail: drawn(null, note) };
     }
     case "win_back": {
       const note = amount && `${amount} subscription`;
-      return { title: "Customer won back", who, note, detail: drawn(url, null, note) };
+      return { title: "Customer won back", who, note, detail: drawn(null, note) };
     }
   }
 }
@@ -174,8 +173,14 @@ export interface SlackMessage {
   reply?: string;
 }
 
-/** These start a subject's message, so one that finds a message already there has nothing to add. */
-const STARTS: (EventType | typeof PROGRESS)[] = ["payment.failed", "dispute.opened", PROGRESS];
+/** What is said under the message too, for the whole channel. The rest only redraw it: a team that is told the same bad
+ *  news twice mutes the channel. */
+const SAID: (EventType | typeof PROGRESS)[] = [
+  "payment.recovered",
+  "dispute.due_soon",
+  "dispute.won",
+  "dispute.lost",
+];
 
 /** An event as its subject's message, drawn as the subject stands now. */
 export function slackMessage(
@@ -192,10 +197,8 @@ export function slackMessage(
     // What a notification shows.
     text: [title, who].filter(Boolean).join(": "),
     blocks: [headed(title, who, data.url), ...detail],
-    reply: STARTS.includes(event.type)
-      ? undefined
-      : event.type === "dispute.due_soon" && note
-        ? note
-        : [title, note].filter(Boolean).join(". "),
+    reply: SAID.includes(event.type)
+      ? [title.replace(/ opened$/, ""), note].filter(Boolean).join(". ")
+      : undefined,
   };
 }

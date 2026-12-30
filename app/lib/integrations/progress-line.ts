@@ -12,14 +12,15 @@ export interface Stop {
   label: string;
 }
 
-/** The dark theme's colors for each decline type (marketing-looks.css), and the brand's for a dispute. */
+/** The dark theme's colors for each decline type (marketing-looks.css), and the brand's for a dispute. The gray of an
+ *  unknown one would read as a stop not reached yet, so it is the text color here. */
 const LINE_COLORS: Record<DeclineCategory | "dispute", string> = {
   soft: "#6c93ef",
   network: "#a78bfa",
   expired: "#f97316",
   fraud: "#ef4444",
   revoked: "#e879a8",
-  unknown: "#a8a49e",
+  unknown: "#f0ede8",
   dispute: "#f0b429",
 };
 export type LineKind = keyof typeof LINE_COLORS;
@@ -40,8 +41,8 @@ const STOP = /^([repwl])(\d{1,3}[hd]|Failed|Opened|Submitted|Decided|Won|Lost)$/
 const MAX_STOPS = 12;
 
 export function linePath(kind: LineKind, stops: Stop[]): string {
-  const written = stops
-    .slice(-MAX_STOPS)
+  // Where the line starts stays, however many steps there were.
+  const written = [...stops.slice(0, 1), ...stops.slice(1).slice(1 - MAX_STOPS)]
     .map(({ mark, reached, label }) => {
       const letter = LETTERS[mark];
       return `${reached ? letter.toUpperCase() : letter}${label}`;
@@ -65,16 +66,18 @@ export function readLine(kind: string, file: string): { kind: LineKind; stops: S
   return { kind: kind as LineKind, stops };
 }
 
-export const LINE_WIDTH = 1200;
-export const LINE_HEIGHT = 240;
+/** Read at a quarter of this on a phone or in a helpdesk's side panel. */
+export const LINE_WIDTH = 1280;
+export const LINE_HEIGHT = 290;
 
 const GROUND = "#111210";
 const TEXT = "#f0ede8";
 const TEXT_DIM = "#a8a49e";
 const LINE = "#4a4a45";
 const GREEN = "#22c55e";
-const MARGIN = 90;
-const Y = 85;
+const MARGIN = 110;
+const Y = 100;
+const LABEL_PX = 44;
 
 /** The picture as the share-card renderer's HTML: the drawing is one SVG, and the labels are text over it. */
 export function lineHtml(kind: LineKind, stops: Stop[]): string {
@@ -85,24 +88,26 @@ export function lineHtml(kind: LineKind, stops: Stop[]): string {
   // A line that ended unpaid stops short of its end.
   const lit = stops.map((stop) => stop.reached && stop.mark !== "lost").lastIndexOf(true);
   const track = (to: number, stroke: string) =>
-    `<path d="M${x(0)} ${Y}H${x(to)}" stroke="${stroke}" stroke-width="12"/>`;
+    `<path d="M${x(0)} ${Y}H${x(to)}" stroke="${stroke}" stroke-width="14"/>`;
   const drawn = stops.map(({ mark, reached }, index) => {
     const won = mark === "won";
     const tone = won ? GREEN : reached && mark !== "lost" ? color : LINE;
-    const radius = won ? 34 : 24;
+    const radius = won ? 44 : 32;
     const filled = won || mark === "retry" || mark === "point";
     return [
       `<circle cx="${x(index)}" cy="${Y}" r="${radius + 8}" fill="${GROUND}"/>`,
-      `<circle cx="${x(index)}" cy="${Y}" r="${radius - 5}" stroke="${tone}" stroke-width="10" fill="${filled ? tone : GROUND}"/>`,
+      `<circle cx="${x(index)}" cy="${Y}" r="${radius - 6}" stroke="${tone}" stroke-width="12" fill="${filled ? tone : GROUND}"/>`,
       won
-        ? `<path d="M${x(index) - 14} ${Y + 1}l10 10l19 -20" fill="none" stroke="${GROUND}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`
+        ? `<path d="M${x(index) - 18} ${Y + 1}l13 13l24 -26" fill="none" stroke="${GROUND}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>`
         : "",
     ].join("");
   });
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${LINE_WIDTH}" height="${LINE_HEIGHT}" viewBox="0 0 ${LINE_WIDTH} ${LINE_HEIGHT}">${track(stops.length - 1, LINE)}${lit > 0 ? track(lit, color) : ""}${drawn.join("")}</svg>`;
+  // More stops than a schedule has: a card changed on the way.
+  const size = Math.min(LABEL_PX, Math.floor(gap / 3));
   const labels = stops.map(
     ({ label }, index) =>
-      `<div style="display:flex;position:absolute;left:${x(index) - 120}px;top:155px;width:240px;justify-content:center;font-size:32px;color:${index === at ? TEXT : TEXT_DIM};">${label}</div>`,
+      `<div style="display:flex;position:absolute;left:${x(index) - 120}px;top:180px;width:240px;justify-content:center;font-size:${size}px;color:${index === at ? TEXT : TEXT_DIM};">${label}</div>`,
   );
   return `<div style="display:flex;position:relative;width:${LINE_WIDTH}px;height:${LINE_HEIGHT}px;background-color:${GROUND};font-family:'DM Mono';"><img src="data:image/svg+xml;base64,${btoa(svg)}" width="${LINE_WIDTH}" height="${LINE_HEIGHT}" style="position:absolute;left:0;top:0;"/>${labels.join("")}</div>`;
 }

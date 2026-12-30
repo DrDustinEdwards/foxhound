@@ -3,12 +3,10 @@ import { formatMoney } from "@dustinedwards/site-runtime/money";
 
 import { getDb, type Db } from "~/db";
 import { appOrigin } from "~/lib/app-origin";
-import { FAILED_PAYMENT_STATUS_ACTIVE } from "~/lib/constants";
 import { summaryFigures } from "~/lib/stripe-app/objects.server";
 
 import { customerByEmail } from "./customer.server";
 import { slackChannel, workspaceRemoved } from "./oauth.server";
-import { paymentProgress } from "./payment-progress.server";
 import { headed, plain, progressBlocks } from "./slack-message";
 import { findByExternalId } from "./store.server";
 
@@ -73,17 +71,14 @@ export async function slackCommand(env: Env, form: URLSearchParams): Promise<Res
     ]);
   if (text === "") return summary(db, channel.accountId, origin);
   if (!/^\S+@\S+$/.test(text)) return answer(HELP);
-  const { lines, payments } = await customerByEmail(db, channel.accountId, origin, text);
+  const { lines } = await customerByEmail(db, channel.accountId, origin, text);
   if (lines.length === 0)
     return answer([`Nothing for ${plain(text)}: no failed payment, dispute, or expiring card.`]);
-  // The newest payment still being recovered is shown with its line.
-  const open = payments.find(({ status }) => status === FAILED_PAYMENT_STATUS_ACTIVE);
-  const progress = open && (await paymentProgress(db, channel.accountId, open.id));
   return answer(
     lines.map(({ title, detail }) => `${plain(title)} · ${plain(detail)}`),
-    lines.flatMap(({ title, detail, url }) => [
+    lines.flatMap(({ title, detail, url, progress }) => [
       headed(plain(title), plain(detail), url),
-      ...(url && url === open?.url && progress ? progressBlocks(url, progress) : []),
+      ...(progress ? progressBlocks(progress) : []),
     ]),
   );
 }

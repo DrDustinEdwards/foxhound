@@ -44,7 +44,8 @@ const SLACK_GUIDE: Guide = {
     {
       heading: "What it posts",
       body: [
-        "One message for each failed payment or dispute, with the customer, the amount, a link to it in Foxhound, and a line of its steps. The line fills in as each card retry and email runs, and the outcome is posted under it.",
+        "One message for each failed payment or dispute, with the customer, the amount, a link to it in Foxhound, and a line of its steps. The line fills in as each card retry and email runs. A recovery, a decided dispute, and a response that is almost due are also posted under it.",
+        "When more than five payments fail within ten minutes, the rest share one message with their count and total.",
         "It also posts when a customer's card is about to expire or a canceled customer comes back.",
         {
           kind: "list",

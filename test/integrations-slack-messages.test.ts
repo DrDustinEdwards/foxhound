@@ -164,13 +164,43 @@ describe("a failed payment's message", () => {
     ran("retry_early", 4, "retry_card_declined");
     await deliver();
     expect(sent.map(({ method }) => method)).toEqual(["chat.postMessage", "chat.update"]);
-    sqlite.exec("UPDATE failed_payments SET status = 'failed_unrecovered'");
+    recovered(30);
     await deliver();
     expect(sent.at(-1)).toMatchObject({
       method: "chat.postMessage",
-      text: "$50.00 payment not recovered: Sam, Pro",
+      text: "$50.00 recovered: Sam, Pro",
     });
     expect(sent.at(-1)!.thread_ts).toBeUndefined();
+  });
+
+  it("one that ends unpaid only redraws its message", async () => {
+    fail();
+    await deliver();
+    sqlite.exec("UPDATE failed_payments SET status = 'failed_unrecovered'");
+    await deliver();
+    expect(sent.map(({ method, text }) => [method, text])).toEqual([
+      ["chat.postMessage", "$50.00 payment failed: Sam, Pro"],
+      ["chat.update", "$50.00 payment not recovered: Sam, Pro"],
+    ]);
+  });
+
+  it("many at once share one message after the first five, and one of them recovered gets its own", async () => {
+    for (let n = 1; n <= 8; n += 1)
+      addFailedPayment(sqlite, { id: `p${n}`, detectedAt: new Date() });
+    await deliver();
+    expect(sent.map(({ method, ts, text }) => [method, ts, text]).slice(5)).toEqual([
+      ["chat.postMessage", undefined, "1 more payment failed: $50.00"],
+      ["chat.update", "6.0", "2 more payments failed: $100.00"],
+      ["chat.update", "6.0", "3 more payments failed: $150.00"],
+    ]);
+    sent = [];
+    sqlite.exec(
+      "INSERT INTO recovered_payments (id, account_id, failed_payment_id, recovered_at, amount_cents, currency, recovery_method, refunded_cents) SELECT 'rp', 'acct_1', 'p8', detected_at + 1, 5000, 'usd', 'x', 0 FROM failed_payments WHERE id = 'p8'",
+    );
+    await deliver();
+    expect(sent).toMatchObject([
+      { method: "chat.postMessage", text: "$50.00 recovered: buyer@example.test" },
+    ]);
   });
 
   it("where the bot may not post, the channel's webhook does, and steps are left out", async () => {
@@ -212,11 +242,10 @@ describe("a dispute's message", () => {
     expect(sent.map(({ method, text }) => [method, text])).toEqual([
       ["chat.postMessage", "$42.00 dispute opened: Sam"],
       ["chat.update", "$42.00 dispute response submitted: Sam"],
-      ["chat.postMessage", "$42.00 dispute response submitted. Waiting for the bank's decision"],
       ["chat.update", "$42.00 dispute lost: Sam"],
       ["chat.postMessage", "$42.00 dispute lost"],
     ]);
-    expect(image(sent[3]!)!.image_url).toContain("/POpened-PSubmitted-LLost.png");
+    expect(image(sent[2]!)!.image_url).toContain("/POpened-PSubmitted-LLost.png");
   });
 });
 

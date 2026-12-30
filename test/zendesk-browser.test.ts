@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 import { ENCRYPTION } from "./helpers/integrations";
 import { makeRateLimiterNamespace } from "./helpers/rate-limiter";
-import { addAccount, addFailedPayment } from "./helpers/seed";
+import { addAccount, addFailedPayment, addStep } from "./helpers/seed";
 
 // The Zendesk app (integrations/zendesk) in a real Chromium, against the real /api/v1. Zendesk's SDK is a stand-in that
 // does what its proxy does: puts the installed key where the placeholder is.
@@ -49,6 +49,14 @@ beforeEach(async () => {
   harness.db = made.db;
   addAccount(sqlite, { id: "acct_1" });
   addFailedPayment(sqlite, { customerEmail: "ada@example.com", amountCents: 2400 });
+  for (const [type, hours] of [
+    ["retry_early", 4],
+    ["email_day1", 24],
+    ["retry_day2", 48],
+    ["email_day3", 72],
+    ["email_day7", 168],
+  ] as const)
+    addStep(sqlite, "fp_1", type, hours);
   key = await createIntegrationKey(made.db, "acct_1", "Zendesk");
   const env = { ...ENCRYPTION, RATE_LIMITER: makeRateLimiterNamespace() } as unknown as Env;
   page = await browser.newPage();
@@ -61,7 +69,9 @@ beforeEach(async () => {
             pathname.split(".").at(-1)!
           ],
         })
-      : route.fulfill({ body: SDK, contentType: "text/javascript" });
+      : pathname.startsWith("/line/")
+        ? route.fulfill({ body: "", contentType: "image/png" })
+        : route.fulfill({ body: SDK, contentType: "text/javascript" });
   });
   await page.exposeFunction("proxy", async (url: string, auth: string, secure: boolean) => {
     const response = await integrationApiReply(
@@ -80,6 +90,8 @@ const card = () => page.locator("#card");
 it("shows the requester's payments with a link to each, and follows a change of requester", async () => {
   await page.goto(`${APP}iframe.html`);
   await expect.poll(() => card().innerText()).toContain("$24.00 failed payment");
+  expect(await card().locator("img").getAttribute("src")).toContain("/line/soft/PFailed-r4h");
+  expect(await card().innerText()).toContain("Next: card retry");
   expect(await card().locator("a").getAttribute("href")).toMatch(/^https:\/\//);
   await page.evaluate(`window.requester = "new@example.com"; window.changed()`);
   await expect.poll(() => card().innerText()).toContain("No failed payment");

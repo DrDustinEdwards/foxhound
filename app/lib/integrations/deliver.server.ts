@@ -1,6 +1,6 @@
 import { fromBase64, toBase64 } from "@dustinedwards/site-runtime/encoding";
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
-import { and, asc, desc, eq, isNotNull, isNull, lte, min } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, lte, min } from "drizzle-orm";
 
 import {
   accountEvents,
@@ -12,24 +12,23 @@ import {
   type Db,
 } from "~/db";
 import { appOrigin } from "~/lib/app-origin";
-import { DAY_MS, HOUR_MS } from "~/lib/constants";
+import { DAY_MS, HOUR_MS, MINUTE_MS } from "~/lib/constants";
 import type { CronJobResult } from "~/lib/cron/run";
 import { sendRenderedTransactionalEmail } from "~/lib/email/send";
 import { renderFoxhoundAlertEmail } from "~/lib/email/templates";
 
 import { readEndpoint } from "./endpoint";
-import { PROGRESS, readStoredType } from "./events";
+import { readStoredType } from "./events";
 import { readEventData, type OutboundEvent } from "./payload.server";
-import { paymentProgress } from "./payment-progress.server";
-import { slackMessage, type SlackMessage } from "./slack-message";
+import { slackMessage } from "./slack-message";
 import { postToSlack } from "./slack-post.server";
+import { burstRef, forSlack, type ForSlack } from "./slack-subject.server";
 import { openConfig, type Integration, type IntegrationConfig } from "./store.server";
 
 // Sends what the triggers queued (event_deliveries), every minute. A delivery is claimed by moving its next try on
 // before the request goes out, so a run that dies sends it again later and never at the same time: at least once, with
 // the same webhook-id each time, as Standard Webhooks says (https://www.standardwebhooks.com).
 
-const MINUTE_MS = 60_000;
 /** The wait after each failed try. With none left the event is given up. */
 const RETRY_WAITS_MS = [
   MINUTE_MS,
@@ -94,12 +93,6 @@ interface Attempt {
   result: string;
   /** The Slack message it wrote or redrew. */
   ref?: string;
-}
-
-/** The Slack message an event becomes, and the one its subject already has. */
-interface ForSlack {
-  message: SlackMessage;
-  ref: string | null;
 }
 
 /** One try. Never throws, and says no more than the status: a body or an address could hold something private. */
@@ -182,29 +175,6 @@ async function turnOff(env: Env, db: Db, tool: Integration, gone: boolean, now: 
     logEvent("integration_off_email_failed", { integrationId: tool.id }, { level: "error" });
 }
 
-/** The event as its subject's Slack message; null for a step of a payment that has no message to redraw. */
-async function forSlack(db: Db, tool: Integration, event: OutboundEvent, subjectId: string) {
-  const [last] = await db
-    .select({ ref: eventDeliveries.messageRef })
-    .from(accountEvents)
-    .innerJoin(eventDeliveries, eq(eventDeliveries.eventId, accountEvents.id))
-    .where(
-      and(
-        eq(accountEvents.subjectId, subjectId),
-        eq(eventDeliveries.integrationId, tool.id),
-        isNotNull(eventDeliveries.messageRef),
-      ),
-    )
-    .orderBy(desc(accountEvents.occurredAt))
-    .limit(1);
-  const ref = last?.ref ?? null;
-  if (event.type === PROGRESS && !ref) return null;
-  const progress = event.type.startsWith("payment.")
-    ? await paymentProgress(db, tool.accountId, subjectId)
-    : null;
-  return { message: slackMessage(event, progress), ref };
-}
-
 /** This tool's due events, until one fails. One that has failed goes after the rest, so an event the endpoint will not
  *  take holds up no other. */
 async function serveTool(env: Env, db: Db, tool: Integration, now: Date, timeLeft: () => boolean) {
@@ -242,7 +212,9 @@ async function serveTool(env: Env, db: Db, tool: Integration, now: Date, timeLef
       type && (await readEventData(db, tool.accountId, appOrigin(env), type, row.subjectId));
     const event = type && data && { id: row.eventId, type, occurredAt: row.occurredAt, data };
     const slack =
-      event && tool.kind === "slack" ? await forSlack(db, tool, event, row.subjectId) : undefined;
+      event && tool.kind === "slack"
+        ? await forSlack(db, tool, event, row.subjectId, appOrigin(env))
+        : undefined;
     if (!event || slack === null) {
       await db.update(eventDeliveries).set({ nextAttemptAt: null }).where(mine);
       continue;
@@ -253,7 +225,12 @@ async function serveTool(env: Env, db: Db, tool: Integration, now: Date, timeLef
       await db.batch([
         db
           .update(eventDeliveries)
-          .set({ deliveredAt: now, nextAttemptAt: null, lastResult: result, messageRef: ref })
+          .set({
+            deliveredAt: now,
+            nextAttemptAt: null,
+            lastResult: result,
+            messageRef: ref && slack?.burst ? burstRef(ref) : ref,
+          })
           .where(mine),
         db
           .update(integrations)

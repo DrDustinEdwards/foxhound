@@ -2,9 +2,12 @@ import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 
 import { expiringCardAlerts, type Db } from "~/db";
+import { FAILED_PAYMENT_STATUS_ACTIVE } from "~/lib/constants";
 import { isDisputeResolved } from "~/lib/disputes/labels";
 import { emailPanel } from "~/lib/stripe-app/objects.server";
 import type { PanelDispute, PanelRecovery } from "~/lib/stripe-app/panel-types";
+
+import { paymentProgress, type PaymentProgress } from "./payment-progress.server";
 
 /** What a helpdesk or Zapier shows about one customer, by email: their failed payments and disputes, newest first, and
  *  a card about to expire. `path`s become whole addresses. */
@@ -35,7 +38,15 @@ export async function customerByEmail(db: Db, accountId: string, origin: string,
     disputes: disputes.map(({ path, ...dispute }) => ({ ...dispute, url: `${origin}${path}` })),
     expiringCard: card ?? null,
   };
-  return { ...found, lines: linesOf(found) };
+  // The newest payment still being recovered is shown with its steps.
+  const open = found.payments.find(({ status }) => status === FAILED_PAYMENT_STATUS_ACTIVE);
+  const progress = open && (await paymentProgress(db, accountId, origin, open.id));
+  return {
+    ...found,
+    lines: linesOf(found).map((line) =>
+      progress && line.url === open.url ? { ...line, progress } : line,
+    ),
+  };
 }
 
 interface CustomerLine {
@@ -43,6 +54,7 @@ interface CustomerLine {
   detail: string;
   /** Its page in Foxhound. */
   url?: string;
+  progress?: PaymentProgress;
 }
 
 /** The same as lines a chat or an inbox can show as they are. */

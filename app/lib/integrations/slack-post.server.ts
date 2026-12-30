@@ -66,8 +66,9 @@ export async function postToSlack(
         : redrawn;
       return said.ok ? { ok: true, gone: false, result: "200", ref } : refused(said.error);
     }
-    if (!NOT_REDRAWN.includes(redrawn.error ?? "")) return refused(redrawn.error);
-    // Somebody deleted it. A step is no reason to write it again, and an outcome is.
+    if (![...NOT_REDRAWN, ...NOT_ALLOWED].includes(redrawn.error ?? ""))
+      return refused(redrawn.error);
+    // Somebody deleted it, or took the bot out. A step is no reason to write it again, and an outcome is.
     if (!reply) return { ok: true, gone: false, result: "200" };
   }
   const written = await call(token, "chat.postMessage", {

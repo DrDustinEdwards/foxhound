@@ -24,7 +24,7 @@ export interface PaymentProgress {
   /** What failed: "Soft decline: insufficient funds". */
   caption: string;
   /** Its picture and the same in words, or null when no step is planned. */
-  line: { path: string; words: string } | null;
+  line: { image: string; words: string } | null;
   /** How it ended, or why nothing is being sent. */
   note: string | null;
   next: { what: string; at: Date } | null;
@@ -47,6 +47,7 @@ const ENDED: Record<string, string> = {
 export async function paymentProgress(
   db: Db,
   accountId: string,
+  origin: string,
   id: string,
 ): Promise<PaymentProgress | null> {
   const [[payment], [paid], rows, { neverOn }] = await Promise.all([
@@ -123,7 +124,7 @@ export async function paymentProgress(
   let note = ENDED[payment.status] ?? null;
   if (paidAt)
     note = byRetry
-      ? `Paid by the ${byRetry.when.replace(/ hours?$/, " hour")} card retry`
+      ? `Paid by the ${byRetry.when.replace(/ hours?$/, "-hour")} card retry`
       : `Paid ${paidAt.label.endsWith("h") ? `after ${paidAt.words}` : `on ${paidAt.words}`}`;
 
   const list = (some: typeof steps) => some.map((step) => step.words).join(", ");
@@ -138,7 +139,10 @@ export async function paymentProgress(
     .join(" ");
   return {
     caption,
-    line: steps.length > 0 ? { path: linePath(kind, stops), words: words || caption } : null,
+    line:
+      steps.length > 0
+        ? { image: `${origin}${linePath(kind, stops)}`, words: words || caption }
+        : null,
     note,
     next: waiting[0] ? { what: waiting[0].what, at: waiting[0].at } : null,
   };

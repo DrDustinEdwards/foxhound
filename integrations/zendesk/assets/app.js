@@ -11,7 +11,7 @@
   }
 
   /** One payment, dispute, or card. Its words came from Stripe and Foxhound, so they are only ever text. */
-  function line({ title, detail, url }) {
+  function line({ title, detail, url, progress }) {
     const item = document.createElement("li");
     const name = document.createElement(url ? "a" : "span");
     name.textContent = title;
@@ -19,7 +19,22 @@
     const more = document.createElement("small");
     more.textContent = detail;
     item.append(name, more);
+    if (progress) item.append(...steps(progress));
     return item;
+  }
+
+  /** The payment's line of card retries and emails, with what comes next under it. */
+  function steps({ caption, line: drawn, note, next }) {
+    const words = document.createElement("small");
+    const day =
+      next && new Date(next.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+    words.textContent = [caption, next ? `Next: ${next.what} ${day}` : note]
+      .filter(Boolean)
+      .join(". ");
+    if (!drawn) return [words];
+    const picture = document.createElement("img");
+    Object.assign(picture, { src: drawn.image, alt: drawn.words, width: 1280, height: 290 });
+    return [picture, words];
   }
 
   /** Which lookup is the newest, so a slow answer about the last requester never replaces the next one's. */

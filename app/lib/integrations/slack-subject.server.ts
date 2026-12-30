@@ -1,0 +1,100 @@
+import { and, desc, eq, gte, isNotNull, like, not } from "drizzle-orm";
+
+import { accountEvents, eventDeliveries, failedPayments, type Db } from "~/db";
+import { MINUTE_MS } from "~/lib/constants";
+import { formatAmounts, groupSumByCurrency } from "~/lib/money/totals";
+import { openPath } from "~/lib/nav/open-path";
+
+import { PROGRESS } from "./events";
+import type { OutboundEvent } from "./payload.server";
+import { paymentProgress } from "./payment-progress.server";
+import { headed, slackMessage, type SlackMessage } from "./slack-message";
+import type { Integration } from "./store.server";
+
+/** The Slack message an event becomes, and the one it redraws. */
+export interface ForSlack {
+  message: SlackMessage;
+  ref: string | null;
+  /** One message for many payments, kept on their deliveries as BURST and its ts. */
+  burst?: boolean;
+}
+
+/** When many payments fail at once, the first few have messages and the rest share one, so an outage does not bury the
+ *  channel. One of the rest gets its own message if it is recovered. */
+const BURST_WINDOW_MS = 10 * MINUTE_MS;
+const BURST_AFTER = 5;
+const BURST = "burst:";
+export const burstRef = (ref: string) => `${BURST}${ref}`;
+
+async function inBurst(
+  db: Db,
+  tool: Integration,
+  event: OutboundEvent,
+  origin: string,
+): Promise<ForSlack | null> {
+  const recent = await db
+    .select({
+      ref: eventDeliveries.messageRef,
+      cents: failedPayments.amountCents,
+      currency: failedPayments.currency,
+    })
+    .from(accountEvents)
+    .innerJoin(eventDeliveries, eq(eventDeliveries.eventId, accountEvents.id))
+    .innerJoin(failedPayments, eq(failedPayments.id, accountEvents.subjectId))
+    .where(
+      and(
+        eq(accountEvents.accountId, tool.accountId),
+        eq(accountEvents.type, event.type),
+        gte(accountEvents.occurredAt, new Date(event.occurredAt.getTime() - BURST_WINDOW_MS)),
+        eq(eventDeliveries.integrationId, tool.id),
+        isNotNull(eventDeliveries.messageRef),
+      ),
+    )
+    .orderBy(desc(accountEvents.occurredAt));
+  const last = recent.find(({ ref }) => ref!.startsWith(BURST))?.ref ?? null;
+  if (!last && recent.length < BURST_AFTER) return null;
+  const { amount, currency } = event.data as unknown as { amount: number; currency: string };
+  const shared = [...recent.filter(({ ref }) => ref === last), { cents: amount, currency }];
+  const title = `${shared.length} more ${shared.length === 1 ? "payment" : "payments"} failed`;
+  const total = formatAmounts(groupSumByCurrency(shared));
+  const url = `${origin}${openPath(tool.accountId, "/recovery")}`;
+  return {
+    message: { text: `${title}: ${total}`, blocks: [headed(title, total, url)] },
+    ref: last && last.slice(BURST.length),
+    burst: true,
+  };
+}
+
+/** Null for a step of a payment that has no message to redraw. */
+export async function forSlack(
+  db: Db,
+  tool: Integration,
+  event: OutboundEvent,
+  subjectId: string,
+  origin: string,
+): Promise<ForSlack | null> {
+  const [last] = await db
+    .select({ ref: eventDeliveries.messageRef })
+    .from(accountEvents)
+    .innerJoin(eventDeliveries, eq(eventDeliveries.eventId, accountEvents.id))
+    .where(
+      and(
+        eq(accountEvents.subjectId, subjectId),
+        eq(eventDeliveries.integrationId, tool.id),
+        isNotNull(eventDeliveries.messageRef),
+        not(like(eventDeliveries.messageRef, `${BURST}%`)),
+      ),
+    )
+    .orderBy(desc(accountEvents.occurredAt))
+    .limit(1);
+  const ref = last?.ref ?? null;
+  if (event.type === PROGRESS && !ref) return null;
+  if (event.type === "payment.failed" && !ref) {
+    const shared = await inBurst(db, tool, event, origin);
+    if (shared) return shared;
+  }
+  const progress = event.type.startsWith("payment.")
+    ? await paymentProgress(db, tool.accountId, origin, subjectId)
+    : null;
+  return { message: slackMessage(event, progress), ref };
+}
