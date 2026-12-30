@@ -50,6 +50,7 @@ vi.mock("~/lib/stripe/client", () => ({
 
 const { runAccountBilling } = await import("~/lib/billing/run");
 const { priceUnpricedDisputeFees } = await import("~/lib/disputes/fee-pricing.server");
+const { getUnpricedBillableWins } = await import("~/db/billable");
 
 const ACCOUNT = "acct_unpriced";
 const RESOLVED = new Date("2026-09-10T12:00:00.000Z");
@@ -98,6 +99,21 @@ function disputeLines() {
 }
 
 describe("an unpriced won dispute is skipped until priced, then billed at the stored fee", () => {
+  it("the retry takes a win that never failed ahead of an older one that did", async () => {
+    sqlite
+      .prepare(
+        "INSERT INTO disputes (id, account_id, stripe_dispute_id, stripe_charge_id, amount_cents, currency, reason, status, state, submitted_at, resolved_at, created_at) VALUES ('d2', ?, 'dp_2', 'ch_2', 1000000, 'gbp', 'fraudulent', 'won', 'resolved_won', 1000, ?, 1000)",
+      )
+      .run(ACCOUNT, RESOLVED.getTime() + 1);
+    sqlite
+      .prepare(
+        "INSERT INTO dispute_approvals (id, dispute_id, account_id, evidence_version_hash, approved_at) VALUES ('a2', 'd2', ?, 'h2', 1000)",
+      )
+      .run(ACCOUNT);
+    const wins = await getUnpricedBillableWins(harness.db as never, PRICED.getTime(), 2);
+    expect(wins.map((w) => w.id)).toEqual(["d2", "d1"]);
+  });
+
   it("skips the win, retries pricing, tells the merchant, then bills exactly the stored fee", async () => {
     await runAccountBilling(env, { accountId: ACCOUNT, nowMs: OCT_RUN.getTime() });
     expect(disputeLines()).toEqual([]);
