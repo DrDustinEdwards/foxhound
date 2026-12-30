@@ -1,3 +1,5 @@
+import { formatDate } from "capsomer/behavior/time";
+
 import { getDb } from "~/db";
 import { appOrigin } from "~/lib/app-origin";
 
@@ -38,7 +40,12 @@ const recovering = ({ caption, line, note, next }: PaymentProgress) => [
     : []),
   // Intercom writes no times of its own, so the day is in UTC.
   ...(next || note
-    ? [text(next ? `Next: ${next.what} on ${next.at.toISOString().slice(0, 10)}` : note!, "muted")]
+    ? [
+        text(
+          next ? `Next: ${next.what} on ${formatDate(next.at, { style: "medium" })}` : note!,
+          "muted",
+        ),
+      ]
     : []),
 ];
 

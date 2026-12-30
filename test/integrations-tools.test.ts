@@ -398,7 +398,7 @@ describe("what a tool sends", () => {
     const shown = await ask("ada@example.com");
     expect(shown).toContain("$24.00 failed payment");
     expect(shown).toContain(`"url":"${ORIGIN}/line/soft/PFailed-r4h.png"`);
-    expect(shown).toContain("Next: card retry on 1970-01-01");
+    expect(shown).toContain("Next: card retry on Jan 1, 1970");
     expect(await ask("eve@example.com")).toContain("No failed payment");
     expect(await ask(null)).toContain("no email address");
     expect(await ask("ada@example.com", "wk_2")).toContain("not connected");

@@ -1,3 +1,5 @@
+import { humanize } from "@drdustinedwards/site-helpers/text";
+
 import { humanizeDisputeReason, isDisputeResolved } from "~/lib/disputes/labels";
 
 import type { EventType, PROGRESS } from "./events";
@@ -155,7 +157,7 @@ function tell(data: EventData, progress: PaymentProgress | null): Told {
     }
     case "card": {
       const month = String(data.expires_month).padStart(2, "0");
-      const card = [data.brand ?? "Card", data.last4].filter(Boolean).join(" ");
+      const card = [humanize(String(data.brand ?? "card")), data.last4].filter(Boolean).join(" ");
       const note = plain(`${card}, expires ${month}/${String(data.expires_year)}`);
       return { title: "Card about to expire", who, note, detail: drawn(null, note) };
     }

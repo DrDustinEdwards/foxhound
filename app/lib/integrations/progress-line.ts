@@ -82,8 +82,10 @@ const LABEL_PX = 44;
 /** The picture as the share-card renderer's HTML: the drawing is one SVG, and the labels are text over it. */
 export function lineHtml(kind: LineKind, stops: Stop[]): string {
   const color = LINE_COLORS[kind];
-  const gap = (LINE_WIDTH - 2 * MARGIN) / (stops.length - 1);
-  const x = (index: number) => Math.round(MARGIN + index * gap);
+  // "Failed" is wider than an hour or a day, so the stop after it stands further off.
+  const first = kind === "dispute" ? 1 : 1.25;
+  const gap = (LINE_WIDTH - 2 * MARGIN) / (stops.length - 2 + first);
+  const x = (index: number) => Math.round(MARGIN + (index && first + index - 1) * gap);
   const at = stops.map((stop) => stop.reached).lastIndexOf(true);
   // A line that ended unpaid stops short of its end.
   const lit = stops.map((stop) => stop.reached && stop.mark !== "lost").lastIndexOf(true);

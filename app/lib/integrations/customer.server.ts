@@ -1,9 +1,11 @@
+import { humanize } from "@drdustinedwards/site-helpers/text";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
+import { formatDate } from "capsomer/behavior/time";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 
 import { expiringCardAlerts, type Db } from "~/db";
 import { FAILED_PAYMENT_STATUS_ACTIVE } from "~/lib/constants";
-import { isDisputeResolved } from "~/lib/disputes/labels";
+import { humanizeDisputeReason, isDisputeResolved } from "~/lib/disputes/labels";
 import { emailPanel } from "~/lib/stripe-app/objects.server";
 import type { PanelDispute, PanelRecovery } from "~/lib/stripe-app/panel-types";
 
@@ -67,12 +69,12 @@ function linesOf({
   disputes: (Omit<PanelDispute, "path"> & { url: string })[];
   expiringCard: { brand: string | null; last4: string | null; month: number; year: number } | null;
 }): CustomerLine[] {
-  const day = (at: string) => at.slice(0, 10);
+  const day = (at: string) => formatDate(at, { style: "medium" });
   return [
     ...disputes.map((d) => ({
       title: `${formatMoney(d.amountCents, d.currency)} dispute: ${d.stateLabel}`,
       detail: [
-        d.reason.replaceAll("_", " "),
+        humanizeDisputeReason(d.reason),
         d.evidenceDeadline && d.state !== "submitted" && !isDisputeResolved(d.state)
           ? `respond by ${day(d.evidenceDeadline)}`
           : null,
@@ -90,7 +92,7 @@ function linesOf({
       ? [
           {
             title: "Card about to expire",
-            detail: `${expiringCard.brand ?? "Card"} ${expiringCard.last4 ?? ""} · ${String(expiringCard.month).padStart(2, "0")}/${expiringCard.year}`,
+            detail: `${humanize(expiringCard.brand ?? "card")} ${expiringCard.last4 ?? ""} · ${String(expiringCard.month).padStart(2, "0")}/${expiringCard.year}`,
           },
         ]
       : []),
