@@ -121,6 +121,31 @@ describe("webhooks", () => {
     expect((await call("GET", "account")).status).toBe(401);
   });
 
+  it("do not outlive a key revoked while one is being added, or a revoke that is asked twice", async () => {
+    // The trigger stands in for the owner pressing Revoke between the key check and the insert.
+    sqlite.exec(
+      "CREATE TRIGGER revoked_meanwhile AFTER INSERT ON integrations BEGIN UPDATE api_keys SET revoked_at = 1 WHERE id = NEW.api_key_id; END",
+    );
+    expect((await call("POST", "webhooks", { body: hook })).status).toBe(401);
+    expect(sqlite.prepare("SELECT count(*) AS n FROM integrations").get()).toEqual({ n: 0 });
+    sqlite.exec("DROP TRIGGER revoked_meanwhile");
+
+    const { id } = sqlite.prepare("SELECT id FROM api_keys WHERE label = 'Zapier'").get() as {
+      id: string;
+    };
+    sqlite
+      .prepare(
+        "INSERT INTO integrations (id, account_id, kind, label, sealed_config, api_key_id, created_at) VALUES ('left', 'acct_1', 'webhook', 'x', 'x', ?, 1)",
+      )
+      .run(id);
+    sqlite.exec(
+      "INSERT INTO account_events (id, account_id, type, subject_id, occurred_at) VALUES ('ev', 'acct_1', 'test', 's', 1); INSERT INTO event_deliveries (id, account_id, event_id, integration_id) VALUES ('del', 'acct_1', 'ev', 'left')",
+    );
+    expect(await revokeIntegrationKey(db, "acct_1", id)).toBe(true);
+    for (const table of ["integrations", "event_deliveries"])
+      expect(sqlite.prepare(`SELECT count(*) AS n FROM ${table}`).get()).toEqual({ n: 0 });
+  });
+
   it("need a public address and a known event", async () => {
     expect(
       (await call("POST", "webhooks", { body: { ...hook, url: "https://10.0.0.1/" } })).status,

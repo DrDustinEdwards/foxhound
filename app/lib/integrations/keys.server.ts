@@ -61,3 +61,13 @@ export async function verifyIntegrationKey(db: Db, presented: string, now: Date)
   await db.update(apiKeys).set({ lastUsedAt: now }).where(eq(apiKeys.id, row.keyId));
   return row;
 }
+
+/** False once the key is revoked. */
+export async function integrationKeyLive(db: Db, keyId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: apiKeys.id })
+    .from(apiKeys)
+    .where(and(eq(apiKeys.id, keyId), isNull(apiKeys.revokedAt)))
+    .limit(1);
+  return row !== undefined;
+}
