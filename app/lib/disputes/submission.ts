@@ -107,6 +107,26 @@ async function assertFilesFit(
   }
 }
 
+/** docs.stripe.com/api/disputes/update, evidence.uncategorized_text. */
+const UNCATEGORIZED_TEXT_MAX = 20_000;
+
+/** The text the dispute holds at Stripe with Foxhound's below it, since the email log and the subscription have no other
+ *  field to go in. */
+function joinUncategorizedText(
+  ours: Stripe.DisputeUpdateParams.Evidence["uncategorized_text"],
+  staged: EvidenceField[],
+): { uncategorized_text?: string } {
+  const theirs = staged.find((field) => field.fieldName === "uncategorized_text")?.fieldValue;
+  if (!ours || !theirs || theirs.includes(ours)) return {};
+  const joined = `${theirs}\n\n${ours}`;
+  if (joined.length > UNCATEGORIZED_TEXT_MAX) {
+    throw new Error(
+      `The evidence narrative in Stripe and the text Foxhound adds below it come to ${joined.length.toLocaleString("en-US")} characters, and Stripe takes ${UNCATEGORIZED_TEXT_MAX.toLocaleString("en-US")} at most. Shorten the narrative in Stripe and submit again.`,
+    );
+  }
+  return { uncategorized_text: joined };
+}
+
 async function uploadEvidenceFilesToStripe(
   stripe: Stripe,
   files: EvidenceFileUpload[],
@@ -146,8 +166,9 @@ function isRefusal(error: unknown): boolean {
   return typeof status === "number" && status >= 400 && status < 500;
 }
 
-/** Whatever the dispute already holds at Stripe stays as it is: it is read again here, because the merchant's own system
- *  may have added to it since the last webhook, and Stripe keeps every field an update does not name.
+/** Whatever the dispute already holds at Stripe stays, with Foxhound's text below any uncategorized_text: it is
+ *  read again here, because the merchant's own system may have added to it since the last webhook, and Stripe keeps
+ *  every field an update does not name.
  *
  *  `submit: true` sends to the bank at once. A submission happens once, so every file goes with it or nothing does. */
 export async function submitDisputeEvidenceWithClient(
@@ -164,6 +185,7 @@ export async function submitDisputeEvidenceWithClient(
     const names = new Set(staged.map((field) => field.fieldName));
     evidence = {
       ...Object.fromEntries(Object.entries(ctx.evidence).filter(([name]) => !names.has(name))),
+      ...joinUncategorizedText(ctx.evidence.uncategorized_text, staged),
       ...(ctx.files?.length ? await uploadEvidenceFilesToStripe(stripe, ctx.files, staged) : {}),
     } as Stripe.DisputeUpdateParams.Evidence;
   } catch (error) {

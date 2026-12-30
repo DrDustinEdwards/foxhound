@@ -74,7 +74,11 @@ describe("submitDisputeEvidenceWithClient", () => {
     });
 
     expect(update).toHaveBeenCalledWith("dp_1", {
-      evidence: { service_date: "2026-07-01", service_documentation: "file_ours" },
+      evidence: {
+        uncategorized_text: "The merchant's own\n\nFoxhound's",
+        service_date: "2026-07-01",
+        service_documentation: "file_ours",
+      },
       submit: true,
       metadata: { submitted_by: "foxhound" },
     });
@@ -92,6 +96,27 @@ describe("submitDisputeEvidenceWithClient", () => {
     } as unknown as Stripe;
     return { stripe, create, update };
   }
+  it("adds its text below what Stripe holds once, and says so when the two are too long", async () => {
+    const submit = async (theirs: string) => {
+      const { stripe, update } = disputeHolding({ uncategorized_text: theirs });
+      const result = await submitDisputeEvidenceWithClient(stripe, {
+        stripeDisputeId: "dp_1",
+        evidence: { uncategorized_text: "Subscription:\nsub_1" },
+      });
+      return { result, update };
+    };
+    const again = await submit("Theirs.\n\nSubscription:\nsub_1");
+    expect(again.update).toHaveBeenCalledWith("dp_1", expect.objectContaining({ evidence: {} }));
+
+    const long = await submit("x".repeat(19_990));
+    expect(long.update).not.toHaveBeenCalled();
+    expect(long.result).toMatchObject({
+      ok: false,
+      refused: true,
+      error: expect.stringContaining("Stripe takes 20,000 at most"),
+    });
+  });
+
   const file = (kind: "receipt" | "refund_policy") => ({
     name: kind,
     bytes: new Uint8Array([1]),

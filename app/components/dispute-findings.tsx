@@ -74,7 +74,9 @@ export function DisputeFindings({
             </dl>
           </div>
 
-          {dispute.priorChargesCount !== null && dispute.priorChargesCount > 0 ? (
+          {dispute.priorChargesCount === null ? (
+            <p className="fh-mb-4 fh-quiet">Earlier payments could not be read.</p>
+          ) : dispute.priorChargesCount > 0 ? (
             <div className="fh-dispute-group">
               <h3 className="fh-mb-3 fh-tiny fh-medium fh-soft">Prior Charge History</h3>
               <p className="fh-mb-3 fh-text">

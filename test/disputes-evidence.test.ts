@@ -225,6 +225,28 @@ describe("Draft response fills only empty fields", () => {
   });
 });
 
+describe("the earlier payments the draft is told about", () => {
+  it.each([
+    [2, "in USD, not counting any disputed or refunded in full: 2, totaling $90"],
+    [0, "in USD, not counting any disputed or refunded in full: none"],
+    [null, "Earlier payments by this customer: could not be read."],
+  ])("a count of %s", async (priorChargesCount, line) => {
+    const context = {
+      ...emptyDisputeContext("cus_1"),
+      serviceDate: new Date("2026-09-01T00:00:00.000Z"),
+      priorChargesCount,
+      priorChargesTotal: priorChargesCount && 9_000,
+    };
+    prompts.length = 0;
+    await draftDisputeEvidence(
+      { ANTHROPIC_API_KEY: "test" } as Env,
+      withStripeFacts(buildEvidenceFacts(null, []), context, "usd"),
+      METER,
+    );
+    expect(prompts[0]).toContain(line);
+  });
+});
+
 describe("the date the draft is told about", () => {
   it("is a service date, never passed off as when the subscription started", async () => {
     const context = {
