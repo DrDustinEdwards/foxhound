@@ -174,7 +174,7 @@ describe("the manual resend", () => {
     sqlite.prepare("UPDATE stripe_connections SET is_primary = 0 WHERE id = 'c_e9'").run();
     sqlite
       .prepare(
-        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, is_primary, stripe_access_token, sender_name, reply_to_email, connected_at, created_at) VALUES ('c_e9_primary', ?, 'acct_s_e9b', 1, 'cipher', 'Primary Co', 'primary@example.com', 1000, 1000)",
+        "INSERT INTO stripe_connections (id, account_id, stripe_user_id, livemode, is_primary, stripe_access_token, sender_name, reply_to_email, connected_at, created_at) VALUES ('c_e9_primary', ?, 'acct_s_e9b', 0, 1, 'cipher', 'Primary Co', 'primary@example.com', 1000, 1000)",
       )
       .run(ACCOUNT);
     await resend();

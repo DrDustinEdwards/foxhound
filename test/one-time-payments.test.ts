@@ -299,6 +299,7 @@ describe("the customer pays", () => {
       id: "conn_other",
       accountId: ACCOUNT_ID,
       stripeUserId: "acct_other",
+      livemode: false,
       stripeAccessToken: "cipher",
       connectedAt: NOW,
       createdAt: NOW,
