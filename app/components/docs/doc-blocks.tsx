@@ -107,6 +107,19 @@ function Block({ block }: { block: DocBlock }) {
         </ul>
       );
 
+    case "picture":
+      return (
+        <img
+          className="fh-doc-picture"
+          src={block.src}
+          alt={block.alt}
+          width={block.width}
+          height={block.height}
+          loading="lazy"
+          decoding="async"
+        />
+      );
+
     // Widgets have no loader: each draws a fixed picture or derives from an engine constant.
     case "widget":
       return <DocWidget name={block.name} />;

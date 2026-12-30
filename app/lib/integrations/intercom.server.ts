@@ -5,7 +5,7 @@ import { appOrigin } from "~/lib/app-origin";
 
 import { customerByEmail } from "./customer.server";
 import type { PaymentProgress } from "./payment-progress.server";
-import { LINE_HEIGHT, LINE_WIDTH } from "./progress-line";
+import { LINE_WIDTH, lineHeight } from "./progress-line";
 import { findByExternalId } from "./store.server";
 
 // The inbox card: Intercom posts the conversation a teammate has open, and draws what we answer
@@ -32,7 +32,7 @@ const recovering = ({ caption, line, note, next }: PaymentProgress) => [
           type: "image",
           url: line.image,
           width: LINE_WIDTH / 4,
-          height: Math.round(LINE_HEIGHT / 4),
+          height: Math.round(lineHeight("soft") / 4),
           align: "full_width",
           rounded: true,
         },

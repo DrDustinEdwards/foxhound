@@ -72,6 +72,15 @@
     margin-bottom: var(--space-6);
     scroll-margin-top: var(--space-9-5);
   }
+  .fh-doc-picture {
+    display: block;
+    width: 100%;
+    max-width: 40rem;
+    height: auto;
+    margin-block: var(--space-6);
+    border: var(--line-w) solid var(--line);
+    border-radius: var(--radius-m-5);
+  }
   .fh-doc-note {
     margin-block: var(--space-5);
     border-left: var(--line-w-thick) solid var(--line);

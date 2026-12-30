@@ -40,6 +40,9 @@ const MARKS = Object.fromEntries(
 const STOP = /^([repwl])(\d{1,3}[mhd]|Failed|Opened|Submitted|Decided|Won|Lost)$/i;
 const MAX_STOPS = 12;
 
+/** Goes up when the drawing changes: a picture is kept for a year under its address. */
+export const LINE_DRAWING = "?v=2";
+
 export function linePath(kind: LineKind, stops: Stop[]): string {
   // Where the line starts stays, however many steps there were.
   const written = [...stops.slice(0, 1), ...stops.slice(1).slice(1 - MAX_STOPS)]
@@ -48,7 +51,7 @@ export function linePath(kind: LineKind, stops: Stop[]): string {
       return `${reached ? letter.toUpperCase() : letter}${label}`;
     })
     .join("-");
-  return `/line/${kind}/${written}.png`;
+  return `/line/${kind}/${written}.png${LINE_DRAWING}`;
 }
 
 /** The line an address names, or null for one linePath never wrote. */
@@ -68,24 +71,36 @@ export function readLine(kind: string, file: string): { kind: LineKind; stops: S
 
 /** Read at a quarter of this on a phone or in a helpdesk's side panel. */
 export const LINE_WIDTH = 1280;
-export const LINE_HEIGHT = 290;
+/** A payment's line has a key under it: a dot is a card retry, a ring an email. A dispute's stops are named. */
+export const lineHeight = (kind: LineKind) => (kind === "dispute" ? 290 : 370);
 
 const GROUND = "#111210";
 const TEXT = "#f0ede8";
 const TEXT_DIM = "#a8a49e";
 const LINE = "#4a4a45";
 const GREEN = "#22c55e";
-const MARGIN = 110;
 const Y = 100;
 const LABEL_PX = 44;
+
+/** The home page's key, in the gray of a step to come. */
+const KEY_Y = 312;
+const key = (left: number, label: string, fill: string) => ({
+  mark: `<circle cx="${left + 13}" cy="${KEY_Y}" r="10" stroke="${LINE}" stroke-width="6" fill="${fill}"/>`,
+  label: `<div style="display:flex;position:absolute;left:${left + 44}px;top:${KEY_Y - 24}px;font-size:38px;color:${TEXT_DIM};">${label}</div>`,
+});
+const KEYS = [key(378, "Card retry", LINE), key(748, "Email", GROUND)];
 
 /** The picture as the share-card renderer's HTML: the drawing is one SVG, and the labels are text over it. */
 export function lineHtml(kind: LineKind, stops: Stop[]): string {
   const color = LINE_COLORS[kind];
+  const height = lineHeight(kind);
+  // A dispute's end labels are whole words, so its line stands further in.
+  const margin = kind === "dispute" ? 150 : 110;
+  const keys = kind === "dispute" ? [] : KEYS;
   // "Failed" is wider than an hour or a day, so the stop after it stands further off.
   const first = kind === "dispute" ? 1 : 1.25;
-  const gap = (LINE_WIDTH - 2 * MARGIN) / (stops.length - 2 + first);
-  const x = (index: number) => Math.round(MARGIN + (index && first + index - 1) * gap);
+  const gap = (LINE_WIDTH - 2 * margin) / (stops.length - 2 + first);
+  const x = (index: number) => Math.round(margin + (index && first + index - 1) * gap);
   const at = stops.map((stop) => stop.reached).lastIndexOf(true);
   // A line that ended unpaid stops short of its end.
   const lit = stops.map((stop) => stop.reached && stop.mark !== "lost").lastIndexOf(true);
@@ -104,12 +119,12 @@ export function lineHtml(kind: LineKind, stops: Stop[]): string {
         : "",
     ].join("");
   });
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${LINE_WIDTH}" height="${LINE_HEIGHT}" viewBox="0 0 ${LINE_WIDTH} ${LINE_HEIGHT}">${track(stops.length - 1, LINE)}${lit > 0 ? track(lit, color) : ""}${drawn.join("")}</svg>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${LINE_WIDTH}" height="${height}" viewBox="0 0 ${LINE_WIDTH} ${height}">${track(stops.length - 1, LINE)}${lit > 0 ? track(lit, color) : ""}${[...drawn, ...keys.map(({ mark }) => mark)].join("")}</svg>`;
   // More stops than a schedule has: a card changed on the way.
   const size = Math.min(LABEL_PX, Math.floor(gap / 3));
   const labels = stops.map(
     ({ label }, index) =>
       `<div style="display:flex;position:absolute;left:${x(index) - 120}px;top:180px;width:240px;justify-content:center;font-size:${size}px;color:${index === at ? TEXT : TEXT_DIM};">${label}</div>`,
   );
-  return `<div style="display:flex;position:relative;width:${LINE_WIDTH}px;height:${LINE_HEIGHT}px;background-color:${GROUND};font-family:'DM Mono';"><img src="data:image/svg+xml;base64,${btoa(svg)}" width="${LINE_WIDTH}" height="${LINE_HEIGHT}" style="position:absolute;left:0;top:0;"/>${labels.join("")}</div>`;
+  return `<div style="display:flex;position:relative;width:${LINE_WIDTH}px;height:${height}px;background-color:${GROUND};font-family:'DM Mono';"><img src="data:image/svg+xml;base64,${btoa(svg)}" width="${LINE_WIDTH}" height="${height}" style="position:absolute;left:0;top:0;"/>${[...labels, ...keys.map(({ label }) => label)].join("")}</div>`;
 }

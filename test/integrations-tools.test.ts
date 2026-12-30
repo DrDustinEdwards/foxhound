@@ -416,7 +416,7 @@ describe("what a tool sends", () => {
     addStep(sqlite, "fp_1", "retry_early", 4);
     const shown = await ask("ada@example.com");
     expect(shown).toContain("$24.00 failed payment");
-    expect(shown).toContain(`"url":"${ORIGIN}/line/soft/PFailed-r4h.png"`);
+    expect(shown).toContain(`"url":"${ORIGIN}/line/soft/PFailed-r4h.png?v=2"`);
     expect(shown).toContain("Next: card retry on Jan 1, 1970");
     expect(await ask("eve@example.com")).toContain("No failed payment");
     expect(await ask(null)).toContain("no email address");

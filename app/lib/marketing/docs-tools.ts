@@ -44,6 +44,13 @@ const SLACK_GUIDE: Guide = {
     {
       heading: "What it posts",
       body: [
+        {
+          kind: "picture",
+          src: "/slack-message.webp",
+          alt: "Foxhound's message in Slack for a recovered $79 payment: its line runs from Failed through a card retry and an email to a green check on day 2.",
+          width: 1326,
+          height: 790,
+        },
         "One message for each failed payment or dispute, with the customer, the amount, a link to it in Foxhound, and a line of its steps. The line fills in as each card retry and email runs. A recovery, a decided dispute, and a response that is almost due are also posted under it.",
         "When more than five payments fail within ten minutes, the rest share one message with their count and total.",
         "It also posts when a customer's card is about to expire or a canceled customer comes back.",

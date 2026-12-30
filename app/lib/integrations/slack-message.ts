@@ -22,6 +22,8 @@ function when(words: string, at: Date): string {
 interface Told {
   title: string;
   who: string;
+  /** A date to act by, under the heading. */
+  due?: string | null;
   note: string | null;
   /** What goes under the heading. */
   detail: object[];
@@ -124,9 +126,8 @@ function disputeLine(data: EventData): Line | null {
   };
 }
 
-function disputeNote(data: EventData): string | null {
-  if (isDisputeResolved(String(data.status))) return null;
-  if (data.status === "submitted") return "Waiting for the bank's decision";
+function disputeDue(data: EventData): string | null {
+  if (data.status === "submitted" || isDisputeResolved(String(data.status))) return null;
   return typeof data.respond_by === "string" ? when("Respond by", new Date(data.respond_by)) : null;
 }
 
@@ -152,8 +153,9 @@ function tell(data: EventData, progress: PaymentProgress | null): Told {
     }
     case "dispute": {
       const title = `${amount} ${DISPUTE_TITLES[String(data.status)] ?? "dispute opened"}`;
-      const note = disputeNote(data);
-      return { title, who, note, detail: drawn(disputeLine(data), note) };
+      const due = disputeDue(data);
+      const note = data.status === "submitted" ? "Waiting for the bank's decision" : null;
+      return { title, who, due, note: due ?? note, detail: drawn(disputeLine(data), note) };
     }
     case "card": {
       const month = String(data.expires_month).padStart(2, "0");
@@ -194,11 +196,11 @@ export function slackMessage(
       text: "Foxhound is connected to this channel. Type `/foxhound` to see failed payments and open disputes.",
     };
   const data = event.data as EventData;
-  const { title, who, note, detail } = tell(data, progress);
+  const { title, who, due, note, detail } = tell(data, progress);
   return {
     // What a notification shows.
     text: [title, who].filter(Boolean).join(": "),
-    blocks: [headed(title, who, data.url), ...detail],
+    blocks: [headed(title, [who, due].filter(Boolean).join("\n"), data.url), ...detail],
     reply: SAID.includes(event.type)
       ? [title.replace(/ opened$/, ""), note].filter(Boolean).join(". ")
       : undefined,
