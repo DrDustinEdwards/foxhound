@@ -7,8 +7,8 @@ import { type CurrencyAmount, groupSumByCurrency } from "~/lib/money/totals";
 /**
  * The audit's "Foxhound adds" band, which the monthly audit email reads: THIS
  * account's own recovered_payments attributed to a Foxhound action, summed per
- * currency. The BILLABLE_ATTRIBUTION_KINDS filter the billing run uses
- * (PRICING.md: "Audit lift and the invoice are the same query").
+ * currency. The BILLABLE_ATTRIBUTION_KINDS filter the billing run uses, but
+ * gross: refunded and disputed recoveries count, and the email's line says so.
  */
 export async function computeFoxhoundAddsCents(
   db: Db,

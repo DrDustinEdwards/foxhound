@@ -5,6 +5,7 @@ import { getDb, engagementEvents, recoverySteps } from "~/db";
 import { executeMoneyWrite } from "~/lib/money/execute";
 
 import {
+  CARD_UPDATE_PATH,
   CLICK_SUSPECT_HONEYPOT,
   CLICK_SUSPECT_MIN_MS,
   CLICK_SUSPECT_TOO_FAST,
@@ -23,6 +24,10 @@ import type { EngagementTokenPayload } from "./token";
 const stepsOfEmail = (stepId: string) =>
   or(eq(recoverySteps.id, stepId), eq(recoverySteps.sentWithStepId, stepId));
 
+/** The click's destination without the signed token of a pay link: whoever holds that token can open the page. */
+const PAY_LINK = new RegExp(`^(https?://[^/]+${CARD_UPDATE_PATH})/.*$`, "i");
+const withoutPayToken = (url: string) => url.replace(PAY_LINK, "$1");
+
 function buildEngagementInsert(
   db: Db,
   payload: EngagementTokenPayload,
@@ -35,7 +40,7 @@ function buildEngagementInsert(
       accountId: payload.accountId,
       recoveryStepId: payload.stepId,
       eventType,
-      targetUrl: eventType === "click" ? (payload.url ?? null) : null,
+      targetUrl: eventType === "click" && payload.url ? withoutPayToken(payload.url) : null,
       idempotencyKey: `${eventType}:${payload.stepId}`,
       occurredAt,
       createdAt: occurredAt,
@@ -153,7 +158,8 @@ export const recordClick = humanOnly(async (env, payload) => {
 });
 
 /** A fetch of the honeypot link. The click is still recorded and only marked (a suppressed click would
- *  look like no engagement and lose the evidence); it can never bill. */
+ *  look like no engagement and lose the evidence). A payment recovered after the mark never bills on it; one
+ *  already recorded keeps its attribution. */
 export async function recordHoneypot(
   env: Env,
   payload: EngagementTokenPayload,

@@ -235,7 +235,6 @@ export async function disputeDetailAction({ context, params, request }: Route.Ac
         currency: detail.dispute.currency,
         connection,
         acceptedAt: new Date(),
-        hasApproval: Boolean(detail.approval),
       });
       if (result.status === "error") {
         return data({ error: result.message, intent: "accept" as const }, { status: 400 });
