@@ -45,6 +45,7 @@ import {
   listIntegrations,
   openConfig,
   recentDeliveries,
+  RESENT,
   resendDelivery,
   revokeIntegrationKey,
   setIntegrationEvents,
@@ -114,9 +115,9 @@ export async function action({ request, context }: Route.ActionArgs) {
       : refuse(403, "That key is not on this account.");
 
   if (intent === "resend") {
-    return (await resendDelivery(db, accountId, id, new Date()))
-      ? done({ message: "It will be sent again within a minute." })
-      : refuse(409, "That connection is off. Turn it on first.");
+    const resent = await resendDelivery(db, accountId, id, new Date());
+    if (resent === "off") return refuse(409, "That connection is off. Turn it on first.");
+    return done({ message: RESENT[resent] });
   }
 
   const tool = await getIntegration(db, accountId, id);

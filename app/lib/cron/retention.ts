@@ -116,12 +116,20 @@ export const sweepAdminApiCalls = sweepOlderThan(
   adminApiCalls.createdAt,
   RETENTION_ADMIN_API_CALLS_DAYS,
 );
-export const sweepMcpCalls = sweepOlderThan(
-  mcpCalls,
-  mcpCalls.id,
-  mcpCalls.createdAt,
-  RETENTION_MCP_CALLS_DAYS,
-);
+/** A second inside the cutoff: the table's delete trigger counts its 90 days in whole seconds, and one row it still
+ *  holds would abort the night's whole delete. */
+export async function sweepMcpCalls(env: Env): Promise<CronJobResult> {
+  const cutoff = cutoffFor(RETENTION_MCP_CALLS_DAYS, Date.now() - 1000);
+  return {
+    rowsProcessed: await deleteOlderThan(
+      getDb(env),
+      mcpCalls,
+      mcpCalls.id,
+      mcpCalls.createdAt,
+      cutoff,
+    ),
+  };
+}
 export const sweepWebhookEvents = sweepOlderThan(
   webhookEvents,
   webhookEvents.id,

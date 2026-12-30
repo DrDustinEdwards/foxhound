@@ -295,14 +295,16 @@ export async function sweepMissedStripeEvents(
       result.failed += r.failed;
       if (r.overLimit) result.overLimit += 1;
       if (r.truncated) result.truncated = true;
-      await getDb(env)
-        .update(stripeConnections)
-        .set({ missedEventsSweptAt: now })
-        .where(eq(stripeConnections.id, conn.id));
     } catch {
       // Counts only: an error here can carry Stripe or token detail.
       result.accountErrors += 1;
     }
+    // Stamped whether or not Stripe could be read, so a connection that keeps failing goes to the back of the line
+    // like any other and cannot hold the front of every run.
+    await getDb(env)
+      .update(stripeConnections)
+      .set({ missedEventsSweptAt: now })
+      .where(eq(stripeConnections.id, conn.id));
   }
   return result;
 }

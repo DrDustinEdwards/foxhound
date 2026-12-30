@@ -179,6 +179,14 @@ describe("approving Foxhound in a tool", () => {
     expect(rows()).toHaveLength(1);
   });
 
+  it("at the account's limit, connects nothing and takes Foxhound back out of the workspace", async () => {
+    for (let i = 0; i < 100; i += 1) await addTool(sqlite, { id: `int_${i}` });
+    expect((await approve("slack")).outcome).toBe("full");
+    expect(rows().filter((row) => row.kind === "slack")).toEqual([]);
+    expect(sent.at(-1)!.url).toBe("https://slack.com/api/apps.uninstall");
+    expect(sent.at(-1)!.body).toContain("token=xoxb-1");
+  });
+
   it("connects nothing for a state this browser does not hold, or one from another account", async () => {
     const out = await visit("slack");
     const query = `?code=c1&state=${encodeURIComponent(out.to!.searchParams.get("state")!)}`;

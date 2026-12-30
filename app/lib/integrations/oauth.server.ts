@@ -4,6 +4,7 @@ import { and, eq, like, or } from "drizzle-orm";
 
 import { integrations, type Db } from "~/db";
 import { countRows } from "~/db/scope";
+import { isUniqueConstraintError } from "~/lib/money/serializer";
 import { encryptToken } from "~/lib/stripe/encryption";
 
 import { sendEvent } from "./deliver.server";
@@ -220,8 +221,19 @@ export async function connectTool(
       .where(and(eq(integrations.id, known.id), eq(integrations.accountId, accountId)));
   } else {
     const { events } = provider;
-    const added = await addIntegration(env, db, { accountId, kind: tool, events, ...granted });
-    if (added === null) return "full";
+    let added: string | null;
+    try {
+      added = await addIntegration(env, db, { accountId, kind: tool, events, ...granted });
+    } catch (error) {
+      // Another account connected the same channel or workspace since the read above.
+      if (isUniqueConstraintError(error)) return "taken";
+      throw error;
+    }
+    if (added === null) {
+      // Nothing was kept, so the app the owner just approved comes back out of a workspace nothing else uses.
+      await leaveWorkspace(env, db, tool, externalId.split(":")[0]!, async () => config.token!);
+      return "full";
+    }
   }
   // The channel hears that it is connected.
   if (provider.events)
@@ -261,22 +273,36 @@ export async function leaveTools(env: Env, db: Db, tools: Integration[]): Promis
       .map((tool) => [`${tool.kind}:${workspaceOf(tool)}`, tool]),
   );
   const left = await Promise.all(
-    [...workspaces.values()].map(async (tool) => {
-      const kind = tool.kind as OAuthTool;
-      try {
-        if ((await countRows(db, integrations, inWorkspace(kind, workspaceOf(tool)))) > 0)
-          return true;
-        const { token } = await openConfig(env, tool.sealedConfig);
-        await PROVIDERS[kind].uninstall(env, token!);
-        return true;
-      } catch (error) {
-        // Foxhound has already let go of it; the workspace's own settings can remove the app too.
-        logEvent("integration_uninstall_failed", { kind, error: errorMessage(error) });
-        return false;
-      }
-    }),
+    [...workspaces.values()].map((tool) =>
+      leaveWorkspace(
+        env,
+        db,
+        tool.kind as OAuthTool,
+        workspaceOf(tool),
+        async () => (await openConfig(env, tool.sealedConfig)).token!,
+      ),
+    ),
   );
   return left.every(Boolean);
+}
+
+async function leaveWorkspace(
+  env: Env,
+  db: Db,
+  kind: OAuthTool,
+  workspace: string,
+  token: () => Promise<string>,
+): Promise<boolean> {
+  try {
+    if ((await countRows(db, integrations, inWorkspace(kind, workspace))) > 0) return true;
+    await PROVIDERS[kind].uninstall(env, await token());
+    return true;
+  } catch (error) {
+    // Foxhound has already let go of it and the token is gone, so nothing tries again: the workspace's own settings
+    // remove the app, and the log names which workspace.
+    logEvent("integration_uninstall_failed", { kind, workspace, error: errorMessage(error) });
+    return false;
+  }
 }
 
 /** The tool's word that a workspace removed the app. Intercom does not sign it, and Slack can repeat it after the

@@ -254,14 +254,18 @@ it("Resend sends it again, for its own account only, and not while its connectio
   status(200);
   await deliver();
   const [{ id }] = delivery();
-  expect(await resendDelivery(db, "acct_2", id, new Date())).toBe(false);
+  expect(await resendDelivery(db, "acct_2", id, new Date())).toBe("off");
   await deliver(HOUR_MS);
   expect(fetched).toHaveBeenCalledTimes(1);
-  expect(await resendDelivery(db, "acct_1", id, new Date())).toBe(true);
+  expect(await resendDelivery(db, "acct_1", id, new Date())).toBe("queued");
+  // Asked again before that try has gone: the waiting try is left as it is, with the tries it has counted.
+  sqlite.exec("UPDATE event_deliveries SET attempts = 3");
+  expect(await resendDelivery(db, "acct_1", id, new Date())).toBe("waiting");
+  expect(sqlite.prepare("SELECT attempts FROM event_deliveries").get()).toEqual({ attempts: 3 });
   await deliver(HOUR_MS);
   expect(fetched).toHaveBeenCalledTimes(2);
   sqlite.exec("UPDATE integrations SET disabled_at = 1");
-  expect(await resendDelivery(db, "acct_1", id, new Date())).toBe(false);
+  expect(await resendDelivery(db, "acct_1", id, new Date())).toBe("off");
 });
 
 it("events and their deliveries are deleted after 30 days", async () => {

@@ -139,7 +139,16 @@ export async function setProcessingPaused(
   /** The admin's audit row, committed in the same batch as the change. */
   audit?: LogAdminActionInput,
 ): Promise<void> {
-  await withAudit(db, buildSetProcessingPaused(db, accountId, paused), audit);
+  const write = buildSetProcessingPaused(db, accountId, paused);
+  if (!audit) {
+    await write;
+    return;
+  }
+  // The record goes first and only while the flag holds the other value: asking again changes nothing and records
+  // nothing.
+  const moves = sql`exists (select 1 from ${accounts} where ${accounts.id} = ${accountId}
+    and ${accounts.processingPaused} = ${paused ? 0 : 1})`;
+  await db.batch([buildAdminAuditLogInsert(db, audit, moves).statement, write]);
 }
 
 /** Makes the brake's pause a person's, so a Release leaves the merchant paused. Nothing moves unless the brake holds it. */

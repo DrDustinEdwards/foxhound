@@ -50,6 +50,8 @@ export const accountEvents = sqliteTable(
   (t) => [
     index("account_events_account_idx").on(t.accountId, t.occurredAt),
     index("account_events_subject_idx").on(t.subjectId),
+    // The nightly retention delete finds old events by time alone.
+    index("account_events_occurred_idx").on(t.occurredAt),
   ],
 );
 
