@@ -164,6 +164,13 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (!session) throw loginRedirect(params);
 
   const db = getDb(env);
+  // The loader's budget again: checking a metadata-document client fetches its document.
+  if (
+    isMetadataDocumentClientId(params.get("client_id") ?? "") &&
+    !(await isIpWithinRateLimit(env, request, "oauth-document", RATE_LIMIT_OAUTH_DOCUMENT))
+  ) {
+    return data({ error: TOO_MANY }, { status: 429 });
+  }
   // Re-checked: no hidden input is trusted, so a tampered redirect URI is never followed.
   const check = await checkAuthorizeRequest(db, params, self);
   if (!check.ok) return data({ error: EXPIRED_REQUEST }, { status: 400 });
@@ -172,6 +179,8 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (params.get("intent") === "deny") {
     return redirect(denyRedirect(check.redirectUri, check.state, self));
   }
+  // Only the Allow button approves; a post that names no answer is not one.
+  if (params.get("intent") !== "allow") return data({ error: EXPIRED_REQUEST }, { status: 400 });
 
   const within = await isWithinRateLimit(
     env,

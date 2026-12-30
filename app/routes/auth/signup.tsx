@@ -56,7 +56,13 @@ export async function action({ request, context }: Route.ActionArgs) {
     );
   }
 
-  return answerSignInForm(env, request, await readForm(request, BODY_MAX_BYTES));
+  const form = await readForm(request, BODY_MAX_BYTES);
+  // The query only said a code was coming: a form that asks for mail instead spends the signup budget after all.
+  if (isCode && form.get("intent") !== "code") {
+    const late = await checkAuthLimit(env, request, "signup");
+    if (late) return limitedData({ sent: null, error: SIGN_UP_LIMITED, codeError: null }, late);
+  }
+  return answerSignInForm(env, request, form);
 }
 
 export default function Signup({ loaderData, actionData }: Route.ComponentProps) {
