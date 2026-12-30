@@ -1,4 +1,4 @@
-import { EVENT_LABELS } from "~/lib/integrations/events";
+import { EVENT_LABELS, offeredEvents } from "~/lib/integrations/events";
 import { LISTED } from "~/lib/integrations/listed";
 import type { DocBlock, DocGuide, DocInline } from "~/lib/marketing/docs-content";
 
@@ -44,19 +44,21 @@ const SLACK_GUIDE: Guide = {
     {
       heading: "What it posts",
       body: [
-        "A message when something happens, with the customer, the amount, and a link to it in Foxhound.",
+        "One message for each failed payment or dispute, with the customer, the amount, a link to it in Foxhound, and a line of its steps. The line fills in as each card retry and email runs. A recovery, a decided dispute, and a response that is almost due are also posted under it.",
+        "When more than five payments fail within ten minutes, the rest share one message with their count and total.",
+        "It also posts when a customer's card is about to expire or a canceled customer comes back.",
         {
           kind: "list",
-          items: Object.values(EVENT_LABELS).filter(
-            (label) => label !== EVENT_LABELS["payment.email_sent"],
-          ),
+          items: offeredEvents("slack").map((type) => EVENT_LABELS[type]),
         },
         {
           kind: "p",
           body: [
             "To change which, choose Events beside the channel in ",
             SETTINGS,
-            ". Recovery emails are there too, and are off at first.",
+            ". Foxhound can post in any public channel you choose. For a private one, invite it with ",
+            { code: "/invite @Foxhound" },
+            " so its messages can fill in.",
           ],
         },
       ],

@@ -1,10 +1,15 @@
+import { humanize } from "@drdustinedwards/site-helpers/text";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
+import { formatDate } from "capsomer/behavior/time";
 import { and, desc, eq, isNull, sql } from "drizzle-orm";
 
 import { expiringCardAlerts, type Db } from "~/db";
-import { isDisputeResolved } from "~/lib/disputes/labels";
+import { FAILED_PAYMENT_STATUS_ACTIVE } from "~/lib/constants";
+import { humanizeDisputeReason, isDisputeResolved } from "~/lib/disputes/labels";
 import { emailPanel } from "~/lib/stripe-app/objects.server";
 import type { PanelDispute, PanelRecovery } from "~/lib/stripe-app/panel-types";
+
+import { paymentProgress, type PaymentProgress } from "./payment-progress.server";
 
 /** What a helpdesk or Zapier shows about one customer, by email: their failed payments and disputes, newest first, and
  *  a card about to expire. `path`s become whole addresses. */
@@ -35,7 +40,15 @@ export async function customerByEmail(db: Db, accountId: string, origin: string,
     disputes: disputes.map(({ path, ...dispute }) => ({ ...dispute, url: `${origin}${path}` })),
     expiringCard: card ?? null,
   };
-  return { ...found, lines: linesOf(found) };
+  // The newest payment still being recovered is shown with its steps.
+  const open = found.payments.find(({ status }) => status === FAILED_PAYMENT_STATUS_ACTIVE);
+  const progress = open && (await paymentProgress(db, accountId, origin, open.id));
+  return {
+    ...found,
+    lines: linesOf(found).map((line) =>
+      progress && line.url === open.url ? { ...line, progress } : line,
+    ),
+  };
 }
 
 interface CustomerLine {
@@ -43,6 +56,7 @@ interface CustomerLine {
   detail: string;
   /** Its page in Foxhound. */
   url?: string;
+  progress?: PaymentProgress;
 }
 
 /** The same as lines a chat or an inbox can show as they are. */
@@ -55,12 +69,12 @@ function linesOf({
   disputes: (Omit<PanelDispute, "path"> & { url: string })[];
   expiringCard: { brand: string | null; last4: string | null; month: number; year: number } | null;
 }): CustomerLine[] {
-  const day = (at: string) => at.slice(0, 10);
+  const day = (at: string) => formatDate(at, { style: "medium" });
   return [
     ...disputes.map((d) => ({
       title: `${formatMoney(d.amountCents, d.currency)} dispute: ${d.stateLabel}`,
       detail: [
-        d.reason.replaceAll("_", " "),
+        humanizeDisputeReason(d.reason),
         d.evidenceDeadline && d.state !== "submitted" && !isDisputeResolved(d.state)
           ? `respond by ${day(d.evidenceDeadline)}`
           : null,
@@ -78,7 +92,7 @@ function linesOf({
       ? [
           {
             title: "Card about to expire",
-            detail: `${expiringCard.brand ?? "Card"} ${expiringCard.last4 ?? ""} · ${String(expiringCard.month).padStart(2, "0")}/${expiringCard.year}`,
+            detail: `${humanize(expiringCard.brand ?? "card")} ${expiringCard.last4 ?? ""} · ${String(expiringCard.month).padStart(2, "0")}/${expiringCard.year}`,
           },
         ]
       : []),

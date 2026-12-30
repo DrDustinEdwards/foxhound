@@ -7,8 +7,9 @@ import { countRows } from "~/db/scope";
 import { encryptToken } from "~/lib/stripe/encryption";
 
 import { sendEvent } from "./deliver.server";
-import { EVENT_TYPES, type EventType } from "./events";
+import { offeredEvents, type EventType } from "./events";
 import { LISTED } from "./listed";
+import { SLACK_ENDED } from "./slack-post.server";
 import {
   addIntegration,
   openConfig,
@@ -73,9 +74,6 @@ async function slackAnswer(method: string, form: Record<string, string>) {
   return (await response.json()) as { ok: boolean; error?: string };
 }
 
-/** What Slack says of a token whose app was removed. */
-const SLACK_ENDED = ["account_inactive", "invalid_auth", "token_revoked"];
-
 const PROVIDERS: Record<OAuthTool, Provider> = {
   // https://docs.slack.dev/authentication/installing-with-oauth
   slack: {
@@ -85,9 +83,9 @@ const PROVIDERS: Record<OAuthTool, Provider> = {
       secret: env.SLACK_CLIENT_SECRET,
     }),
     authorizeUrl: () => "https://slack.com/oauth/v2/authorize",
-    scope: "incoming-webhook,commands",
-    // Every recovery email would be a message, so those are left for the owner to turn on.
-    events: EVENT_TYPES.filter((type) => type !== "payment.email_sent"),
+    // The webhook is how the owner picks the channel; chat:write is what lets a message be redrawn there.
+    scope: "incoming-webhook,commands,chat:write,chat:write.public",
+    events: offeredEvents("slack"),
     async exchange(form) {
       const response = await post("https://slack.com/api/oauth.v2.access", form);
       const granted = (await response.json()) as {
@@ -117,7 +115,7 @@ const PROVIDERS: Record<OAuthTool, Provider> = {
         client_secret: SLACK_CLIENT_SECRET ?? "",
       });
       if (ok) return;
-      // Slack's list of errors has one for a bot's token: only the workspace can take the app out. The token still ends.
+      // A workspace can keep this to its own admins. The token still ends.
       const revoked = await slackAnswer("auth.revoke", { token });
       throw new Error(`Slack answered ${error}${revoked.ok ? "" : `, then ${revoked.error}`}`);
     },
@@ -227,7 +225,7 @@ export async function connectTool(
   }
   // The channel hears that it is connected.
   if (provider.events)
-    await sendEvent(tool, config, {
+    await sendEvent({ kind: tool, externalId }, config, {
       id: crypto.randomUUID(),
       type: "test",
       occurredAt: new Date(),

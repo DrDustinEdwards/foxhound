@@ -121,7 +121,7 @@ function seedAll() {
   };
   for (const status of ["recovered", "failed_unrecovered", "active"])
     addFailedPayment(sqlite, { id: `fp_${status}`, status, detectedAt: now() });
-  for (const state of ["resolved_won", "resolved_lost"])
+  for (const state of ["resolved_won", "resolved_lost", "pending_review"])
     run
       .insert(disputes)
       .values({
@@ -237,8 +237,8 @@ describe("Find Customer", () => {
       id: "buyer@example.test",
       recovering_payments: 1,
       recent_failed_payments: 3,
-      open_disputes: 0,
-      recent_disputes: 2,
+      open_disputes: 1,
+      recent_disputes: 3,
       card_expires: "02/2030",
     });
     expect(Object.keys(found!).sort()).toEqual(Object.keys(findCustomer.operation.sample).sort());
