@@ -11,7 +11,7 @@ import { EVIDENCE_FILE_FIELD, evidenceFileKind } from "~/lib/disputes/evidence-f
 import { evidenceNeeds } from "~/lib/disputes/evidence-needs";
 
 import { maskEmail } from "./redact";
-import { type McpTool, ToolInputError } from "./registry";
+import { type McpTool, type McpToolContext, ToolInputError } from "./registry";
 import {
   result,
   READ,
@@ -25,7 +25,7 @@ import {
 
 /** An allowlist PICK, not the row: the table holds customerIp, billingAddress, model-written text and purchase
  *  history. Only the first two are also redacted at the boundary; this projection is the ONLY cover for the rest. */
-function disputeForAgent(row: DisputeRow) {
+function disputeForAgent(ctx: McpToolContext, row: DisputeRow) {
   return {
     id: row.id,
     stripeDisputeId: row.stripeDisputeId,
@@ -49,6 +49,7 @@ function disputeForAgent(row: DisputeRow) {
     resolvedFeeCents: row.resolvedFeeCents,
     resolvedFeeCurrency: row.resolvedFeeCurrency,
     resolvedFeeError: row.resolvedFeeError,
+    url: pageUrl(ctx, `/disputes/${row.id}`),
   };
 }
 
@@ -58,7 +59,7 @@ export const LIST_DISPUTES_TOOL: McpTool = {
   name: "foxhound_list_disputes",
   title: "Disputes and auto-submit",
   description:
-    "List this account's disputes, newest first, with state, amount, evidence deadline and triage recommendation, together with the dispute settings: whether Disputes is on, whether auto-submit is on, who turned it on and when, and the rule (an unsubmitted dispute is submitted automatically when its deadline is within a day). Paginated, 25 a page: pass next_cursor back to read on. Pass dispute_id for one dispute in full: its evidence fields (names and sizes, not the text), the approval trail that says whether a person or auto-submit approved the submission, the money Stripe withdrew and reinstated, when auto-submit will act on it, missing_files (the files that most help answer this dispute reason and are not on it yet; empty once it takes no more), and url, its page in Foxhound. Read only: the merchant adds files, approves the response or accepts the dispute on that page.",
+    "List this account's disputes, newest first, with state, amount, evidence deadline, triage recommendation and url, its page in Foxhound, together with the dispute settings: whether Disputes is on, whether auto-submit is on, who turned it on and when, and the rule (an unsubmitted dispute is submitted automatically when its deadline is within a day). Paginated, 25 a page: pass next_cursor back to read on. Pass dispute_id for one dispute in full: its evidence fields (names and sizes, not the text), the approval trail that says whether a person or auto-submit approved the submission, the money Stripe withdrew and reinstated, when auto-submit will act on it, and missing_files (the files that most help answer this dispute reason and are not on it yet; empty once it takes no more). Read only: the merchant adds files, approves the response or accepts the dispute on its page.",
   inputSchema: {
     type: "object",
     additionalProperties: false,
@@ -111,7 +112,7 @@ export const LIST_DISPUTES_TOOL: McpTool = {
       );
       return {
         dispute: {
-          ...disputeForAgent(dispute),
+          ...disputeForAgent(ctx, dispute),
           // Field names and lengths only: the text can name the customer.
           evidence: evidence.map((e) => ({
             field: e.fieldName,
@@ -130,7 +131,6 @@ export const LIST_DISPUTES_TOOL: McpTool = {
           missing_files: takesFiles
             ? evidenceNeeds(dispute.reason).filter((need) => !held.has(need.kind))
             : [],
-          url: pageUrl(ctx, `/disputes/${dispute.id}`),
           auto_submit_due_at:
             autoSubmit.enabled && unsubmitted && deadline
               ? new Date(deadline.getTime() - DISPUTE_AUTO_SUBMIT_HOURS * 3_600_000)
@@ -143,7 +143,7 @@ export const LIST_DISPUTES_TOOL: McpTool = {
     const page = cursorOffset(tool, args);
     const { rows, total } = await listDisputesPage(ctx.db, ctx.accountId, page, DISPUTE_PAGE_SIZE);
     return {
-      disputes: rows.map(disputeForAgent),
+      disputes: rows.map((row) => disputeForAgent(ctx, row)),
       settings,
       auto_submit: autoSubmitState,
       total,
