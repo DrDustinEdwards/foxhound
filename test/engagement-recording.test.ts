@@ -213,6 +213,19 @@ describe("recording a click", () => {
     expect(events[0].occurredAt.getTime()).toBe(at(10).getTime());
   });
 
+  it("a pay link is stored without its signed token, and any other destination is stored whole", async () => {
+    for (const [url, stored] of [
+      ["https://foxhoundapp.test/p/signed.token-value", "https://foxhoundapp.test/p"],
+      ["https://foxhoundapp.test/p/signed.token-value?a=/p/b#c", "https://foxhoundapp.test/p"],
+      [DEST, DEST],
+    ]) {
+      const db = await seed();
+      await recordClick(ENV, { ...CLICK, url }, HUMAN);
+      const [event] = await db.select().from(engagementEvents);
+      expect(event.targetUrl).toBe(stored);
+    }
+  });
+
   it("a click on a step that does not exist is not reported recorded", async () => {
     const db = await seed();
     vi.useFakeTimers();

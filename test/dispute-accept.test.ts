@@ -20,7 +20,7 @@ vi.mock("~/lib/money/execute", async () => ({
   ),
 }));
 
-const { acceptDispute } = await import("~/lib/disputes/accept.server");
+const { ACCEPT_APPROVED_MESSAGE, acceptDispute } = await import("~/lib/disputes/accept.server");
 
 const ACCOUNT = "acct_1";
 const NOW = new Date("2026-11-10T12:00:00Z");
@@ -100,7 +100,6 @@ function input(overrides: Partial<Parameters<typeof acceptDispute>[1]> = {}) {
     currency: "usd",
     connection: oauthConnection("cipher"),
     acceptedAt: NOW,
-    hasApproval: false,
     ...overrides,
   };
 }
@@ -203,12 +202,15 @@ describe("an unknown Stripe result is never reported as a refusal", () => {
 });
 
 describe("accept is refused while an approval stands", () => {
-  it("an approved dispute (its submission in flight, rejected or unconfirmed) is not accepted, and Stripe is not called", async () => {
+  it("an approval that landed after the caller read the dispute stops the accept, and Stripe is not called", async () => {
     const { stripe, closed } = fakeStripe("ok");
-    const result = await acceptDispute(env, input({ hasApproval: true }), {
-      stripe,
-    });
-    expect(result.status).toBe("error");
+    sqlite
+      .prepare(
+        "INSERT INTO dispute_approvals (id, dispute_id, account_id, approved_by_email, evidence_version_hash, approved_at) VALUES ('ap_1', 'd1', ?, 'owner@alpha.test', 'h', 1000)",
+      )
+      .run(ACCOUNT);
+    const result = await acceptDispute(env, input(), { stripe });
+    expect(result).toEqual({ status: "error", message: ACCEPT_APPROVED_MESSAGE });
     expect(closed).toEqual([]);
     expect(dispute().state).toBe("pending_review");
   });

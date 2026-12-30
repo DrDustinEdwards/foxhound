@@ -88,13 +88,16 @@ export function buildMonthlyAuditEmail(input: MonthlyAuditEmailInput): {
         const total = formatMoney(c.cents, c.currency);
         const code = c.currency.toUpperCase();
         if (c.changeCents === null) {
-          return { type: "paragraph", text: `${total} recovered to date (${code}).` };
+          return {
+            type: "paragraph",
+            text: `${total} recovered to date, before refunds and disputes (${code}).`,
+          };
         }
         const dir = c.changeCents >= 0 ? "up" : "down";
         const change = formatMoney(Math.abs(c.changeCents), c.currency);
         return {
           type: "paragraph",
-          text: `${total} recovered to date (${code}), ${dir} ${change} since last month.`,
+          text: `${total} recovered to date, before refunds and disputes (${code}), ${dir} ${change} since last month.`,
         };
       })
     : [{ type: "paragraph", text: "No recovered payments are attributed to Foxhound yet." }];
