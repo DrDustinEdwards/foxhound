@@ -117,6 +117,8 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (form.get("intent") === "deny") {
     return redirect(backToApp(asked.returnTo, asked.state, { error: "access_denied" }));
   }
+  if (form.get("intent") !== "allow")
+    return data<View>({ ok: false, message: NOT_VALID }, { status: 400 });
   const within = await isWithinRateLimit(
     env,
     "stripe-app-authorize",

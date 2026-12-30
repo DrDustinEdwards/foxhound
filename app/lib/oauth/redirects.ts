@@ -82,5 +82,7 @@ export function isSameOriginPost(request: Request): boolean {
   const self = new URL(request.url).origin;
   const origin = request.headers.get("origin");
   const site = request.headers.get("sec-fetch-site");
+  // A browser sends at least one of the two on a form post, so neither means not a browser's own form.
+  if (!origin && !site) return false;
   return !(origin && origin !== self) && !(site && site !== "same-origin");
 }

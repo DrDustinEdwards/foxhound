@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, exists, isNull } from "drizzle-orm";
 import { safeEqual } from "@dustinedwards/site-runtime/compare";
 import { base64url, sha256, sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import type { Db } from "~/db";
@@ -114,15 +114,15 @@ async function exchangeCode(db: Db, params: URLSearchParams, now: Date): Promise
     return oauthError(400, "invalid_grant");
   }
 
-  // Claim before issuing: a concurrent redemption that loses this UPDATE is refused.
-  const claimed = await burnCode(db, row.id, now);
-  if (claimed.length === 0) return oauthError(400, "invalid_grant");
-
   const [client] = await db
     .select({ clientName: oauthClients.clientName })
     .from(oauthClients)
     .where(eq(oauthClients.id, row.clientId))
     .limit(1);
+
+  // Claim before issuing: a concurrent redemption that loses this UPDATE is refused.
+  const claimed = await burnCode(db, row.id, now);
+  if (claimed.length === 0) return oauthError(400, "invalid_grant");
 
   const access = mintMcpTokenValue();
   const refresh = `${OAUTH_REFRESH_TOKEN_PREFIX}${generateSecret()}`;
@@ -205,31 +205,46 @@ async function exchangeRefresh(db: Db, params: URLSearchParams, now: Date): Prom
 
   const access = mintMcpTokenValue();
   const nextRefresh = `${OAUTH_REFRESH_TOKEN_PREFIX}${generateSecret()}`;
-  const rotated = await db
-    .update(oauthGrants)
-    .set({
-      refreshHash: await sha256Hex(nextRefresh),
-      previousRefreshHash: presented,
-      refreshExpiresAt: plusMs(now, OAUTH_REFRESH_TOKEN_TTL_MS),
-    })
-    .where(
-      and(
-        eq(oauthGrants.id, grant.id),
-        eq(oauthGrants.refreshHash, presented),
-        isNull(oauthGrants.revokedAt),
-      ),
-    )
-    .returning({ id: oauthGrants.id });
+  const nextHash = await sha256Hex(nextRefresh);
+  // One batch: a crash between the two would leave the grant on a refresh token nobody was given.
+  const [rotated, rekeyed] = await db.batch([
+    db
+      .update(oauthGrants)
+      .set({
+        refreshHash: nextHash,
+        previousRefreshHash: presented,
+        refreshExpiresAt: plusMs(now, OAUTH_REFRESH_TOKEN_TTL_MS),
+      })
+      .where(
+        and(
+          eq(oauthGrants.id, grant.id),
+          eq(oauthGrants.refreshHash, presented),
+          isNull(oauthGrants.revokedAt),
+        ),
+      )
+      .returning({ id: oauthGrants.id }),
+    // Only the request that rotated the grant re-keys it.
+    db
+      .update(apiKeys)
+      .set({
+        keyHash: await sha256Hex(access),
+        expiresAt: plusMs(now, OAUTH_ACCESS_TOKEN_TTL_SECONDS * 1000),
+      })
+      .where(
+        and(
+          eq(apiKeys.id, key.id),
+          isNull(apiKeys.revokedAt),
+          exists(
+            db
+              .select({ id: oauthGrants.id })
+              .from(oauthGrants)
+              .where(and(eq(oauthGrants.id, grant.id), eq(oauthGrants.refreshHash, nextHash))),
+          ),
+        ),
+      )
+      .returning({ id: apiKeys.id }),
+  ]);
   if (rotated.length === 0) return oauthError(400, "invalid_grant");
-
-  const rekeyed = await db
-    .update(apiKeys)
-    .set({
-      keyHash: await sha256Hex(access),
-      expiresAt: plusMs(now, OAUTH_ACCESS_TOKEN_TTL_SECONDS * 1000),
-    })
-    .where(and(eq(apiKeys.id, key.id), isNull(apiKeys.revokedAt)))
-    .returning({ id: apiKeys.id });
   if (rekeyed.length === 0) {
     await revokeGrant(db, grant, now);
     return oauthError(400, "invalid_grant");
