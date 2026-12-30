@@ -141,15 +141,15 @@ export async function fetchDisputeContextWith(
 
   try {
     // What the customer paid before the disputed charge and kept: in its currency, so the count and the total are of the
-    // same payments, and none refunded in full or disputed. The whole history up to a cap, since long tenure is the
-    // strongest evidence; the list keeps the newest.
+    // same payments, and none still uncaptured, refunded in full or disputed. The whole history up to a cap, since long
+    // tenure is the strongest evidence; the list keeps the newest.
     const historic: Stripe.Charge[] = [];
     for await (const c of stripe.charges.list({
       customer: customerId,
       created: { lt: charge.created },
       limit: 100,
     })) {
-      const kept = c.status === "succeeded" && !c.refunded && !c.disputed;
+      const kept = c.status === "succeeded" && c.captured && !c.refunded && !c.disputed;
       if (kept && c.currency === charge.currency) historic.push(c);
       if (historic.length >= PRIOR_CHARGES_CAP) break;
     }

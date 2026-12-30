@@ -37,9 +37,9 @@ export interface EvidenceFacts {
 
 interface StripeChargeFacts {
   chargeDate: Date | null;
-  /** The customer's other successful charges, and their total in the disputed charge's currency. */
-  priorChargesCount: number;
-  priorChargesTotalCents: number;
+  /** What the customer paid before the disputed charge, in its currency, and kept. Null when it could not be read. */
+  priorChargesCount: number | null;
+  priorChargesTotalCents: number | null;
   currency: string;
   subscription: { status: string; startDate: string | null; canceledAt: string | null } | null;
   /** Stripe's card checks, as Stripe reported them: "pass", "fail", "unavailable", or null. */
@@ -172,9 +172,13 @@ function buildUserPrompt(facts: EvidenceFacts): string {
   if (s) {
     if (s.chargeDate) lines.push(`Disputed charge made: ${dayKey(s.chargeDate, "UTC")}`);
     lines.push(
-      s.priorChargesCount > 0
-        ? `Earlier successful payments by this customer in ${s.currency.toUpperCase()}: ${s.priorChargesCount}, totaling ${formatMoneyShort(s.priorChargesTotalCents, s.currency)}`
-        : `Earlier successful payments by this customer in ${s.currency.toUpperCase()}: none`,
+      s.priorChargesCount === null
+        ? "Earlier payments by this customer: could not be read. Say nothing about earlier payments."
+        : `Earlier successful payments by this customer in ${s.currency.toUpperCase()}, not counting any disputed or refunded in full: ${
+            s.priorChargesCount > 0
+              ? `${s.priorChargesCount}, totaling ${formatMoneyShort(s.priorChargesTotalCents ?? 0, s.currency)}`
+              : "none"
+          }`,
     );
     if (s.subscription) {
       const parts = [`status ${s.subscription.status}`];
