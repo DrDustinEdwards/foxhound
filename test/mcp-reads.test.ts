@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 import {
   accounts,
@@ -237,14 +237,30 @@ describe("customer names and addresses never leave", () => {
     await db
       .insert(expiringCardAlerts)
       .values([{ ...card, stripeCustomerId: "cus_old", expiresMonth: 7, expiresYear: 2026 }]);
+    // A card is good to the end of its month.
+    const [year, month] = [new Date().getUTCFullYear(), new Date().getUTCMonth() + 1];
     const old = await callTool(tokens[MINE], "foxhound_get_customer", { email: MY_EMAIL });
     expect(old.data).toMatchObject({ expiring_card: null, may_have_older: true });
     expect(old.data.payments).toHaveLength(10);
     await db
       .insert(expiringCardAlerts)
-      .values([{ ...card, stripeCustomerId: "cus_now", expiresMonth: 8, expiresYear: 2099 }]);
+      .values([{ ...card, stripeCustomerId: "cus_now", expiresMonth: month, expiresYear: year }]);
     const current = await callTool(tokens[MINE], "foxhound_get_customer", { email: MY_EMAIL });
-    expect(current.data).toMatchObject({ expiring_card: { month: 8, year: 2099 } });
+    expect(current.data).toMatchObject({ expiring_card: { month, year } });
+  });
+
+  it("a lookup that fails in the database logs no customer address", async () => {
+    const { db, tokens } = await seed();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    await db.run(sql`alter table ${disputes} rename to disputes_gone`);
+    const { isError, text } = await callTool(tokens[MINE], "foxhound_get_customer", {
+      email: MY_EMAIL,
+    });
+    expect(isError).toBe(true);
+    const lines = JSON.stringify(logged.mock.calls);
+    logged.mockRestore();
+    expect(lines).toContain("mcp tool failed");
+    expect(lines + text).not.toContain(MY_EMAIL);
   });
 
   it("the walk: masks fail closed, keeps Dates as Dates, and a cycle terminates redacted", () => {
@@ -400,6 +416,20 @@ describe("text the field walk cannot see into", () => {
     expect(await setup()).toBeNull();
     await db.update(stripeConnections).set({ disconnectedAt: NOW });
     expect(await setup()).toMatchObject({ needed: "Connect Stripe" });
+    await db.insert(billingInvoices).values({
+      id: "inv_overdue",
+      accountId: MINE,
+      currency: "usd",
+      periodStart: new Date("2026-05-01T00:00:00.000Z"),
+      periodEnd: new Date("2026-06-01T00:00:00.000Z"),
+      finalizedAt: new Date("2026-06-01T00:00:00.000Z"),
+      stripeInvoiceId: "in_overdue",
+      status: "payment_failed",
+      totalCents: 840,
+      idempotencyKey: "idem_overdue",
+      createdAt: NOW,
+    });
+    expect(await setup()).toMatchObject({ needed: "Pay the overdue Foxhound bill" });
     expect((data.overview as { narrative: string }).narrative).toBe(
       `The lowest health score is cus_${MINE} at 12/100. Reach out to cus_${MINE} this week.`,
     );
@@ -438,6 +468,18 @@ describe("dispute, invoice, win-back and report reads keep names, addresses and 
       "customer_signature",
       "uncategorized_file",
     ]);
+    // Answered in the Stripe Dashboard: Stripe takes no more, and nothing is due.
+    await db.update(disputes).set({ stripeSubmissionCount: 1 });
+    const answered = await callTool(tokens[MINE], "foxhound_list_disputes", {
+      dispute_id: `dp_${MINE}`,
+    });
+    expect(answered.data.dispute).toMatchObject({
+      submittedAt: null,
+      answeredInStripe: true,
+      missing_files: [],
+      auto_submit_due_at: null,
+    });
+    await db.update(disputes).set({ stripeSubmissionCount: 0 });
     await db.insert(disputeApprovals).values({
       id: "da_mine",
       disputeId: `dp_${MINE}`,

@@ -145,7 +145,7 @@ describe("what the log never keeps", () => {
     });
     const [row] = logRows(sqlite);
     expect(row.outcome).toBe("tool_error");
-    expect(row.error).not.toContain("wanda.lowell@example.test");
+    expect(JSON.stringify(row)).not.toContain("wanda.lowell@example.test");
     expect(row.error).toContain("w***@example.test");
   });
 });

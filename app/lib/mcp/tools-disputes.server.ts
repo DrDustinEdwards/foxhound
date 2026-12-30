@@ -23,6 +23,10 @@ import {
   pageUrl,
 } from "./tool-input";
 
+/** Stripe holds a response the merchant sent there, so submittedAt stays null. */
+const answeredInStripe = (row: DisputeRow) =>
+  row.submittedAt === null && (row.stripeSubmissionCount ?? 0) > 0;
+
 /** An allowlist PICK, not the row: the table holds customerIp, billingAddress, model-written text and purchase
  *  history. Only the first two are also redacted at the boundary; this projection is the ONLY cover for the rest. */
 function disputeForAgent(ctx: McpToolContext, row: DisputeRow) {
@@ -41,6 +45,7 @@ function disputeForAgent(ctx: McpToolContext, row: DisputeRow) {
     outcomeAmountCents: row.outcomeAmountCents,
     evidenceDeadline: row.evidenceDeadline,
     submittedAt: row.submittedAt,
+    answeredInStripe: answeredInStripe(row),
     resolvedAt: row.resolvedAt,
     createdAt: row.createdAt,
     smartDisputesStatus: row.smartDisputesStatus,
@@ -59,7 +64,7 @@ export const LIST_DISPUTES_TOOL: McpTool = {
   name: "foxhound_list_disputes",
   title: "Disputes and auto-submit",
   description:
-    "List this account's disputes, newest first, with state, amount, evidence deadline, triage recommendation and url, its page in Foxhound, together with the dispute settings: whether Disputes is on, whether auto-submit is on, who turned it on and when, and the rule (an unsubmitted dispute is submitted automatically when its deadline is within a day). Paginated, 25 a page: pass next_cursor back to read on. Pass dispute_id for one dispute in full: its evidence fields (names and sizes, not the text), the approval trail that says whether a person or auto-submit approved the submission, the money Stripe withdrew and reinstated, when auto-submit will act on it, and missing_files (the files that most help answer this dispute reason and are not on it yet; empty once it takes no more). Read only: the merchant adds files, approves the response or accepts the dispute on its page.",
+    "List this account's disputes, newest first, with state, amount, evidence deadline, triage recommendation, answeredInStripe (the merchant already responded there, so nothing is due) and url, its page in Foxhound, together with the dispute settings: whether Disputes is on, whether auto-submit is on, who turned it on and when, and the rule (an unsubmitted dispute is submitted automatically when its deadline is within a day). Paginated, 25 a page: pass next_cursor back to read on. Pass dispute_id for one dispute in full: its evidence fields (names and sizes, not the text), the approval trail that says whether a person or auto-submit approved the submission, the money Stripe withdrew and reinstated, when auto-submit will act on it, and missing_files (the files that most help answer this dispute reason and are not on it yet; empty once it takes no more). Read only: the merchant adds files, approves the response or accepts the dispute on its page.",
   inputSchema: {
     type: "object",
     additionalProperties: false,
@@ -100,8 +105,9 @@ export const LIST_DISPUTES_TOOL: McpTool = {
       }
       const { dispute, evidence, approval, funds } = detail;
       const deadline = dispute.evidenceDeadline;
-      const unsubmitted = dispute.submittedAt === null && approval === null;
-      const takesFiles = canApproveDispute(dispute.state as DisputeState) && approval === null;
+      const unsubmitted =
+        dispute.submittedAt === null && approval === null && !answeredInStripe(dispute);
+      const takesFiles = unsubmitted && canApproveDispute(dispute.state as DisputeState);
       // A file Stripe already holds is stored under its kind.
       const held = new Set(
         evidence.map((e) =>

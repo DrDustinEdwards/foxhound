@@ -4,6 +4,7 @@ import { getIntelligenceOverview } from "~/lib/intelligence/views.server";
 import { getGlobalPaymentStatusCounts } from "~/lib/recovery/queries.server";
 import { readAccountAuditSettings } from "~/lib/settings/audit-settings.server";
 import { SETUP_PATH } from "~/lib/nav/paths";
+import { readOverdueInvoice } from "~/lib/billing/overdue";
 import { listAccountConnections, readRecoverySwitch } from "~/lib/settings/queries.server";
 
 import { defineToolRegistry, type McpTool, type McpToolRegistry, ToolInputError } from "./registry";
@@ -42,23 +43,28 @@ const OVERVIEW_TOOL: McpTool = {
   name: "foxhound_get_overview",
   title: "Account overview",
   description:
-    "Read this account's recurring-revenue overview (MRR, movement, customer counts, the latest report summary), the failed-payment counts by recovery status, the Stripe accounts connected to it, and setup: what is left to do before Foxhound recovers anything, with the page where the merchant does it, or null when nothing is. Access tokens are never returned, and nothing can be connected or disconnected here.",
+    "Read this account's recurring-revenue overview (MRR, movement, customer counts, the latest report summary), the failed-payment counts by recovery status, the Stripe accounts connected to it, and setup: what the merchant must do before Foxhound starts new work (connect Stripe, turn on recovery, or pay an overdue bill), with the page for it, or null when nothing is. Access tokens are never returned, and nothing can be connected or disconnected here.",
   inputSchema: { type: "object", additionalProperties: false, properties: {}, required: [] },
   outputSchema: result(["setup", "overview", "payment_status_counts", "connections"], []),
   annotations: READ,
   scope: "read",
   execute: async (ctx) => {
-    const [overview, payment_status_counts, connections, recovery] = await Promise.all([
+    const [overview, payment_status_counts, connections, recovery, overdue] = await Promise.all([
       getIntelligenceOverview(ctx.db, ctx.accountId, { forAgent: true }),
       getGlobalPaymentStatusCounts(ctx.db, ctx.accountId),
       listAccountConnections(ctx.db, ctx.accountId),
       readRecoverySwitch(ctx.db, ctx.accountId),
+      readOverdueInvoice(ctx.db, ctx.accountId, ctx.now),
     ]);
-    const setup = connections.every((c) => c.disconnectedAt !== null)
-      ? { needed: "Connect Stripe", url: pageUrl(ctx, "/connect") }
-      : recovery.off
-        ? { needed: "Turn on recovery", url: pageUrl(ctx, SETUP_PATH) }
-        : null;
+    const needs = (needed: string, path: string) => ({ needed, url: pageUrl(ctx, path) });
+    // An unpaid bill first, as every page of the app says it: it stops new work with recovery on.
+    const setup = overdue
+      ? needs("Pay the overdue Foxhound bill", "/billing")
+      : connections.every((c) => c.disconnectedAt !== null)
+        ? needs("Connect Stripe", "/connect")
+        : recovery.off
+          ? needs("Turn on recovery", SETUP_PATH)
+          : null;
     return { setup, overview, payment_status_counts, connections };
   },
 };
