@@ -12,7 +12,6 @@ import {
   billingInvoices,
   billingLineItems,
   getDb,
-  stripeAppUsers,
   stripeConnections,
 } from "~/db";
 import { clearAccountEvidenceFiles } from "~/lib/disputes/evidence-retention.server";
@@ -181,7 +180,6 @@ export async function removeTestAccount(
           metadata: { account_id: accountId },
           createdAt: now,
         }),
-        tx.delete(stripeAppUsers).where(eq(stripeAppUsers.accountId, accountId)),
         ...buildAccountScrubStatements(tx, accountId, now),
       ],
     });

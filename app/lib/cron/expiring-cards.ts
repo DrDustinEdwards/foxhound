@@ -67,9 +67,9 @@ export function expiresBeforeCharge(
   now: Date,
   chargeAt: Date,
 ): boolean {
-  const expiry = new Date(Date.UTC(expYear, expMonth - 1, 1));
   const firstInvalid = new Date(Date.UTC(expYear, expMonth, 1));
-  return expiry >= now && firstInvalid <= chargeAt;
+  // Still valid now, this month's expiry included, and invalid by the charge.
+  return firstInvalid > now && firstInvalid <= chargeAt;
 }
 
 export interface CandidateInput {
@@ -289,7 +289,8 @@ export async function sendExpiringCardAlerts(env: Env, now: Date): Promise<SendR
         result.skipped += 1;
         continue;
       }
-      if (outcome.status !== "sent") {
+      // A duplicate is an earlier run's send that died before its claim: claim it now, or it is tried every run.
+      if (outcome.status !== "sent" && outcome.status !== "duplicate") {
         result.skipped += 1;
         continue;
       }

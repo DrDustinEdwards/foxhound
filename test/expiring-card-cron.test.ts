@@ -266,6 +266,20 @@ describe("the send", () => {
   });
 });
 
+describe("a send that died before its claim", () => {
+  it("is claimed on the next run as a duplicate, not mailed again or tried forever", async () => {
+    seedAccount({ enabled: null });
+    seedCandidate();
+    await sendExpiringCardAlerts(env, NOW);
+    sqlite.prepare("UPDATE expiring_card_alerts SET alert_sent_at = NULL").run();
+
+    await sendExpiringCardAlerts(env, NOW);
+
+    expect(harness.sent).toHaveLength(1);
+    expect(alertRows()[0].sentAt).not.toBeNull();
+  });
+});
+
 describe("every refusal, and none of them records an outcome", () => {
   it("a suppressed address sends nothing and is stamped", async () => {
     seedAccount({ enabled: null });

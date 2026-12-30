@@ -42,6 +42,7 @@ import {
   predictions,
   recoveredPayments,
   recoverySteps,
+  stripeAppUsers,
   stripeConnections,
   subscriptionChanges,
   webhookEvents,
@@ -185,6 +186,8 @@ export function buildAccountScrubStatements(
     // After the account is marked deleted, which is what lets the table's trigger release rows under 90 days old. The
     // log holds the arguments a merchant's tools sent, their customers' details among them.
     db.delete(mcpCalls).where(eq(mcpCalls.accountId, accountId)),
+    // Which Stripe Dashboard user is which sign-in: about people, and of no use once the account is empty.
+    db.delete(stripeAppUsers).where(eq(stripeAppUsers.accountId, accountId)),
 
     // The Stripe connection stays, as the kept rows point at it; disconnected,
     // and the token and every merchant-written field cleared.

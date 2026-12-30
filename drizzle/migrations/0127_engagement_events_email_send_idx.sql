@@ -1,0 +1,1 @@
+CREATE INDEX `engagement_events_email_send_idx` ON `engagement_events` (`email_send_id`);
