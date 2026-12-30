@@ -51,7 +51,7 @@ const VIEW_WORDS: Record<MerchantView, { caption: string; empty: string; rule?: 
   "billing-exempt": {
     caption: "Every billing exempt merchant, newest first, with its actions",
     empty: "No merchants are billing exempt.",
-    rule: "A billing exempt merchant is processed as usual and is not billed while exempt. Fees that come due while exempt are forgiven: they are never billed, even after the exemption ends. Ending an exemption takes effect at once and can be undone.",
+    rule: "A billing exempt merchant is processed as usual and is not billed while exempt. Fees already due and not yet billed when it is set, and fees that come due while exempt, are forgiven: they are never billed, even after the exemption ends. Undo right after Set exempt forgives nothing. Ending an exemption takes effect at once and can be undone.",
   },
 };
 

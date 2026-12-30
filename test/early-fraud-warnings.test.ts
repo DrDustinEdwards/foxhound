@@ -13,6 +13,7 @@ const harness = vi.hoisted(() => ({
   sent: [] as { to: string; subject: string; html: string }[],
   charge: { refunded: false, disputed: false },
   refunds: [] as { params: unknown; options: unknown }[],
+  refundStatus: "succeeded",
   /** Make the first database read after the next commit throw. */
   failReadAfterCommit: false,
   failNextRead: false,
@@ -73,7 +74,7 @@ vi.mock("~/lib/stripe/client", () => {
     refunds: {
       create: async (params: unknown, options: unknown) => {
         harness.refunds.push({ params, options });
-        return { id: "re_1" };
+        return { id: "re_1", amount: 9900, currency: "usd", status: harness.refundStatus };
       },
     },
   });
@@ -81,7 +82,8 @@ vi.mock("~/lib/stripe/client", () => {
 });
 
 const { processConnectedWebhook } = await import("~/lib/webhooks/process");
-const { refundEarlyFraudWarning } = await import("~/lib/disputes/fraud-warnings.server");
+const { refundEarlyFraudWarning, runWarningAction } =
+  await import("~/lib/disputes/fraud-warnings.server");
 
 const ACCOUNT = "acct_1";
 const RECEIVED = new Date("2026-11-10T12:00:00Z");
@@ -105,6 +107,7 @@ beforeEach(() => {
   harness.seen = new Set();
   harness.sent = [];
   harness.refunds = [];
+  harness.refundStatus = "succeeded";
   harness.charge = { refunded: false, disputed: false };
   harness.failReadAfterCommit = false;
   harness.failNextRead = false;
@@ -220,7 +223,7 @@ describe("refund: Stripe first, never a disputed charge, nothing billable", () =
       warningId: id,
       now: RECEIVED,
     });
-    expect(result).toEqual({ status: "refunded", refundId: "re_1" });
+    expect(result).toEqual({ status: "refunded", refundId: "re_1", amount: "$99.00" });
     expect(harness.refunds).toEqual([
       {
         params: { charge: "ch_9", reason: "fraudulent" },
@@ -242,6 +245,21 @@ describe("refund: Stripe first, never a disputed charge, nothing billable", () =
     });
     expect(again).toMatchObject({ status: "error", reason: "already_refunded" });
     expect(harness.refunds).toHaveLength(1);
+  });
+
+  it.each([
+    ["pending", 200, /accepted the \$99\.00 refund and is still processing it/],
+    ["requires_action", 200, /is still processing it/],
+    ["failed", 409, /the customer was not refunded/],
+    ["canceled", 409, /the customer was not refunded/],
+  ])("a refund Stripe answers as %s is never called refunded", async (state, status, says) => {
+    await processConnectedWebhook(env, warningEvent("created", "evt_1"), RECEIVED);
+    harness.refundStatus = state;
+    const id = warningRow().id as string;
+    const answer = await runWarningAction(env, ACCOUNT, "refund_warning", id);
+    expect(answer.status).toBe(status);
+    expect(JSON.stringify(answer.data)).toMatch(says);
+    expect(warningRow().refunded_at).toBeNull();
   });
 
   it("a disconnected connection's kept token refunds nothing", async () => {

@@ -173,8 +173,8 @@ function buildUserPrompt(facts: EvidenceFacts): string {
     if (s.chargeDate) lines.push(`Disputed charge made: ${dayKey(s.chargeDate, "UTC")}`);
     lines.push(
       s.priorChargesCount > 0
-        ? `Earlier successful payments by this customer: ${s.priorChargesCount}, totaling ${formatMoneyShort(s.priorChargesTotalCents, s.currency)}`
-        : "Earlier successful payments by this customer: none",
+        ? `Earlier successful payments by this customer in ${s.currency.toUpperCase()}: ${s.priorChargesCount}, totaling ${formatMoneyShort(s.priorChargesTotalCents, s.currency)}`
+        : `Earlier successful payments by this customer in ${s.currency.toUpperCase()}: none`,
     );
     if (s.subscription) {
       const parts = [`status ${s.subscription.status}`];

@@ -94,6 +94,8 @@ export const REFUND_MESSAGES = {
     "This charge is already disputed, so it cannot be refunded here. Respond to the dispute instead.",
   no_connection: "No connected Stripe account for this warning.",
   stripe_refused: "Stripe did not refund the charge.",
+  stripe_failed:
+    "Stripe could not complete the refund, so the customer was not refunded. Check the charge in Stripe.",
   unknown:
     "Something went wrong while refunding. Stripe may or may not have refunded this charge, so check it in Stripe before trying again.",
   not_recorded:
