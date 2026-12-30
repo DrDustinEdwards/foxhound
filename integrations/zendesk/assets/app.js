@@ -33,7 +33,7 @@
       .join(". ");
     if (!drawn) return [words];
     const picture = document.createElement("img");
-    Object.assign(picture, { src: drawn.image, alt: drawn.words, width: 1280, height: 290 });
+    Object.assign(picture, { src: drawn.image, alt: drawn.words, width: 1280, height: 370 });
     return [picture, words];
   }
 

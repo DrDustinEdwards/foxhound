@@ -20,6 +20,7 @@ with it: you need a Foxhound account with your Stripe account connected.
 * Subscription payments are paid on your store too, so the new card is saved.
 * When an order is canceled, or paid another way such as bank transfer, the reminders stop.
 * When the shopper starts over and pays for a new order of at least half as much, the first order's reminders stop too.
+* A note on the order says when its reminders stop.
 * An unpaid order whose card was tried is marked failed, not canceled, so the shopper can still pay it.
 
 Works with WooCommerce Stripe Gateway, Payment Plugins for Stripe, and FunnelKit Stripe. Checkouts that use Stripe's

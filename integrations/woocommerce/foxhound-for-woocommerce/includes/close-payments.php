@@ -98,13 +98,17 @@ function foxhound_wc_close_payments( $order_id, $attempt = 1 ) {
 	if ( ! $order || ! in_array( $order->get_status(), FOXHOUND_WC_SETTLED, true ) ) {
 		return;
 	}
-	$ok = true;
+	$ok     = true;
+	$closed = 0;
 	foreach ( array_keys( foxhound_wc_gateways() ) as $gateway ) {
 		try {
-			$ok = call_user_func( "foxhound_wc_close_{$gateway}", $order ) && $ok;
+			$ok = call_user_func_array( "foxhound_wc_close_{$gateway}", array( $order, &$closed ) ) && $ok;
 		} catch ( Throwable $e ) {
 			$ok = false;
 		}
+	}
+	if ( $closed ) {
+		$order->add_order_note( __( 'Failed card payment canceled at Stripe, so Foxhound stops its reminders.', 'foxhound-for-woocommerce' ) );
 	}
 	if ( $ok ) {
 		return;
@@ -120,6 +124,12 @@ add_action( FOXHOUND_WC_CLOSE_HOOK, 'foxhound_wc_close_payments', 10, 2 );
 /** Stripe's search query for every payment made for this order. */
 function foxhound_wc_search( WC_Order $order ) {
 	return 'metadata["foxhound_order"]:"' . addcslashes( $order->get_order_key(), '\\"' ) . '"';
+}
+
+/** @param int $closed Goes up by one when Stripe canceled the payment. */
+function foxhound_wc_count( $canceled, &$closed ) {
+	$closed += $canceled ? 1 : 0;
+	return $canceled;
 }
 
 /**
@@ -139,7 +149,7 @@ function foxhound_wc_open_ids( $payments ) {
 }
 
 // It does not record the mode an order was paid in, so both configured keys are asked.
-function foxhound_wc_close_woocommerce( WC_Order $order ) {
+function foxhound_wc_close_woocommerce( WC_Order $order, &$closed = 0 ) {
 	$ok       = true;
 	$settings = WC_Stripe_Helper::get_stripe_settings();
 	try {
@@ -156,7 +166,7 @@ function foxhound_wc_close_woocommerce( WC_Order $order ) {
 			}
 			foreach ( foxhound_wc_open_ids( $found->data ) as $id ) {
 				$result = WC_Stripe_API::request( array( 'cancellation_reason' => 'abandoned' ), "payment_intents/{$id}/cancel" );
-				$ok     = $ok && ! is_wp_error( $result ) && empty( $result->error );
+				$ok     = foxhound_wc_count( ! is_wp_error( $result ) && empty( $result->error ), $closed ) && $ok;
 			}
 		}
 	} finally {
@@ -165,7 +175,7 @@ function foxhound_wc_close_woocommerce( WC_Order $order ) {
 	return $ok;
 }
 
-function foxhound_wc_close_paymentplugins( WC_Order $order ) {
+function foxhound_wc_close_paymentplugins( WC_Order $order, &$closed = 0 ) {
 	if ( ! wc_stripe_get_secret_key( wc_stripe_order_mode( $order ) ) ) {
 		return true;
 	}
@@ -182,13 +192,13 @@ function foxhound_wc_close_paymentplugins( WC_Order $order ) {
 	$ok = true;
 	foreach ( foxhound_wc_open_ids( $found->data ) as $id ) {
 		$result = $stripe->paymentIntents->cancel( $id, array( 'cancellation_reason' => 'abandoned' ) );
-		$ok     = $ok && ! is_wp_error( $result );
+		$ok     = foxhound_wc_count( ! is_wp_error( $result ), $closed ) && $ok;
 	}
 	return $ok;
 }
 
 // Its own client for the mode the order was paid in: the gateway's keeps one mode for the whole request.
-function foxhound_wc_close_funnelkit( WC_Order $order ) {
+function foxhound_wc_close_funnelkit( WC_Order $order, &$closed = 0 ) {
 	$mode = $order->get_meta( '_fkwcs_payment_mode' ) ?: get_option( 'fkwcs_mode', 'test' );
 	$key  = get_option( 'live' === $mode ? 'fkwcs_secret_key' : 'fkwcs_test_secret_key' );
 	if ( ! $key ) {
@@ -210,7 +220,7 @@ function foxhound_wc_close_funnelkit( WC_Order $order ) {
 	$ok = true;
 	foreach ( foxhound_wc_open_ids( $found['data']->data ) as $id ) {
 		$result = $client->payment_intents( 'cancel', array( $id, array( 'cancellation_reason' => 'abandoned' ) ) );
-		$ok     = $ok && ! empty( $result['success'] );
+		$ok     = foxhound_wc_count( ! empty( $result['success'] ), $closed ) && $ok;
 	}
 	return $ok;
 }
