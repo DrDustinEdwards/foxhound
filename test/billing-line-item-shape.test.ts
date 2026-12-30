@@ -56,6 +56,7 @@ describe("billing_line_items shape (migration 0101, real sqlite)", () => {
         recoveredPaymentId: "rp_1",
         amountCents: -40,
         creditsLineItemId: "li_fee",
+        stripeCreditNoteId: "cn_1",
       }),
       line({
         type: "adjustment",
@@ -79,7 +80,14 @@ describe("billing_line_items shape (migration 0101, real sqlite)", () => {
     ["a dispute fee with no dispute", { type: "dispute_fee", recoveredPaymentId: null }],
     ["a dispute fee that also names a recovery", { type: "dispute_fee", disputeId: "d_1" }],
     ["a negative recovery fee", { amountCents: -1 }],
-    ["a positive credit", { type: "credit", amountCents: 1, creditsLineItemId: "li_fee" }],
+    [
+      "a positive credit",
+      { type: "credit", amountCents: 1, creditsLineItemId: "li_fee", stripeCreditNoteId: "cn_1" },
+    ],
+    [
+      "a credit with no credit note",
+      { type: "credit", amountCents: -1, creditsLineItemId: "li_fee" },
+    ],
     ["a negative refunded_cents", { refundedCents: -1 }],
     [
       "refunded_cents on a dispute fee",
