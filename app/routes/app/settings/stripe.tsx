@@ -197,9 +197,11 @@ function StripeSection({
         {connections.length === 0 ? (
           <div className="fh-setting-row">
             <p className="fh-small fh-text">No Stripe account connected</p>
-            <ButtonLink href="/connect" variant="primary">
-              Connect Stripe
-            </ButtonLink>
+            {isOwner ? (
+              <ButtonLink href="/connect" variant="primary">
+                Connect Stripe
+              </ButtonLink>
+            ) : null}
           </div>
         ) : (
           <div className="cap-stack" data-gap="4">
@@ -270,9 +272,11 @@ function StripeSection({
                 </div>
               );
             })}
-            <div className="fh-stripe-foot">
-              <ButtonLink href={ADD_ACCOUNT_PATH}>Add Stripe account</ButtonLink>
-            </div>
+            {isOwner ? (
+              <div className="fh-stripe-foot">
+                <ButtonLink href={ADD_ACCOUNT_PATH}>Add Stripe account</ButtonLink>
+              </div>
+            ) : null}
           </div>
         )}
       </div>

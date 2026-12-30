@@ -1,3 +1,6 @@
+import { createElement, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createRoutesStub } from "react-router";
 import type Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -24,7 +27,8 @@ vi.mock("~/lib/stripe/connect", () => ({
   },
 }));
 
-const { action, loader } = await import("~/routes/app/settings/stripe");
+const route = await import("~/routes/app/settings/stripe");
+const { action, loader } = route;
 
 const ACTIVE = "acct_active";
 const OTHER = "acct_other";
@@ -71,6 +75,29 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+async function render(role: string): Promise<string> {
+  const loaderData = await loader({
+    context: ctxFor(role),
+    request: new Request("https://x/settings/stripe"),
+    params: {},
+  } as never);
+  const Page = route.default as unknown as (props: { loaderData: unknown }) => ReactElement;
+  const Stub = createRoutesStub([
+    { path: "/settings/stripe", Component: () => createElement(Page, { loaderData }) },
+  ]);
+  return renderToStaticMarkup(createElement(Stub, { initialEntries: ["/settings/stripe"] }));
+}
+
+describe("stripe connect buttons", () => {
+  it("are shown to the owner only, with no account connected and with one", async () => {
+    expect(await render("owner")).toContain("Connect Stripe");
+    expect(await render("member")).not.toContain("Connect Stripe");
+    seedConnection("c_mine", ACTIVE);
+    expect(await render("owner")).toContain("Add Stripe account");
+    expect(await render("member")).not.toContain("Add Stripe account");
+  });
 });
 
 describe("stripe disconnect", () => {

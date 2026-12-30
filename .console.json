@@ -1,7 +1,7 @@
 {
   "baseline": {
-    "measured_at": "da4fbe74",
-    "calls": 122,
+    "measured_at": "68f70b3c",
+    "calls": 121,
     "files": {
       "app/lib/admin-api/handler.server.ts": 2,
       "app/lib/admin/brake.server.ts": 1,
@@ -19,7 +19,7 @@
       "app/lib/cron/dispute-auto-submit.ts": 1,
       "app/lib/cron/expiring-cards.ts": 2,
       "app/lib/cron/new-card.ts": 2,
-      "app/lib/cron/recovery-tick.ts": 2,
+      "app/lib/cron/recovery-tick.ts": 1,
       "app/lib/cron/winback.ts": 2,
       "app/lib/disputes/accept.server.ts": 2,
       "app/lib/disputes/context.server.ts": 4,

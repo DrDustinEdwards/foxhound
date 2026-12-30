@@ -164,10 +164,9 @@ export function panelStep(s: RecoveryStepRow, open: boolean): PanelStep {
   }
   let outcome = "Done";
   if (r === "retry_succeeded") outcome = "Paid";
-  // A retry that made no charge says why, in the payment page's words.
-  else if (r.startsWith("retry_skipped_") || r === "retry_no_connection")
-    outcome = stepResultWords(r, true);
-  else if (r.startsWith("retry_")) outcome = "Declined";
+  // Only a declined card reads Declined; any other retry result is in the payment page's words.
+  else if (r === "retry_card_declined") outcome = "Declined";
+  else if (r.startsWith("retry_")) outcome = stepResultWords(r, true);
   // Asked for in another payment's email, whose clicks are on this step too.
   else if (r === EMAIL_COVERED)
     outcome = s.clickedAt && !s.clickSuspectReason ? "Clicked" : "Sent with another payment";
