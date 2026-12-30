@@ -33,7 +33,7 @@ interface Progress {
 }
 
 const PAYMENT_STATUS: Record<string, string> = {
-  active: "Active",
+  active: "Being recovered",
   waiting: "Waiting",
   recovered: "Recovered",
   failed_unrecovered: "Not recovered",

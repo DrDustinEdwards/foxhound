@@ -83,12 +83,12 @@ function linesOf({
     };
   };
   const payment = (p: (typeof payments)[number]) => ({
-    title: `${formatMoney(p.amountCents, p.currency)} failed payment: ${p.statusLabel}`,
+    title: `${formatMoney(p.amountCents, p.currency)} failed payment: ${recovering(p) ? "Being recovered" : p.statusLabel}`,
     detail: `${p.kindLabel} · ${day(p.detectedAt)}`,
     url: p.url,
   });
   const card = expiringCard && {
-    title: `Card expires ${String(expiringCard.month).padStart(2, "0")}/${expiringCard.year}`,
+    title: `Card expires ${formatDate(Date.UTC(expiringCard.year, expiringCard.month - 1, 15), { style: "monthYear" })}`,
     detail: `${humanize(expiringCard.brand ?? "card")} ${expiringCard.last4 ?? ""}`,
   };
   return [
