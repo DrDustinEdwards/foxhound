@@ -99,7 +99,11 @@ describe("every tool call leaves one row", () => {
       ["foxhound_manage_alerts", "tool_error"],
       ["foxhound_refund_everything", "protocol_error"],
     ]);
-    expect(logRows(sqlite)[0].error).toContain("fp_nope");
+    // The sentence out of the refusal's JSON, and the SDK's own plain-text refusal as it stands.
+    expect(logRows(sqlite)[0].error).toBe(
+      "No failed payment fp_nope on this account. Take an id from foxhound_list_payments.",
+    );
+    expect(logRows(sqlite)[1].error).toMatch(/^Input validation error/);
 
     await handleMcpRequest(mcpRequest({ token, method: "tools/list" }), env(), MERCHANT_TOOLS);
     const refused = await callTool(null, "foxhound_get_overview", {});

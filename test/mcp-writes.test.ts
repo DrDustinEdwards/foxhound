@@ -333,6 +333,23 @@ describe("a wrong shape writes nothing", () => {
     expect(wasRefused(ok)).toBe(false);
   });
 
+  it("an alert's direction is above or below: rises and drops are refused", async () => {
+    const { db, tokens } = await seed();
+    const create = (direction: string) =>
+      manageAlerts(tokens[MINE], {
+        action: "create",
+        metric: "recovery_rate_pct",
+        direction,
+        threshold: 1,
+      });
+    for (const direction of ["rises", "drops"]) {
+      expect(wasRefused(await create(direction)), direction).toBe(true);
+    }
+    expect(await db.select().from(alerts)).toHaveLength(2);
+    expect(wasRefused(await create("below"))).toBe(false);
+    expect(await db.select().from(alerts)).toHaveLength(3);
+  });
+
   it("an unknown action, or enable, disable and delete without alert_id, are refused", async () => {
     const { db, tokens } = await seed();
     for (const args of [

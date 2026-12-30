@@ -1,5 +1,6 @@
 import { parseMoneyInput } from "@dustinedwards/site-runtime/money";
 import { and, eq } from "drizzle-orm";
+import { ALERT_DIRECTIONS } from "~/lib/constants";
 import type { Db } from "~/db";
 import { alerts } from "~/db";
 import { accountMoneyCurrency } from "~/lib/intelligence/directory.server";
@@ -23,10 +24,12 @@ interface AlertCreateState {
   channel: string;
 }
 
+export { ALERT_DIRECTIONS };
+
 const ALERT_CHANNELS = ["email", "slack"] as const;
 
 const ALERT_METRIC_ERROR = "Choose a metric Foxhound tracks.";
-const ALERT_DIRECTION_ERROR = "Choose whether the metric rises or drops.";
+const ALERT_DIRECTION_ERROR = "Choose a direction: above or below.";
 const ALERT_THRESHOLD_ERROR = "Enter a threshold of zero or more.";
 const ALERT_NOT_FOUND_ERROR = "Select an alert.";
 /** Each enabled alert is evaluated on every run, and an agent can create them in a loop. */

@@ -57,14 +57,16 @@ const INSTRUCTIONS = [
 /** Cacheable for an hour (the tool list is fixed within a deploy), private. */
 const CACHE_HINTS = mcpCacheHints({ ttlMs: HOUR_MS });
 
-/** A failed tool comes back with `isError`; JSON-RPC errors are for protocol failures. */
+/** A failed tool comes back with `isError`; JSON-RPC errors are for protocol failures. It carries no
+ *  structuredContent: a client may check that against the outputSchema and hide the refusal behind a schema error. */
 function toolResult(data: unknown, isError = false) {
   const text = JSON.stringify(data ?? {});
   return {
     content: [{ type: "text" as const, text }],
-    // The wire form, so a Date is the string a client receives when the SDK checks the outputSchema.
-    structuredContent: JSON.parse(text) as Record<string, unknown>,
-    ...(isError ? { isError: true } : {}),
+    ...(isError
+      ? { isError: true }
+      : // The wire form, so a Date is the string a client receives when the SDK checks the outputSchema.
+        { structuredContent: JSON.parse(text) as Record<string, unknown> }),
   };
 }
 

@@ -86,7 +86,9 @@ describe("tool errors are masked before they reach the agent", () => {
   });
 
   it("a refusal keeps its sentence, with any email address in it masked", async () => {
-    const { data } = toolOutput(await call(await seed(), "foxhound_get_refusal"));
-    expect(data.error).toBe("No customer o***@example.test on this account.");
+    const answer = await call(await seed(), "foxhound_get_refusal");
+    expect(toolOutput(answer).data.error).toBe("No customer o***@example.test on this account.");
+    // Checked against the outputSchema by some clients, which would hide the sentence behind a schema error.
+    expect(answer.json).not.toHaveProperty("result.structuredContent");
   });
 });
