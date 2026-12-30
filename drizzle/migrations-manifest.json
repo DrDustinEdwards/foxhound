@@ -123,6 +123,7 @@
     "0122_mcp_calls_retention.sql": "24b238067d72bd387fcc80504e47f695be8c872530f8af6474e78d6f9eee47a7",
     "0123_line_item_matches_invoice.sql": "8068cbcffda30f70eca474bff7515055e5e9dc2487ee7bf3499797afe3243d3b",
     "0124_money_write_keys.sql": "0e7d4f9387532723873f47be037c988a717254dab5fb024e135a93503111ef39",
-    "0125_missed_events_swept_at.sql": "39b482a28daee01924343baa3edf612f41a1d235e249e15a21ecf1302ce0b05c"
+    "0125_missed_events_swept_at.sql": "39b482a28daee01924343baa3edf612f41a1d235e249e15a21ecf1302ce0b05c",
+    "0126_evidence_cleanup_pending_at.sql": "57bfb3d7e73cab5f895d7aa210bdf29280a10abf1618e3dbdbcbbdf15374ff33"
   }
 }

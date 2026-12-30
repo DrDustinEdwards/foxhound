@@ -3,7 +3,10 @@ import { pruneNotFound } from "@dustinedwards/site-runtime/not-found";
 
 import { getDb } from "~/db";
 import { deleteStaleSignupSourceHolds } from "~/lib/signup-source.server";
-import { sweepClosedDisputeFiles } from "~/lib/disputes/evidence-retention.server";
+import {
+  retryPendingEvidenceCleanup,
+  sweepClosedDisputeFiles,
+} from "~/lib/disputes/evidence-retention.server";
 import { describeMonthlyAuditRun, enqueueMonthlyAudits } from "~/lib/audit/monthly.server";
 import {
   creditOwedFeeLines,
@@ -324,9 +327,19 @@ const toolCallLogExport: CronHandler = async (env) => {
 };
 
 /** Objects first, then their rows. */
-const retentionDisputeFiles: CronHandler = async (env) => ({
-  rowsProcessed: await sweepClosedDisputeFiles(getDb(env), env.EVIDENCE, new Date()),
-});
+const retentionDisputeFiles: CronHandler = async (env, ctx) => {
+  const now = new Date();
+  const rowsProcessed = await sweepClosedDisputeFiles(getDb(env), env.EVIDENCE, now);
+  const owed = await retryPendingEvidenceCleanup(env);
+  await alertOnFailure(
+    env,
+    "retention-dispute-files",
+    ctx,
+    owed > 0 ? `${owed} deleted account(s) still have evidence files in R2.` : null,
+    now,
+  );
+  return { rowsProcessed };
+};
 
 /** Past 30 minutes, each holding an install's sealed tokens. */
 const retentionStripeAppClaims: CronHandler = async (env) => ({

@@ -14,6 +14,7 @@ import * as schema from "~/db/schema";
 import { user } from "~/db/auth-schema";
 import { accountDeletionHooks } from "~/lib/auth/delete-account.server";
 import { ownedAccountNames } from "~/lib/auth/deletion-copy";
+import { retryPendingEvidenceCleanup } from "~/lib/disputes/evidence-retention.server";
 import { listMemberships } from "~/lib/auth/account";
 import { encryptToken } from "~/lib/stripe/encryption";
 
@@ -254,6 +255,17 @@ describe("account deletion: what the person is told and what an admin can retry"
 
   it("removes each owned account's evidence files once the user is gone, and a failed removal never undoes it", async () => {
     const { me } = await seedBoth();
+    await db
+      .update(schema.accounts)
+      .set({
+        disputeAutoSubmit: true,
+        disputeAutoSubmitByUserId: me.userId,
+        disputeAutoSubmitByEmail: OWNER_EMAIL,
+        disputeAutoSubmitAt: OLD,
+      })
+      .where(eq(schema.accounts.id, me.accountId));
+    const account = async () =>
+      (await db.select().from(schema.accounts).where(eq(schema.accounts.id, me.accountId)))[0];
     const cleared: string[] = [];
     const hooks = accountDeletionHooks({} as Env, {
       deauthorize: async () => ({ ok: true }),
@@ -269,6 +281,18 @@ describe("account deletion: what the person is told and what an admin can retry"
       await expect(hooks.afterDelete({ id: me.userId })).resolves.toBeUndefined();
       expect(cleared).toEqual([me.accountId]);
       expect(spy).toHaveBeenCalled();
+      // The standing auto-submit approval named the owner, and the files are still owed.
+      expect(await account()).toMatchObject({
+        disputeAutoSubmit: null,
+        disputeAutoSubmitByUserId: null,
+        disputeAutoSubmitByEmail: null,
+        disputeAutoSubmitAt: null,
+        evidenceCleanupPendingAt: expect.any(Date),
+      });
+      const failing = async () => Promise.reject(new Error("r2 still down"));
+      expect(await retryPendingEvidenceCleanup({} as Env, failing)).toBe(1);
+      expect(await retryPendingEvidenceCleanup({} as Env, async () => 0)).toBe(0);
+      expect((await account()).evidenceCleanupPendingAt).toBeNull();
     } finally {
       spy.mockRestore();
     }

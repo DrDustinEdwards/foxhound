@@ -132,4 +132,12 @@ describe("evidence file retention", () => {
     expect(await deleteAccountEvidenceFiles(bucket, "acc_1")).toBe(1_203);
     expect([...stored].sort()).toEqual(["acc_10/d/f.pdf", "acc_2/d/f.pdf"]);
   });
+
+  it("throws when a bucket keeps listing files it was told to delete, so the cleanup stays owed", async () => {
+    const stubborn: EvidenceRetentionBucket = {
+      delete: async () => {},
+      list: (async () => ({ objects: [{ key: "acc_1/d/f.pdf" }] })) as unknown as R2Bucket["list"],
+    };
+    await expect(deleteAccountEvidenceFiles(stubborn, "acc_1")).rejects.toThrow(/remain/);
+  });
 });
