@@ -21,8 +21,9 @@ import { maskEmailsInText } from "./redact";
 // `started` row goes first, and a call that cannot be traced is refused.
 
 /** Kept as "[redacted]". A confirm code approves one exact call (./confirm.server.ts). Samples are past emails that
- *  name customers, and this log is append-only, so account deletion could not take them out. */
-const CREDENTIAL_ARGUMENTS = new Set(["slack_webhook_url", "confirm", "samples"]);
+ *  name customers and `email` is a customer's address, and this log is append-only, so account deletion could not take
+ *  them out. */
+const CREDENTIAL_ARGUMENTS = new Set(["slack_webhook_url", "confirm", "samples", "email"]);
 
 type McpCallOutcome = "ok" | "tool_error" | "protocol_error";
 

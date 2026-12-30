@@ -5,7 +5,10 @@ import {
   readDisputeSettings,
   type DisputeRow,
 } from "~/lib/disputes/queries.server";
-import { DISPUTE_AUTO_SUBMIT_HOURS } from "~/lib/disputes/approval";
+import type { DisputeState } from "~/lib/constants";
+import { canApproveDispute, DISPUTE_AUTO_SUBMIT_HOURS } from "~/lib/disputes/approval";
+import { EVIDENCE_FILE_FIELD, evidenceFileKind } from "~/lib/disputes/evidence-files";
+import { evidenceNeeds } from "~/lib/disputes/evidence-needs";
 
 import { maskEmail } from "./redact";
 import { type McpTool, ToolInputError } from "./registry";
@@ -17,6 +20,7 @@ import {
   cursorOffset,
   pageCount,
   pageInfo,
+  pageUrl,
 } from "./tool-input";
 
 /** An allowlist PICK, not the row: the table holds customerIp, billingAddress, model-written text and purchase
@@ -54,7 +58,7 @@ export const LIST_DISPUTES_TOOL: McpTool = {
   name: "foxhound_list_disputes",
   title: "Disputes and auto-submit",
   description:
-    "List this account's disputes, newest first, with state, amount, evidence deadline and triage recommendation, together with the dispute settings: whether Disputes is on, whether auto-submit is on, who turned it on and when, and the rule (an unsubmitted dispute is submitted automatically when its deadline is within a day). Paginated, 25 a page: pass next_cursor back to read on. Pass dispute_id for one dispute in full: its evidence fields (names and sizes, not the text), the approval trail that says whether a person or auto-submit approved the submission, the money Stripe withdrew and reinstated, and when auto-submit will act on it. Read only: cannot submit evidence, approve a submission, accept a dispute or turn auto-submit on or off; those stay in the Foxhound app, where the merchant signs in.",
+    "List this account's disputes, newest first, with state, amount, evidence deadline and triage recommendation, together with the dispute settings: whether Disputes is on, whether auto-submit is on, who turned it on and when, and the rule (an unsubmitted dispute is submitted automatically when its deadline is within a day). Paginated, 25 a page: pass next_cursor back to read on. Pass dispute_id for one dispute in full: its evidence fields (names and sizes, not the text), the approval trail that says whether a person or auto-submit approved the submission, the money Stripe withdrew and reinstated, when auto-submit will act on it, missing_files (the files that most help answer this dispute reason and are not on it yet; empty once it takes no more), and url, its page in Foxhound. Read only: the merchant adds files, approves the response or accepts the dispute on that page.",
   inputSchema: {
     type: "object",
     additionalProperties: false,
@@ -96,6 +100,15 @@ export const LIST_DISPUTES_TOOL: McpTool = {
       const { dispute, evidence, approval, funds } = detail;
       const deadline = dispute.evidenceDeadline;
       const unsubmitted = dispute.submittedAt === null && approval === null;
+      const takesFiles = canApproveDispute(dispute.state as DisputeState) && approval === null;
+      // A file Stripe already holds is stored under its kind.
+      const held = new Set(
+        evidence.map((e) =>
+          e.fieldName === EVIDENCE_FILE_FIELD
+            ? evidenceFileKind(e.fieldValue)
+            : e.fromStripe && e.fieldName,
+        ),
+      );
       return {
         dispute: {
           ...disputeForAgent(dispute),
@@ -114,6 +127,10 @@ export const LIST_DISPUTES_TOOL: McpTool = {
               }
             : null,
           funds,
+          missing_files: takesFiles
+            ? evidenceNeeds(dispute.reason).filter((need) => !held.has(need.kind))
+            : [],
+          url: pageUrl(ctx, `/disputes/${dispute.id}`),
           auto_submit_due_at:
             autoSubmit.enabled && unsubmitted && deadline
               ? new Date(deadline.getTime() - DISPUTE_AUTO_SUBMIT_HOURS * 3_600_000)

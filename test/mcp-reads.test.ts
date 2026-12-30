@@ -1,18 +1,20 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  accounts,
   adminAuditLog,
   billingInvoices,
   billingLineItems,
+  customerContext,
   disputeApprovals,
   disputeEvidence,
   disputes,
   expiringCardAlerts,
   intelligenceReports,
   recoverySteps,
+  stripeConnections,
   winBackSequences,
 } from "~/db/schema";
-import { customerContext } from "~/db/schema";
 import { narrativeWithCustomerIds } from "~/lib/intelligence/narrative";
 import { maskEmail, redactToolResult } from "~/lib/mcp/redact";
 
@@ -195,8 +197,18 @@ describe("customer names and addresses never leave", () => {
     expect(text).not.toContain(MY_EMAIL);
   });
 
-  it("foxhound_get_customer replaces a name inside a stored assessment", async () => {
+  it("foxhound_get_customer replaces a name inside a stored assessment, and finds payments by a whole address only", async () => {
     const { db, tokens } = await seed();
+    const found = await callTool(tokens[MINE], "foxhound_get_customer", {
+      email: MY_EMAIL.toUpperCase(),
+    });
+    expect((found.data.payments as { id: string }[]).map((p) => p.id)).toEqual([`fp_${MINE}`]);
+    expect((found.data.disputes as { id: string }[]).map((d) => d.id)).toEqual([`dp_${MINE}`]);
+    for (const leaked of [MY_NAME, MY_EMAIL, "Coriander"]) expect(found.text).not.toContain(leaked);
+    const part = await callTool(tokens[MINE], "foxhound_get_customer", {
+      email: MY_EMAIL.slice(1),
+    });
+    expect(part.data).toMatchObject({ payments: [], disputes: [] });
     await db.update(customerContext).set({ aiAssessment: `${MY_NAME} is likely to leave.` });
     const { text, isError } = await callTool(tokens[MINE], "foxhound_get_customer", {
       stripe_customer_id: `cus_${MINE}`,
@@ -352,6 +364,13 @@ describe("text the field walk cannot see into", () => {
     });
     const { isError, data, text } = await callTool(tokens[MINE], "foxhound_get_overview");
     expect(isError, text).toBe(false);
+    expect(data.setup).toMatchObject({ needed: "Turn on recovery" });
+    const setup = async () =>
+      (await callTool(tokens[MINE], "foxhound_get_overview")).data.setup as { needed: string };
+    await db.update(accounts).set({ liveSendsEnabled: true });
+    expect(await setup()).toBeNull();
+    await db.update(stripeConnections).set({ disconnectedAt: NOW });
+    expect(await setup()).toMatchObject({ needed: "Connect Stripe" });
     expect((data.overview as { narrative: string }).narrative).toBe(
       `The lowest health score is cus_${MINE} at 12/100. Reach out to cus_${MINE} this week.`,
     );
@@ -370,6 +389,26 @@ describe("dispute, invoice, win-back and report reads keep names, addresses and 
       fieldValue: `${MY_NAME} wrote to us on 3 May.`,
       createdAt: NOW,
     });
+    await db.insert(disputeEvidence).values({
+      id: "de_file",
+      disputeId: `dp_${MINE}`,
+      accountId: MINE,
+      fieldName: "file_upload",
+      fieldValue: `${MINE}/dp_${MINE}/shipping_documentation/receipt.pdf`,
+      createdAt: NOW,
+    });
+    const open = await callTool(tokens[MINE], "foxhound_list_disputes", {
+      dispute_id: `dp_${MINE}`,
+    });
+    // The files that help a fraud dispute, less the shipping one it holds.
+    expect(
+      (open.data.dispute as { missing_files: { kind: string }[] }).missing_files.map((f) => f.kind),
+    ).toEqual([
+      "service_documentation",
+      "customer_communication",
+      "customer_signature",
+      "uncategorized_file",
+    ]);
     await db.insert(disputeApprovals).values({
       id: "da_mine",
       disputeId: `dp_${MINE}`,
@@ -385,13 +424,15 @@ describe("dispute, invoice, win-back and report reads keep names, addresses and 
     });
     expect(isError, text).toBe(false);
     const dispute = data.dispute as Record<string, unknown>;
-    expect(dispute.evidence).toEqual([
-      {
-        field: "customer_communication",
-        characters: `${MY_NAME} wrote to us on 3 May.`.length,
-        staged_at: NOW.toISOString(),
-      },
-    ]);
+    expect(dispute.evidence).toHaveLength(2);
+    expect(dispute.evidence).toContainEqual({
+      field: "customer_communication",
+      characters: `${MY_NAME} wrote to us on 3 May.`.length,
+      staged_at: NOW.toISOString(),
+    });
+    // An approved response takes no more files.
+    expect(dispute.missing_files).toEqual([]);
+    expect(new URL(dispute.url as string).searchParams.get("to")).toBe(`/disputes/dp_${MINE}`);
     // Automatic, because the approval stands on an opt-in, and the approver is masked.
     expect((dispute.approval as Record<string, unknown>).automatic).toBe(true);
     expect((dispute.approval as Record<string, unknown>).approved_by).toBe("o***@example.test");

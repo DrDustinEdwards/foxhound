@@ -113,7 +113,7 @@ describe("every tool call leaves one row", () => {
 });
 
 describe("what the log never keeps", () => {
-  it("a Slack webhook URL or a brand voice sample is stored as [redacted]", async () => {
+  it("a Slack webhook URL, a brand voice sample or a customer's address is stored as [redacted]", async () => {
     const { sqlite, token } = await seed();
     auditRows.length = 0;
     const url = "https://hooks.slack.com/services/T0LOG/B0LOG/logPangolinSecret";
@@ -123,15 +123,18 @@ describe("what the log never keeps", () => {
     await callTool(token, "foxhound_update_settings", {
       brand_voice: { connection_id: `sc_${MINE}`, samples: ["Hi Zebulon Quicksilver, thanks."] },
     });
+    await callTool(token, "foxhound_get_customer", { email: "quicksilver@example.test" });
     const rows = logRows(sqlite);
     expect(rows[0].outcome).toBe("tool_error");
     expect(JSON.parse(rows[0].arguments)).toEqual({
       notifications: { slack_webhook_url: "[redacted]" },
     });
-    expect(JSON.parse(rows.at(-1)!.arguments).confirm).toBe("[redacted]");
+    expect(JSON.parse(rows.at(-2)!.arguments).confirm).toBe("[redacted]");
+    expect(JSON.parse(rows.at(-1)!.arguments)).toEqual({ email: "[redacted]" });
     for (const kept of [JSON.stringify(rows), JSON.stringify(auditRows)]) {
       expect(kept).not.toContain("logPangolinSecret");
       expect(kept).not.toContain("Zebulon");
+      expect(kept).not.toContain("quicksilver@");
     }
   });
 

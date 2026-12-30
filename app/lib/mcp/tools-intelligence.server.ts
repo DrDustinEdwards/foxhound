@@ -1,3 +1,5 @@
+import { appOrigin } from "~/lib/app-origin";
+import { customerByEmail } from "~/lib/integrations/customer.server";
 import {
   getAlertsView,
   getCustomerHealthDetail,
@@ -15,7 +17,6 @@ import {
   result,
   READ,
   stringArg,
-  required,
   CURSOR_PROPERTY,
   cursorOffset,
   pageCount,
@@ -74,7 +75,7 @@ export const GET_CUSTOMER_TOOL: McpTool = {
   name: "foxhound_get_customer",
   title: "Get one customer",
   description:
-    "Read one of this account's customers: health score, its factors, its history and the churn predictions, with when they became a customer, their current plan name and tier, monthly MRR contribution and lifetime value (null until Foxhound computes it). The name is never returned and the email is masked. Customer ids come from foxhound_list_customers.",
+    "Read one of this account's customers. With stripe_customer_id: health score, its factors, its history and the churn predictions, with when they became a customer, their current plan name and tier, monthly MRR contribution and lifetime value (null until Foxhound computes it). The name is never returned and the email is masked. Customer ids come from foxhound_list_customers. With email, when the merchant names a customer by address: that exact address's failed payments and disputes, newest first, with a link to each, and an expiring card. Pass one or the other.",
   inputSchema: {
     type: "object",
     additionalProperties: false,
@@ -83,18 +84,31 @@ export const GET_CUSTOMER_TOOL: McpTool = {
         type: "string",
         description: "The Stripe customer id, from foxhound_list_customers.",
       },
+      email: {
+        type: "string",
+        description: "The customer's whole email address, as the merchant gave it.",
+      },
     },
-    required: ["stripe_customer_id"],
+    required: [],
   },
-  outputSchema: result(["customer"], []),
+  outputSchema: result(["customer", "payments", "disputes", "expiring_card"], []),
   annotations: READ,
   scope: "read",
   execute: async (ctx, args) => {
-    const customerId = required(
-      args,
-      "stripe_customer_id",
-      "Take one from foxhound_list_customers.",
-    );
+    const email = stringArg(args, "email");
+    const customerId = stringArg(args, "stripe_customer_id");
+    if ((email === null) === (customerId === null)) {
+      throw new ToolInputError("Pass stripe_customer_id or email, one of them.");
+    }
+    if (customerId === null) {
+      const { payments, disputes, expiringCard } = await customerByEmail(
+        ctx.db,
+        ctx.accountId,
+        appOrigin(ctx.env),
+        email!,
+      );
+      return { payments, disputes, expiring_card: expiringCard };
+    }
     const customer = await getCustomerHealthDetail(ctx.db, ctx.accountId, customerId, {
       forAgent: true,
     });
