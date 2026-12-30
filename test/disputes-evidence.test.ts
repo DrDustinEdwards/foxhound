@@ -34,7 +34,6 @@ describe("buildEvidenceFacts (grounded only in real records)", () => {
       {
         planName: "Pro Monthly",
         subscriptionStart: new Date("2026-01-15T00:00:00.000Z"),
-        detectedAt: new Date("2026-07-01T00:00:00.000Z"),
       },
       [],
     );
@@ -42,49 +41,9 @@ describe("buildEvidenceFacts (grounded only in real records)", () => {
     expect(facts.serviceDate).toEqual(new Date("2026-01-15T00:00:00.000Z"));
   });
 
-  it("only counts recovery_steps that actually executed, never a scheduled-but-unsent step", () => {
-    const facts = buildEvidenceFacts(null, [
-      {
-        stepType: "email_day1",
-        executedAt: null,
-        result: null,
-        openedAt: null,
-        clickedAt: null,
-        clickSuspectReason: null,
-      },
-      {
-        stepType: "email_day3",
-        executedAt: new Date("2026-07-03T00:00:00.000Z"),
-        result: "email_sent",
-        openedAt: new Date("2026-07-03T12:00:00.000Z"),
-        clickedAt: null,
-        clickSuspectReason: null,
-      },
-    ]);
-    expect(facts.communications).toHaveLength(1);
-    expect(facts.communications[0].stepType).toBe("email_day3");
-  });
-
-  it("lists only mail that went out: no retry, and no email that was skipped, failed or covered by another", () => {
-    const step = (stepType: string, result: string | null) => ({
-      stepType,
-      result,
-      executedAt: new Date("2026-07-03T00:00:00.000Z"),
-      openedAt: null,
-      clickedAt: null,
-      clickSuspectReason: null,
-    });
-    const facts = buildEvidenceFacts(null, [
-      step("retry_day2", "retry_succeeded"),
-      step("card_update", "card_updated"),
-      step("email_day1", "email_skipped_sends_off"),
-      step("email_day3", "email_failed"),
-      step("email_day7", "email_covered"),
-      step("email_listed", "email_covered"),
-      step("email_day14", null),
-      step("email_day30", "email_sent"),
-    ]);
-    expect(facts.communications.map((c) => c.stepType)).toEqual(["email_day30"]);
+  it("never gives the day the failure was detected as the service date", () => {
+    const facts = buildEvidenceFacts({ planName: "Pro Monthly", subscriptionStart: null }, []);
+    expect(facts.serviceDate).toBeNull();
   });
 
   it("never cites a click flagged suspect (a scanner or the honeypot) as the customer's", () => {
@@ -93,16 +52,14 @@ describe("buildEvidenceFacts (grounded only in real records)", () => {
     const facts = buildEvidenceFacts(null, [
       {
         stepType: "email_day1",
-        executedAt: sentAt,
-        result: "email_sent",
+        sentAt,
         openedAt: null,
         clickedAt,
         clickSuspectReason: "too_fast",
       },
       {
         stepType: "email_day3",
-        executedAt: sentAt,
-        result: "email_sent",
+        sentAt,
         openedAt: null,
         clickedAt,
         clickSuspectReason: null,
@@ -184,7 +141,6 @@ describe("what Stripe records about the charge", () => {
         {
           planName: null,
           subscriptionStart: new Date("2026-01-15T00:00:00.000Z"),
-          detectedAt: new Date(),
         },
         [],
       ),

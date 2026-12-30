@@ -113,6 +113,22 @@ describe("a provider throw", () => {
   });
 });
 
+describe("the database failing after the provider accepted", () => {
+  it("is still a sent email, so no retry mails the customer again", async () => {
+    const { db } = seed();
+    vi.spyOn(db, "update").mockImplementationOnce(() => {
+      throw new Error("D1_ERROR: network connection lost");
+    });
+
+    const first = await processEmailJob({} as Env, job());
+    expect(first).toMatchObject({ status: "sent", providerMessageId: "prov_1" });
+    expect(await processEmailJob({} as Env, job())).toMatchObject({ status: "duplicate" });
+    expect(sent).toHaveLength(1);
+    const [row] = await db.select().from(emailSends);
+    expect(row).toMatchObject({ status: "pending", error: null });
+  });
+});
+
 describe("the claim's guards", () => {
   it("the unique index refuses a second row on the same key, past processEmailJob", async () => {
     const { db } = seed();

@@ -102,3 +102,47 @@ describe("the email step claim admits exactly one writer", () => {
     expect(readStep(sqlite).result).toBe("retry_succeeded");
   });
 });
+
+describe("a step canceled while a run held it", () => {
+  function seedCanceled() {
+    const seeded = seedPendingEmailStep();
+    runStatement(seeded.sqlite, seeded.db.update(recoverySteps).set({ result: "cancelled" }));
+    return seeded;
+  }
+
+  it("stays canceled through a backoff or a failed send, neither of which did anything", () => {
+    const { sqlite, db } = seedCanceled();
+    const backoff = {
+      attemptCount: 1,
+      lastAttemptError: "smtp timeout",
+      nextRetryAt: later,
+      executedAt: null,
+      result: null,
+    };
+    expect(runStatement(sqlite, buildEmailStepPatch(db, "step_e", backoff))).toBe(0);
+    expect(
+      runStatement(sqlite, buildEmailStepPatch(db, "step_e", terminal("email_failed", now))),
+    ).toBe(0);
+    expect(readStep(sqlite).result).toBe("cancelled");
+  });
+
+  it("records what did happen: the email that left, or the charge that was made", () => {
+    const mailed = seedCanceled();
+    runStatement(
+      mailed.sqlite,
+      buildEmailStepPatch(mailed.db, "step_e", terminal("email_sent", now)),
+    );
+    expect(readStep(mailed.sqlite).result).toBe("email_sent");
+
+    const charged = seedCanceled();
+    runStatement(
+      charged.sqlite,
+      buildRetryStepPatch(charged.db, "step_e", {
+        executedAt: now,
+        result: "retry_succeeded",
+        retryResult: "retry_succeeded",
+      }),
+    );
+    expect(readStep(charged.sqlite).result).toBe("retry_succeeded");
+  });
+});
