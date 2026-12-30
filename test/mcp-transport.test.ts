@@ -130,6 +130,8 @@ describe("both eras on one route, through the SDK", () => {
     const result = (json as { result: { tools: unknown[]; cacheScope: string; ttlMs: number } })
       .result;
     expect((result.tools as { name: string }[]).map((t) => t.name)).toEqual(PROBE_NAMES);
+    // Claude's directory flags a tool whose annotations carry no title.
+    expect(result.tools[0]).toMatchObject({ title: "t", annotations: { title: "t" } });
     expect(result.cacheScope).toBe("private");
     expect(result.ttlMs).toBeGreaterThan(0);
     // The handler sets it on every response itself, whatever the SDK set.

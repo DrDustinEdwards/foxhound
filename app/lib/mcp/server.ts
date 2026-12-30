@@ -109,7 +109,8 @@ function buildMcpServer(
         ...(descriptor.outputSchema
           ? { outputSchema: fromJsonSchema(descriptor.outputSchema as JsonSchemaType) }
           : {}),
-        annotations: descriptor.annotations,
+        // Claude's directory reads the display name from annotations.title, not only the tool's own title.
+        annotations: { title: descriptor.title, ...descriptor.annotations },
         icons: MCP_SERVER_INFO.icons,
         // A token without the scope gets 403 insufficient_scope before the tool runs. The test key gets none, so the
         // SDK's header checks answer first.
