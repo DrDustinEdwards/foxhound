@@ -1,15 +1,16 @@
-import { and, eq, exists, isNull } from "drizzle-orm";
+import { and, eq, exists, isNull, sql } from "drizzle-orm";
 import { safeEqual } from "@dustinedwards/site-runtime/compare";
 import { base64url, sha256, sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import type { Db } from "~/db";
 import { findActiveMembership } from "~/lib/auth/account";
-import { apiKeys, oauthAuthorizationCodes, oauthClients, oauthGrants } from "~/db";
+import { accountMembers, apiKeys, oauthAuthorizationCodes, oauthClients, oauthGrants } from "~/db";
 import {
   generateSecret,
   MCP_TOKEN_PREFIX,
   MCP_TOKEN_SCOPE,
   mintMcpTokenValue,
 } from "~/lib/auth/mcp-tokens";
+import { MEMBER_STATUS } from "~/lib/auth/roles";
 import { OAUTH_ACCESS_TOKEN_TTL_SECONDS, OAUTH_REFRESH_TOKEN_TTL_MS } from "~/lib/constants";
 
 import { keyScopes } from "./metadata";
@@ -120,38 +121,34 @@ async function exchangeCode(db: Db, params: URLSearchParams, now: Date): Promise
     .where(eq(oauthClients.id, row.clientId))
     .limit(1);
 
-  // Claim before issuing: a concurrent redemption that loses this UPDATE is refused.
-  const claimed = await burnCode(db, row.id, now);
-  if (claimed.length === 0) return oauthError(400, "invalid_grant");
-
   const access = mintMcpTokenValue();
   const refresh = `${OAUTH_REFRESH_TOKEN_PREFIX}${generateSecret()}`;
   const keyId = crypto.randomUUID();
+  const grantId = crypto.randomUUID();
   const scopes = keyScopes(row.scopes);
-  await db.batch([
-    db.insert(apiKeys).values({
-      id: keyId,
-      accountId: row.accountId,
-      keyHash: await sha256Hex(access),
-      // The registered name the person saw on the consent page, so they can find the connection in Settings.
-      label: `${client?.clientName ?? DEFAULT_CLIENT_NAME} (OAuth)`,
-      scope: MCP_TOKEN_SCOPE.MERCHANT,
-      scopes,
-      createdAt: now,
-      expiresAt: plusMs(now, OAUTH_ACCESS_TOKEN_TTL_SECONDS * 1000),
-    }),
-    db.insert(oauthGrants).values({
-      id: crypto.randomUUID(),
-      clientId: row.clientId,
-      accountId: row.accountId,
-      apiKeyId: keyId,
-      userId: row.userId,
-      codeId: row.id,
-      refreshHash: await sha256Hex(refresh),
-      refreshExpiresAt: plusMs(now, OAUTH_REFRESH_TOKEN_TTL_MS),
-      createdAt: now,
-    }),
+  // One batch, so nothing is burned without being issued. The key is written only while the code is unspent and its
+  // approver is still an active member, the grant only beside its key, and the code is burned last: a concurrent
+  // redemption, or a member removed since the check above, gets no key.
+  const [, , , issued] = await db.batch([
+    // A select written out names every column in the table's order: last_used_at and revoked_at are the two nulls.
+    db.insert(apiKeys).select(sql`
+      select ${keyId}, ${row.accountId}, ${await sha256Hex(access)},
+        ${`${client?.clientName ?? DEFAULT_CLIENT_NAME} (OAuth)`}, ${MCP_TOKEN_SCOPE.MERCHANT},
+        ${JSON.stringify(scopes)}, ${now.getTime()}, null, null,
+        ${now.getTime() + OAUTH_ACCESS_TOKEN_TTL_SECONDS * 1000}
+      where exists (select 1 from ${oauthAuthorizationCodes}
+          where ${oauthAuthorizationCodes.id} = ${row.id} and ${oauthAuthorizationCodes.usedAt} is null)
+        and exists (select 1 from ${accountMembers}
+          where ${accountMembers.userId} = ${row.userId} and ${accountMembers.accountId} = ${row.accountId}
+            and ${accountMembers.status} = ${MEMBER_STATUS.ACTIVE})`),
+    db.insert(oauthGrants).select(sql`
+      select ${grantId}, ${row.clientId}, ${row.accountId}, ${keyId}, ${row.userId}, ${row.id},
+        ${await sha256Hex(refresh)}, null, ${now.getTime() + OAUTH_REFRESH_TOKEN_TTL_MS}, null, ${now.getTime()}
+      where exists (select 1 from ${apiKeys} where ${apiKeys.id} = ${keyId})`),
+    burnCode(db, row.id, now),
+    db.select({ id: oauthGrants.id }).from(oauthGrants).where(eq(oauthGrants.id, grantId)),
   ]);
+  if (issued.length === 0) return oauthError(400, "invalid_grant");
   return { status: 200, body: tokenBody(access, refresh, scopes) };
 }
 

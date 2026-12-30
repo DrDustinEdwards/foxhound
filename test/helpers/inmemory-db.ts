@@ -48,9 +48,15 @@ export function createInMemoryDb(): { sqlite: Database.Database; db: Db } {
   // exactly the SQL the D1 path would send. Drizzle statements are thenable, so
   // awaiting one executes it.
   (db as unknown as { batch: (stmts: unknown[]) => Promise<unknown[]> }).batch = async (stmts) => {
+    // One transaction, as D1 runs a batch: a statement that fails undoes the ones before it.
     const results: unknown[] = [];
-    for (const stmt of stmts) {
-      results.push(await (stmt as Promise<unknown>));
+    sqlite.exec("BEGIN");
+    try {
+      for (const stmt of stmts) results.push(await (stmt as Promise<unknown>));
+      sqlite.exec("COMMIT");
+    } catch (error) {
+      sqlite.exec("ROLLBACK");
+      throw error;
     }
     return results;
   };
