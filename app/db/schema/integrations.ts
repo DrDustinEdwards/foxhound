@@ -34,20 +34,23 @@ export const integrations = sqliteTable(
   ],
 );
 
-/** What happened, written by the triggers in 0121 inside the write that made it happen, and only for an account with a
+/** What happened, written by triggers (0121 and 0129) inside the write that made it happen, and only for an account with a
  *  tool listening. No personal data: the payload is read from the subject when it is sent. */
 export const accountEvents = sqliteTable(
   "account_events",
   {
     id: id(),
     accountId: accountRef(),
-    /** EventType (lib/integrations/events.ts). */
+    /** EventType or PROGRESS (lib/integrations/events.ts). */
     type: text("type").notNull(),
     /** The failed payment's, dispute's, expiring card's or win-back's id. */
     subjectId: text("subject_id").notNull(),
     occurredAt: ts("occurred_at").notNull(),
   },
-  (t) => [index("account_events_account_idx").on(t.accountId, t.occurredAt)],
+  (t) => [
+    index("account_events_account_idx").on(t.accountId, t.occurredAt),
+    index("account_events_subject_idx").on(t.subjectId),
+  ],
 );
 
 export const eventDeliveries = sqliteTable(
@@ -67,6 +70,8 @@ export const eventDeliveries = sqliteTable(
     deliveredAt: ts("delivered_at"),
     /** The HTTP status or a short reason, never a body or an address. */
     lastResult: text("last_result"),
+    /** The Slack message it wrote or redrew (its ts), so the subject's next event redraws the same one. */
+    messageRef: text("message_ref"),
   },
   (t) => [
     index("event_deliveries_account_idx").on(t.accountId),

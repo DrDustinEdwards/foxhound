@@ -30,7 +30,12 @@ import {
   removedHere,
   TOOL_NAMES,
 } from "~/lib/integrations/tool-names";
-import { EVENT_LABELS, EVENT_TYPES, isEventType, readEventTypes } from "~/lib/integrations/events";
+import {
+  EVENT_LABELS,
+  isEventType,
+  offeredEvents,
+  readEventTypes,
+} from "~/lib/integrations/events";
 import { createIntegrationKey, listIntegrationKeys } from "~/lib/integrations/keys.server";
 import { disconnectTool, offeredTools } from "~/lib/integrations/oauth.server";
 import {
@@ -125,9 +130,9 @@ export async function action({ request, context }: Route.ActionArgs) {
     // A key's webhook is that tool's own, and a helpdesk is sent nothing.
     if (tool.apiKeyId || tool.events === null)
       return refuse(403, "That connection's events are not chosen here.");
-    const events = readEventTypes(form.getAll("events"));
+    const events = readEventTypes(form.getAll("events"), tool.kind);
     if (events.length === 0) return refuse(400, "Choose at least one event.");
-    await setIntegrationEvents(db, accountId, id, events);
+    await setIntegrationEvents(db, accountId, tool, events);
     return done({ message: `${tool.label} is updated.` });
   }
   if (intent === "enable") {
@@ -135,7 +140,7 @@ export async function action({ request, context }: Route.ActionArgs) {
     return done({ message: `${tool.label} is back on.` });
   }
   if (intent === "test") {
-    const sent = await sendEvent(tool.kind, await openConfig(env, tool.sealedConfig), {
+    const sent = await sendEvent(tool, await openConfig(env, tool.sealedConfig), {
       id: crypto.randomUUID(),
       type: "test",
       occurredAt: new Date(),
@@ -216,19 +221,19 @@ function AddForm({
   );
 }
 
-/** One box for each event, with `chosen` ticked: every one, for a new webhook. */
-function EventBoxes({ chosen = EVENT_TYPES }: { chosen?: readonly string[] }) {
+/** One box for each event the kind of tool can have, with `chosen` ticked, or every one for a new webhook. */
+function EventBoxes({ kind, chosen }: { kind: string; chosen?: readonly string[] | null }) {
   return (
     <fieldset className="cap-field">
       <legend className="cap-field-label">Events</legend>
       <div className="cap-cluster" data-gap="4">
-        {EVENT_TYPES.map((type) => (
+        {offeredEvents(kind).map((type) => (
           <label key={type} className="cap-check">
             <input
               type="checkbox"
               name="events"
               value={type}
-              defaultChecked={chosen.includes(type)}
+              defaultChecked={chosen?.includes(type) ?? true}
             />{" "}
             {EVENT_LABELS[type]}
           </label>
@@ -252,7 +257,7 @@ function WebhookForm({ error }: { error?: string }) {
         required
         error={error}
       />
-      <EventBoxes />
+      <EventBoxes kind="webhook" />
     </AddForm>
   );
 }
@@ -324,9 +329,9 @@ function Connected({ rows }: { rows: Owned["connected"] }) {
           <td data-label="Sends">
             {row.events === null
               ? "Nothing"
-              : row.events.length === EVENT_TYPES.length
+              : offeredEvents(row.kind).every((type) => row.events!.includes(type))
                 ? "Every event"
-                : row.events.map(eventName).join(", ")}
+                : row.events.filter(isEventType).map(eventName).join(", ")}
           </td>
           <td data-label="Last delivery">{row.events === null ? "" : when(row.lastDeliveredAt)}</td>
           <td data-label="Actions" data-num>
@@ -444,7 +449,7 @@ export default function IntegrationSettings({ loaderData, actionData }: Route.Co
           submit="Save"
           id={editing.id}
         >
-          <EventBoxes chosen={editing.events ?? []} />
+          <EventBoxes kind={editing.kind} chosen={editing.events} />
         </AddForm>
       ) : null}
 

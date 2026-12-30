@@ -1,7 +1,11 @@
+import { formatDate } from "capsomer/behavior/time";
+
 import { getDb } from "~/db";
 import { appOrigin } from "~/lib/app-origin";
 
 import { customerByEmail } from "./customer.server";
+import type { PaymentProgress } from "./payment-progress.server";
+import { LINE_HEIGHT, LINE_WIDTH } from "./progress-line";
 import { findByExternalId } from "./store.server";
 
 // The inbox card: Intercom posts the conversation a teammate has open, and draws what we answer
@@ -18,6 +22,32 @@ const link = (id: string, label: string, url: string) => ({
 });
 
 const canvas = (...components: object[]) => ({ canvas: { content: { components } } });
+
+/** The payment being recovered: what failed, its line, and what comes next. */
+const recovering = ({ caption, line, note, next }: PaymentProgress) => [
+  text(caption, "header"),
+  ...(line
+    ? [
+        {
+          type: "image",
+          url: line.image,
+          width: LINE_WIDTH / 4,
+          height: Math.round(LINE_HEIGHT / 4),
+          align: "full_width",
+          rounded: true,
+        },
+      ]
+    : []),
+  // Intercom writes no times of its own, so the day is in UTC.
+  ...(next || note
+    ? [
+        text(
+          next ? `Next: ${next.what} on ${formatDate(next.at, { style: "medium" })}` : note!,
+          "muted",
+        ),
+      ]
+    : []),
+];
 
 interface InboxRequest {
   workspace_id?: string;
@@ -40,7 +70,8 @@ export async function intercomCard(env: Env, request: InboxRequest) {
   const { lines } = await customerByEmail(db, found.accountId, origin, email);
   if (lines.length === 0)
     return canvas(text("No failed payment, dispute, or expiring card.", "muted"));
-  return canvas({
+  const open = lines.find(({ progress }) => progress)?.progress;
+  return canvas(...(open ? recovering(open) : []), {
     type: "list",
     items: lines.map(({ title, detail, url }, index) => ({
       type: "item",

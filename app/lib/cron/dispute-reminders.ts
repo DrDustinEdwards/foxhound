@@ -1,6 +1,6 @@
 import { and, asc, eq, gte, isNotNull, isNull, lt, not, notInArray, sql } from "drizzle-orm";
 
-import { accounts, disputes, getDb } from "~/db";
+import { accountEvents, accounts, disputes, getDb, integrations, type Db } from "~/db";
 import { SUBMITTED_OR_RESOLVED } from "~/lib/disputes/approval";
 import { REMINDER_BANDS, reminderKey, type ReminderBucket } from "~/lib/disputes/notices";
 import { sendDisputeReminderNotice } from "~/lib/disputes/notices.server";
@@ -56,6 +56,27 @@ async function dueInBand(env: Env, now: Date, band: (typeof REMINDER_BANDS)[numb
     .limit(DISPUTE_REMINDER_BATCH_LIMIT);
 }
 
+/** Tells the account's connected tools, once a band and whether or not the owner is emailed. */
+export async function queueDueSoon(db: Db, now: Date, band: (typeof REMINDER_BANDS)[number]) {
+  const from = now.getTime() + band.fromHours * HOUR_MS;
+  const to = now.getTime() + band.toHours * HOUR_MS;
+  await db.run(sql`
+    INSERT INTO ${accountEvents} (id, account_id, type, subject_id, occurred_at)
+    SELECT lower(hex(randomblob(16))), d.account_id, 'dispute.due_soon', d.id, ${now.getTime()}
+    FROM ${disputes} d
+    WHERE d.evidence_deadline >= ${from} AND d.evidence_deadline < ${to}
+      AND d.submitted_at IS NULL
+      AND d.state NOT IN (${sql.join(
+        SUBMITTED_OR_RESOLVED.map((state) => sql`${state}`),
+        sql`, `,
+      )})
+      AND EXISTS (SELECT 1 FROM ${integrations} i WHERE i.account_id = d.account_id
+        AND i.disabled_at IS NULL AND instr(i.events, '"dispute.due_soon"') > 0)
+      AND NOT EXISTS (SELECT 1 FROM ${accountEvents} e WHERE e.subject_id = d.id
+        AND e.type = 'dispute.due_soon'
+        AND e.occurred_at > d.evidence_deadline - ${band.toHours * HOUR_MS})`);
+}
+
 export async function runDisputeReminders(
   env: Env,
   now: Date,
@@ -63,6 +84,7 @@ export async function runDisputeReminders(
 ): Promise<DisputeReminderRun> {
   const result: DisputeReminderRun = { considered: 0, sent: 0, skipped: 0, failed: 0 };
   for (const band of REMINDER_BANDS) {
+    await queueDueSoon(getDb(env), now, band);
     const bucket: ReminderBucket = { eventType: band.eventType, daysLeft: band.daysLeft };
     for (const dispute of await dueInBand(env, now, band)) {
       await remindOne(env, now, cronRunId, bucket, dispute, result);

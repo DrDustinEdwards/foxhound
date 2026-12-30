@@ -2,7 +2,7 @@
   "display_information": {
     "name": "Foxhound",
     "description": "Failed Stripe payments, recoveries, and disputes in the channel your team watches.",
-    "long_description": "Foxhound recovers failed Stripe payments and answers disputes. This app tells a Slack channel when a payment fails, when it is recovered, when a dispute opens or closes, and when a customer's card is about to expire. You choose which.\n\nType /foxhound in that channel to see what is being recovered, or /foxhound and a customer's email address to see their failed payments and disputes. Only you see the answer.\n\nIt only reads. Nothing typed in Slack can charge a card, email a customer, or answer a dispute, and the app does not read your messages.\n\nYou need a Foxhound account connected to Stripe.",
+    "long_description": "Foxhound recovers failed Stripe payments and answers disputes. Each failed payment is one message in your channel, with a line of its steps that fills in as card retries and emails run, and turns green when it is paid. Disputes get their own line and a reminder before the response is due. You choose which events to hear about.\n\nType /foxhound in that channel to see what is being recovered, or /foxhound and a customer's email address to see their failed payments and disputes. Only you see the answer.\n\nIt only reads. Nothing typed in Slack can charge a card, email a customer, or answer a dispute, and the app does not read your messages.\n\nYou need a Foxhound account connected to Stripe.",
     "background_color": "#7a4a00"
   },
   "features": {
@@ -19,12 +19,16 @@
   },
   "oauth_config": {
     "redirect_urls": ["https://foxhoundapp.com/settings/integrations/slack/callback"],
-    "scopes": { "bot": ["incoming-webhook", "commands"] }
+    "scopes": { "bot": ["incoming-webhook", "commands", "chat:write", "chat:write.public"] }
   },
   "settings": {
     "event_subscriptions": {
       "request_url": "https://foxhoundapp.com/api/tools/slack/events",
       "bot_events": ["app_uninstalled"]
+    },
+    "interactivity": {
+      "is_enabled": true,
+      "request_url": "https://foxhoundapp.com/api/tools/slack/action"
     },
     "org_deploy_enabled": false,
     "socket_mode_enabled": false,

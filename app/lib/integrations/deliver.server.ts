@@ -12,22 +12,23 @@ import {
   type Db,
 } from "~/db";
 import { appOrigin } from "~/lib/app-origin";
-import { DAY_MS, HOUR_MS } from "~/lib/constants";
+import { DAY_MS, HOUR_MS, MINUTE_MS } from "~/lib/constants";
 import type { CronJobResult } from "~/lib/cron/run";
 import { sendRenderedTransactionalEmail } from "~/lib/email/send";
 import { renderFoxhoundAlertEmail } from "~/lib/email/templates";
 
 import { readEndpoint } from "./endpoint";
-import { isEventType, type EventType } from "./events";
+import { readStoredType } from "./events";
 import { readEventData, type OutboundEvent } from "./payload.server";
 import { slackMessage } from "./slack-message";
+import { postToSlack } from "./slack-post.server";
+import { burstRef, BY_WEBHOOK, forSlack, type ForSlack } from "./slack-subject.server";
 import { openConfig, type Integration, type IntegrationConfig } from "./store.server";
 
 // Sends what the triggers queued (event_deliveries), every minute. A delivery is claimed by moving its next try on
 // before the request goes out, so a run that dies sends it again later and never at the same time: at least once, with
 // the same webhook-id each time, as Standard Webhooks says (https://www.standardwebhooks.com).
 
-const MINUTE_MS = 60_000;
 /** The wait after each failed try. With none left the event is given up. */
 const RETRY_WAITS_MS = [
   MINUTE_MS,
@@ -90,25 +91,36 @@ interface Attempt {
   /** The other side says it will never take another. */
   gone: boolean;
   result: string;
+  /** The Slack message it wrote or redrew. */
+  ref?: string;
 }
 
 /** One try. Never throws, and says no more than the status: a body or an address could hold something private. */
 export async function sendEvent(
-  kind: string,
+  tool: Pick<Integration, "kind" | "externalId">,
   config: IntegrationConfig,
   event: OutboundEvent,
+  slack: ForSlack = { message: slackMessage(event), ref: null },
 ): Promise<Attempt> {
+  const isSlack = tool.kind === "slack";
   // Checked again at the fetch, and a redirect is refused, so a stored address is the only place an event goes.
   const url = readEndpoint(config.url);
   if (!url) return { ok: false, gone: false, result: "address not allowed" };
+  // The channel's webhook has already said that many payments are failing.
+  if (slack.ref === BY_WEBHOOK) return { ok: true, gone: false, result: "200", ref: slack.ref };
   try {
-    const init: RequestInit =
-      kind === "slack"
-        ? {
-            body: JSON.stringify(slackMessage(event)),
-            headers: { "Content-Type": "application/json" },
-          }
-        : await signedRequest(config, event);
+    if (isSlack && config.token) {
+      const channel = tool.externalId!.split(":")[1]!;
+      const posted = await postToSlack(config.token, channel, slack);
+      if (posted) return posted;
+    }
+    const { text, blocks } = slack.burst ?? slack.message;
+    const init: RequestInit = isSlack
+      ? {
+          body: JSON.stringify({ text, blocks }),
+          headers: { "Content-Type": "application/json" },
+        }
+      : await signedRequest(config, event);
     const response = await fetch(url, {
       ...init,
       method: "POST",
@@ -119,8 +131,9 @@ export async function sendEvent(
     return {
       ok: response.ok,
       // Slack answers 404 for a webhook whose app or channel is gone.
-      gone: response.status === 410 || (kind === "slack" && response.status === 404),
+      gone: response.status === 410 || (isSlack && response.status === 404),
       result: String(response.status),
+      ref: isSlack ? BY_WEBHOOK : undefined,
     };
   } catch (error) {
     const timedOut = error instanceof Error && error.name === "TimeoutError";
@@ -197,26 +210,45 @@ async function serveTool(env: Env, db: Db, tool: Integration, now: Date, timeLef
       .where(and(mine, eq(eventDeliveries.nextAttemptAt, row.nextAttemptAt!)));
     if (changedRows(claim) === 0) continue;
 
-    const data = isEventType(row.type)
-      ? await readEventData(db, tool.accountId, appOrigin(env), row.type, row.subjectId)
-      : null;
-    if (!data) {
+    const type = readStoredType(row.type);
+    const data =
+      type && (await readEventData(db, tool.accountId, appOrigin(env), type, row.subjectId));
+    const event = type && data && { id: row.eventId, type, occurredAt: row.occurredAt, data };
+    const slack =
+      event && tool.kind === "slack"
+        ? await forSlack(db, tool, event, row.subjectId, appOrigin(env))
+        : undefined;
+    if (!event || slack === null) {
       await db.update(eventDeliveries).set({ nextAttemptAt: null }).where(mine);
       continue;
     }
-    const { ok, gone, result } = await sendEvent(tool.kind, config, {
-      id: row.eventId,
-      type: row.type as EventType,
-      occurredAt: row.occurredAt,
-      data,
-    });
+    const { ok, gone, result, ref } = await sendEvent(tool, config, event, slack);
     if (ok) {
       sent += 1;
       await db.batch([
         db
           .update(eventDeliveries)
-          .set({ deliveredAt: now, nextAttemptAt: null, lastResult: result })
+          .set({
+            deliveredAt: now,
+            nextAttemptAt: null,
+            lastResult: result,
+            messageRef: slack?.burst ? burstRef(ref ?? slack.ref) : ref,
+          })
           .where(mine),
+        // A burst's message written anew keeps its count.
+        ...(slack?.burst && slack.ref && ref && ref !== slack.ref
+          ? [
+              db
+                .update(eventDeliveries)
+                .set({ messageRef: burstRef(ref) })
+                .where(
+                  and(
+                    eq(eventDeliveries.integrationId, tool.id),
+                    eq(eventDeliveries.messageRef, burstRef(slack.ref)!),
+                  ),
+                ),
+            ]
+          : []),
         db
           .update(integrations)
           .set({ lastDeliveredAt: now, failingSince: null })

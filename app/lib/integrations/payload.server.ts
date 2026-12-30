@@ -14,7 +14,7 @@ import {
 import { byAccountActive } from "~/db/scope";
 import { openPath } from "~/lib/nav/open-path";
 
-import type { EventType } from "./events";
+import type { EventType, PROGRESS } from "./events";
 
 // What a connected tool is told: the subject as it stands when the event is sent, so a customer erased in between is
 // already blank. Amounts are in the currency's minor unit, as Stripe sends them, with the same amount written out.
@@ -50,7 +50,7 @@ export interface EventData {
 
 export interface OutboundEvent {
   id: string;
-  type: EventType | "test";
+  type: EventType | typeof PROGRESS | "test";
   occurredAt: Date;
   data: EventData | { message: string };
 }
@@ -94,6 +94,7 @@ const payment: Read = async (db, accountId, origin, id) => {
     stripe_id: row.stripeInvoiceId,
     plan: row.planName,
     decline_code: row.declineCode,
+    decline_category: row.declineCategory,
     failed_at: iso(row.detectedAt),
     recovered_at: iso(paid?.at ?? null),
     recovered: paid ? money(paid.cents, paid.currency) : null,
@@ -118,6 +119,7 @@ const dispute: Read = async (db, accountId, origin, id) => {
     reason: row.reason,
     respond_by: iso(row.evidenceDeadline),
     opened_at: iso(row.createdAt),
+    submitted_at: iso(row.submittedAt),
     resolved_at: iso(row.resolvedAt),
     url: `${origin}${openPath(accountId, `/disputes/${id}`)}`,
   };
@@ -173,7 +175,7 @@ export function readEventData(
   db: Db,
   accountId: string,
   origin: string,
-  type: EventType,
+  type: EventType | typeof PROGRESS,
   subjectId: string,
 ): Promise<EventData | null> {
   const [family] = type.split(".") as [keyof typeof READERS];
@@ -239,6 +241,8 @@ export async function recentSubjects(db: Db, accountId: string, type: EventType,
       return payments("cancelled", closed);
     case "dispute.opened":
       return disputesIn();
+    case "dispute.due_soon":
+      return disputesIn("pending_review");
     case "dispute.submitted":
       return disputesIn("submitted", disputes.submittedAt);
     case "dispute.won":

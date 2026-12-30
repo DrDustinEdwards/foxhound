@@ -92,7 +92,11 @@ describe("a delivery", () => {
   });
 
   it("is a Slack message on a Slack channel, with the customer's text escaped", async () => {
-    await addTool(sqlite, { kind: "slack" }, { url: "https://hooks.slack.com/services/T/B/x" });
+    await addTool(
+      sqlite,
+      { kind: "slack", externalId: "T:C" },
+      { url: "https://hooks.slack.com/services/T/B/x" },
+    );
     addFailedPayment(sqlite, {
       id: "fp_s",
       detectedAt: new Date(),
@@ -103,9 +107,8 @@ describe("a delivery", () => {
     const body = JSON.parse(String(fetched.mock.calls[0]![1].body)) as {
       blocks: { text: { text: string } }[];
     };
-    expect(body.blocks[0]!.text.text).toContain("|Payment failed>*");
-    expect(body.blocks[0]!.text.text).toContain("&lt;!channel&gt; &amp; co\n");
-    expect(body.blocks[0]!.text.text).toContain("$50.00");
+    expect(body.blocks[0]!.text.text).toContain("*$50.00 payment failed*");
+    expect(body.blocks[0]!.text.text).toContain("&lt;!channel&gt; &amp; co");
   });
 });
 

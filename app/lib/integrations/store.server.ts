@@ -1,5 +1,5 @@
 import { toBase64 } from "@dustinedwards/site-runtime/encoding";
-import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
 
 import {
   accountEvents,
@@ -14,7 +14,7 @@ import { countRows } from "~/db/scope";
 import { decryptToken, encryptToken } from "~/lib/stripe/encryption";
 
 import { INTEGRATION_KEY_SCOPE } from "./keys.server";
-import type { EventType } from "./events";
+import { listensTo, PROGRESS, type EventType } from "./events";
 
 export type IntegrationKind = "webhook" | "slack" | "intercom";
 
@@ -50,7 +50,7 @@ export async function addIntegration(
     apiKeyId?: string;
   },
 ): Promise<string | null> {
-  const { accountId, config, ...rest } = input;
+  const { accountId, config, events, ...rest } = input;
   if (
     (await countRows(db, integrations, eq(integrations.accountId, accountId))) >= MAX_INTEGRATIONS
   )
@@ -60,6 +60,7 @@ export async function addIntegration(
     ...rest,
     id,
     accountId,
+    events: events && listensTo(input.kind, events),
     sealedConfig: await encryptToken(env, JSON.stringify(config)),
     createdAt: new Date(),
   });
@@ -147,10 +148,13 @@ export async function removeIntegration(db: Db, accountId: string, id: string): 
 export async function setIntegrationEvents(
   db: Db,
   accountId: string,
-  id: string,
+  { id, kind }: Pick<Integration, "id" | "kind">,
   events: EventType[],
 ): Promise<void> {
-  await db.update(integrations).set({ events }).where(own(accountId, id));
+  await db
+    .update(integrations)
+    .set({ events: listensTo(kind, events) })
+    .where(own(accountId, id));
 }
 
 /** Turned back on after failing: what it missed while off is not sent. */
@@ -202,7 +206,13 @@ export function recentDeliveries(db: Db, accountId: string) {
     .from(eventDeliveries)
     .innerJoin(accountEvents, eq(accountEvents.id, eventDeliveries.eventId))
     .innerJoin(integrations, eq(integrations.id, eventDeliveries.integrationId))
-    .where(and(eq(eventDeliveries.accountId, accountId), isNotNull(eventDeliveries.lastResult)))
+    .where(
+      and(
+        eq(eventDeliveries.accountId, accountId),
+        isNotNull(eventDeliveries.lastResult),
+        ne(accountEvents.type, PROGRESS),
+      ),
+    )
     .orderBy(desc(accountEvents.occurredAt))
     .limit(RECENT_DELIVERIES);
 }
