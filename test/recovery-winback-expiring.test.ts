@@ -11,8 +11,8 @@ describe("expiring-card pre-dunning", () => {
     expect(isCardExpiringSoon(2026, 9, now)).toBe(false);
   });
 
-  it("flags an already-expired card as expiring soon and expired", () => {
-    expect(isCardExpiringSoon(2026, 6, now)).toBe(true);
+  it("flags an already-expired card as expired, not as expiring soon", () => {
+    expect(isCardExpiringSoon(2026, 6, now)).toBe(false);
     expect(isCardExpired(2026, 6, now)).toBe(true);
     expect(isCardExpired(2026, 7, now)).toBe(false);
   });

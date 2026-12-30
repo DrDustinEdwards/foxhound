@@ -1,32 +1,14 @@
 import { logEvent } from "@dustinedwards/site-runtime/log";
-import {
-  and,
-  asc,
-  eq,
-  getTableColumns,
-  gt,
-  isNotNull,
-  isNull,
-  lte,
-  not,
-  notExists,
-  notInArray,
-  sql,
-} from "drizzle-orm";
+import { and, asc, eq, getTableColumns, gt, isNull, lte, notExists, sql } from "drizzle-orm";
 
 import { accounts, disputeApprovals, disputes, getDb } from "~/db";
-import { beganWhileOverdue } from "~/lib/billing/overdue";
 import { HOUR_MS, MINUTE_MS } from "~/lib/constants";
-import { accountProcessingEligibleCondition } from "~/lib/cron/due-steps";
-import {
-  DISPUTE_AUTO_SUBMIT_HOURS,
-  NO_DISPUTE_CONNECTION,
-  SUBMITTED_OR_RESOLVED,
-} from "~/lib/disputes/approval";
+import { DISPUTE_AUTO_SUBMIT_HOURS, NO_DISPUTE_CONNECTION } from "~/lib/disputes/approval";
 import {
   buildReleaseApproval,
   buildSubmissionConfirmationBatch,
 } from "~/lib/disputes/approval.server";
+import { autoSubmits } from "~/lib/disputes/auto-submit.server";
 import { hasNarrative } from "~/lib/disputes/detail";
 import {
   sendDisputeAutoSubmitFailedNotice,
@@ -85,21 +67,11 @@ async function dueForAutoSubmit(env: Env, now: Date, onlyId?: string) {
     .where(
       and(
         onlyId === undefined ? undefined : eq(disputes.id, onlyId),
-        notInArray(disputes.state, [...SUBMITTED_OR_RESOLVED]),
-        isNull(disputes.submittedAt),
-        eq(disputes.status, "needs_response"),
-        gt(disputes.evidenceDeadline, now),
+        autoSubmits(now),
         lte(
           disputes.evidenceDeadline,
           new Date(now.getTime() + DISPUTE_AUTO_SUBMIT_HOURS * HOUR_MS),
         ),
-        isNotNull(disputes.stripeConnectionId),
-        eq(accounts.disputeAutoSubmit, true),
-        isNotNull(accounts.disputeAutoSubmitAt),
-        isNotNull(accounts.disputeAutoSubmitByEmail),
-        eq(accounts.disputesEnabled, true),
-        accountProcessingEligibleCondition(),
-        not(beganWhileOverdue(disputes.accountId, disputes.createdAt)),
         notExists(
           db
             .select({ one: sql`1` })

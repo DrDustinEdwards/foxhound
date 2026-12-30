@@ -30,12 +30,18 @@ export interface RecoverySwitch {
   off: boolean;
   /** Never on yet, so every failed payment waits for it (cron/due-steps.ts neverStartedCondition). */
   neverOn: boolean;
+  /** Foxhound paused the account: nothing runs on it, whatever its own switches say. */
+  paused: boolean;
 }
 
 export async function readRecoverySwitch(db: Db, accountId: string): Promise<RecoverySwitch> {
   const [[account], connections] = await Promise.all([
     db
-      .select({ on: accounts.liveSendsEnabled, startedAt: accounts.recoveryStartedAt })
+      .select({
+        on: accounts.liveSendsEnabled,
+        startedAt: accounts.recoveryStartedAt,
+        paused: accounts.processingPaused,
+      })
       .from(accounts)
       .where(eq(accounts.id, accountId))
       .limit(1),
@@ -45,7 +51,11 @@ export async function readRecoverySwitch(db: Db, accountId: string): Promise<Rec
       .where(activeConnectionWhere(accountId)),
   ]);
   const off = account?.on === false && connections.some((c) => c.livemode);
-  return { off, neverOn: off && account.startedAt === null };
+  return {
+    off,
+    neverOn: off && account.startedAt === null,
+    paused: account?.paused ?? false,
+  };
 }
 
 /** Includes disconnected ones, so "never connected" and "disconnected everything" get different empty states. */

@@ -5,6 +5,7 @@ import { countRows } from "~/db/scope";
 import { startOfUtcMonthMs } from "~/lib/billing/preview.server";
 import { HEALTH_SCORE_AT_RISK_THRESHOLD, HOUR_MS } from "~/lib/constants";
 import { SUBMITTED_OR_RESOLVED } from "~/lib/disputes/approval";
+import { notAnsweredInStripe } from "~/lib/disputes/approval.server";
 import { RESOLVED_DISPUTE_STATES } from "~/lib/disputes/labels";
 import {
   accountCurrencyOf,
@@ -131,7 +132,7 @@ export function disputesDueSoonWhere(accountId: string, nowMs: number): SQL {
   return and(
     eq(disputes.accountId, accountId),
     notInArray(disputes.state, [...SUBMITTED_OR_RESOLVED]),
-    sql`coalesce(${disputes.stripeSubmissionCount}, 0) = 0`,
+    notAnsweredInStripe,
     sql`${disputes.evidenceDeadline} is not null`,
     lte(disputes.evidenceDeadline, new Date(nowMs + DISPUTE_URGENT_HOURS * HOUR_MS)),
   ) as SQL;

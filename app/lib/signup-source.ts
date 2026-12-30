@@ -23,6 +23,7 @@ export const SIGNUP_SOURCES = {
   emdash: "EmDash",
   "stripe-marketplace": "Stripe App Marketplace",
   claude: "Claude connector",
+  grok: "Grok",
   mcp: "Another MCP client",
 } as const;
 
@@ -40,7 +41,8 @@ export function isSignupSource(value: unknown): value is SignupSource {
  *  its claim. A Claude directory listing and a hand-added Claude connector look the same here. */
 export function sourceOfMcpClient(url: string): SignupSource {
   const host = URL.parse(url)?.hostname ?? "";
-  return host === "claude.ai" || host === "claude.com" ? "claude" : "mcp";
+  if (host === "claude.ai" || host === "claude.com") return "claude";
+  return host === "grok.com" ? "grok" : "mcp";
 }
 
 /** The source this browser arrived from, from the __Host- cookie only. */

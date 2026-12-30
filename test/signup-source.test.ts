@@ -171,10 +171,12 @@ describe("the MCP registry entry", () => {
 });
 
 describe("an app connecting over MCP", () => {
-  it("is Claude only when its own host says so", () => {
+  it("is Claude or Grok only when its own host says so", () => {
     expect(sourceOfMcpClient("https://claude.ai/api/mcp/auth_callback")).toBe("claude");
     expect(sourceOfMcpClient("https://claude.com/api/mcp/auth_callback")).toBe("claude");
+    expect(sourceOfMcpClient("https://grok.com/connectors-oauth-exchange-code/")).toBe("grok");
     expect(sourceOfMcpClient("https://claude.ai.example.com/callback")).toBe("mcp");
+    expect(sourceOfMcpClient("https://grok.com.example.com/callback")).toBe("mcp");
     expect(sourceOfMcpClient("http://localhost:8787/callback")).toBe("mcp");
   });
 });

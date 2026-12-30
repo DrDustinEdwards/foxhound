@@ -22,6 +22,7 @@ import { accountMoneyCurrency } from "~/lib/intelligence/directory.server";
 import { isOwner } from "~/lib/auth";
 import { accountPost, accountScope } from "~/lib/auth/context";
 import {
+  ANSWERED_IN_STRIPE_LABEL,
   daysUntilDeadline,
   deadlineClassName,
   deadlineShort,
@@ -30,6 +31,7 @@ import {
   humanizeDisputeReason,
   isDisputeResolved,
 } from "~/lib/disputes/labels";
+import { waitsOnBank } from "~/lib/disputes/approval";
 import { getDisputeFeesOwed } from "~/lib/disputes/fees-owed.server";
 import {
   isWarningIntent,
@@ -209,13 +211,16 @@ export default function Disputes({ loaderData, actionData }: Route.ComponentProp
             <tbody>
               {disputes.map((d) => {
                 const resolved = isDisputeResolved(d.state);
-                const days = daysUntilDeadline(d.evidenceDeadline, nowMs);
-                const status = disputeListStatus({
-                  state: d.state,
-                  submittedBy: d.submittedBy,
-                  hasEvidence: hasEvidence.has(d.id),
-                  stripeStatus: d.status,
-                });
+                const answered = waitsOnBank(d);
+                const days = answered ? null : daysUntilDeadline(d.evidenceDeadline, nowMs);
+                const status = answered
+                  ? { label: ANSWERED_IN_STRIPE_LABEL, tone: "neutral" as const }
+                  : disputeListStatus({
+                      state: d.state,
+                      submittedBy: d.submittedBy,
+                      hasEvidence: hasEvidence.has(d.id),
+                      stripeStatus: d.status,
+                    });
                 const name = d.customerName || "Unknown";
                 const score = d.stripeCustomerId ? health[d.stripeCustomerId] : undefined;
                 return (

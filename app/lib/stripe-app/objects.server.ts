@@ -13,10 +13,10 @@ import { byAccountActive, countRows } from "~/db/scope";
 import { startOfUtcMonthMs } from "~/lib/billing/preview.server";
 import { disputesDueSoonWhere, openDisputesWhere } from "~/lib/dashboard/console.server";
 import { recoveryFunnel } from "~/lib/dashboard/stats.server";
-import { canApproveDispute, hashEvidence } from "~/lib/disputes/approval";
+import { canApproveDispute, hashEvidence, waitsOnBank } from "~/lib/disputes/approval";
 import { NARRATIVE_FIELD, evidenceFieldLabel, evidenceFieldText } from "~/lib/disputes/detail";
 import { EVIDENCE_FILE_FIELD, fileNameFromPath } from "~/lib/disputes/evidence-files";
-import { DISPUTE_STATE_LABELS } from "~/lib/disputes/labels";
+import { ANSWERED_IN_STRIPE_LABEL, DISPUTE_STATE_LABELS } from "~/lib/disputes/labels";
 import { getDisputeDetail, type DisputeDetail } from "~/lib/disputes/queries.server";
 import { groupSumByCurrency } from "~/lib/money/totals";
 import { openPath } from "~/lib/nav/open-path";
@@ -31,6 +31,7 @@ import {
   type DisputeState,
   FAILED_PAYMENT_STATUS_UNRECOVERED,
   FAILED_PAYMENT_STATUS_WAITING,
+  PANEL_ROWS,
 } from "~/lib/constants";
 
 import type { RecoveryStepRow } from "~/lib/recovery/queries.server";
@@ -43,9 +44,6 @@ import type {
   PanelStep,
   PanelSummary,
 } from "./panel-types";
-
-/** How many of a customer's recoveries and disputes a panel lists, newest first. */
-const PANEL_ROWS = 10;
 
 const iso = (at: Date | null) => (at ? at.toISOString() : null);
 
@@ -289,6 +287,8 @@ const panelDisputeColumns = {
   currency: disputes.currency,
   reason: disputes.reason,
   evidenceDeadline: disputes.evidenceDeadline,
+  submittedAt: disputes.submittedAt,
+  stripeSubmissionCount: disputes.stripeSubmissionCount,
 };
 
 /** A dispute row of `accountId` as a panel lists it. */
@@ -296,14 +296,17 @@ function panelDispute(
   accountId: string,
   d: Pick<typeof disputes.$inferSelect, keyof typeof panelDisputeColumns>,
 ): PanelDispute {
+  const answered = waitsOnBank(d);
   return {
     id: d.id,
     state: d.state,
-    stateLabel: DISPUTE_STATE_LABELS[d.state as DisputeState] ?? d.state,
+    stateLabel: answered
+      ? ANSWERED_IN_STRIPE_LABEL
+      : (DISPUTE_STATE_LABELS[d.state as DisputeState] ?? d.state),
     amountCents: d.amountCents,
     currency: d.currency,
     reason: d.reason,
-    evidenceDeadline: iso(d.evidenceDeadline),
+    evidenceDeadline: answered ? null : iso(d.evidenceDeadline),
     path: openPath(accountId, `/disputes/${d.id}`),
   };
 }
@@ -337,14 +340,14 @@ export async function customerPanel(
   return { recoveries, disputes: found };
 }
 
-/** The same for whoever has this email address, across the whole account. */
+/** The same for whoever has this lowercase email address, across the whole account. */
 export async function emailPanel(
   db: Db,
   accountId: string,
   email: string,
 ): Promise<{ recoveries: PanelRecovery[]; disputes: PanelDispute[] }> {
   const scope: PanelScope = { accountId, connectionId: null, sole: false };
-  const has = (column: SQLiteColumn) => eq(sql`lower(${column})`, email.trim().toLowerCase());
+  const has = (column: SQLiteColumn) => eq(sql`lower(${column})`, email);
   const [recoveries, found] = await Promise.all([
     recoveriesWhere(db, scope, has(failedPayments.customerEmail), PANEL_ROWS),
     disputesWhere(db, scope, has(disputes.customerEmail)),
@@ -401,7 +404,10 @@ export async function disputeReview(
   if (!detail) return null;
   const dispute = panelDispute(scope.accountId, detail.dispute);
   const filled = detail.evidence.filter((e) => e.fieldValue.trim() !== "");
-  const approvable = !detail.approval && canApproveDispute(dispute.state as DisputeState);
+  const approvable =
+    !detail.approval &&
+    !waitsOnBank(detail.dispute) &&
+    canApproveDispute(dispute.state as DisputeState);
   return {
     dispute,
     narrative: filled.find((e) => e.fieldName === NARRATIVE_FIELD)?.fieldValue ?? "",
