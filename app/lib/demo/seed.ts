@@ -154,12 +154,11 @@ async function seedDemoBusiness(db: Db, business: DemoBusiness, now: Date): Prom
     idPrefix: business.idPrefix,
     disputeOnlyPlan: data.disputeOnlyPlan,
   });
-  const latestMrr = intelligence.mrrSnapshots[intelligence.mrrSnapshots.length - 1];
   const narrative = buildNarrativeSeed({
     accountId,
     now,
     customers: intelligence.customerContext,
-    latestMrr,
+    mrrSnapshots: intelligence.mrrSnapshots,
     idPrefix: business.idPrefix,
   });
 
@@ -173,7 +172,7 @@ async function seedDemoBusiness(db: Db, business: DemoBusiness, now: Date): Prom
     processingPaused: true,
     recoveryStartedAt: new Date(now.getTime() - DEMO_ACCOUNT_AGE_MS),
     theme: "dark",
-    mrrEstimateCents: latestMrr?.totalMrrCents ?? 0,
+    mrrEstimateCents: intelligence.mrrSnapshots.at(-1)?.totalMrrCents ?? 0,
     notificationEmail: DEMO_MEMBER_EMAIL,
     digestEmail: DEMO_MEMBER_EMAIL,
   });

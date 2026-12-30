@@ -12,7 +12,8 @@ import type { RawDiscount } from "./sync-stripe-cache.server";
 interface NarrowSubscriptionItem {
   priceId: string;
   productId: string | null;
-  unitAmountCents: number;
+  /** Null for a tiered price, whose amount depends on the quantity and is not in the list Stripe returns. */
+  unitAmountCents: number | null;
   quantity: number;
   interval: BillingInterval;
   intervalCount: number;
@@ -70,6 +71,15 @@ function narrowSchedule(schedule: Stripe.Subscription["schedule"]): ScheduleTerm
   };
 }
 
+/** `unit_amount` is null for a price with a fraction of a cent, which only the decimal holds. */
+function unitAmountOf(price: Stripe.Price): number | null {
+  if (price.billing_scheme !== "tiered") {
+    return Number(price.unit_amount_decimal ?? price.unit_amount ?? 0);
+  }
+  // Usage is not known here, and is not recurring.
+  return price.recurring?.usage_type === "metered" ? 0 : null;
+}
+
 export function narrowSubscriptionForSync(sub: Stripe.Subscription): NarrowSubscription {
   return {
     status: sub.status,
@@ -80,7 +90,7 @@ export function narrowSubscriptionForSync(sub: Stripe.Subscription): NarrowSubsc
     items: sub.items.data.map((item) => ({
       priceId: item.price.id,
       productId: asId(item.price.product) || null,
-      unitAmountCents: item.price.unit_amount ?? 0,
+      unitAmountCents: unitAmountOf(item.price),
       quantity: item.quantity ?? 1,
       interval: billingInterval(item.price.recurring?.interval),
       intervalCount: Math.max(1, item.price.recurring?.interval_count ?? 1),

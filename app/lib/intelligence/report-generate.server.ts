@@ -71,6 +71,7 @@ export async function generateMonthlyReport(
   }));
   const facts = narrativeFactsFor({
     currency,
+    mrrIncomplete: mrr.incomplete,
     mrrLatest: mrr.latest,
     scored,
   });

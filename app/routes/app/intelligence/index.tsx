@@ -18,6 +18,7 @@ import {
   GENERATE_REPORT_ERROR_STATUS,
   dayOverDayCents,
   FIRST_SNAPSHOT_SENTENCE,
+  MRR_INCOMPLETE_SENTENCE,
   monthLabel,
   narrativeErrorMessage,
   newMrrMonthToDateCents,
@@ -42,7 +43,11 @@ import {
   type GenerateReportResult,
 } from "~/lib/intelligence/report-generate.server";
 import { getIntelligenceOverview, getReportsArchive } from "~/lib/intelligence/views.server";
-import { getHealthDistribution, getMrrSnapshotSeries } from "~/lib/intelligence/trends.server";
+import {
+  getHealthDistribution,
+  getMrrSnapshotSeries,
+  isMrrIncomplete,
+} from "~/lib/intelligence/trends.server";
 import { formatMoney, formatMoneyShort, toMajorUnits } from "@dustinedwards/site-runtime/money";
 
 import { ConsolePage } from "~/components/console-page";
@@ -59,16 +64,18 @@ export async function loader({ context }: Route.LoaderArgs) {
   const { auth, db, accountId } = accountScope(context);
 
   const nowMs = Date.now();
-  const [overview, healthDistribution, mrrSeries, archive] = await Promise.all([
+  const [overview, healthDistribution, mrrSeries, archive, mrrIncomplete] = await Promise.all([
     getIntelligenceOverview(db, accountId),
     getHealthDistribution(db, accountId, nowMs),
     getMrrSnapshotSeries(db, accountId, nowMs),
     getReportsArchive(db, accountId),
+    isMrrIncomplete(db, accountId),
   ]);
   return {
     overview,
     healthDistribution,
     mrrSeries,
+    mrrIncomplete,
     reports: archive.map((r) => ({ month: monthKey(r.reportMonth), narrative: r.narrative })),
     currentMonth: monthKey(new Date(nowMs)),
     nowMs,
@@ -109,8 +116,16 @@ export async function action({ context, request }: Route.ActionArgs) {
 }
 
 export default function IntelligenceDashboardPage({ loaderData }: Route.ComponentProps) {
-  const { overview, healthDistribution, mrrSeries, reports, currentMonth, nowMs, isDemo } =
-    loaderData;
+  const {
+    overview,
+    healthDistribution,
+    mrrSeries,
+    mrrIncomplete,
+    reports,
+    currentMonth,
+    nowMs,
+    isDemo,
+  } = loaderData;
   const latest = mrrSeries[mrrSeries.length - 1];
 
   return (
@@ -119,12 +134,17 @@ export default function IntelligenceDashboardPage({ loaderData }: Route.Componen
         // A plain panel rather than Empty, whose title would be a heading.
         <div className="cap-panel">
           <div className="cap-panel-body fh-center">
-            <p className="fh-body fh-medium fh-text">Syncing your MRR data</p>
-            <p className="fh-small fh-quiet">{FIRST_SNAPSHOT_SENTENCE}</p>
+            <p className="fh-body fh-medium fh-text">
+              {mrrIncomplete ? "MRR is not complete" : "Syncing your MRR data"}
+            </p>
+            <p className="fh-small fh-quiet">
+              {mrrIncomplete ? MRR_INCOMPLETE_SENTENCE : FIRST_SNAPSHOT_SENTENCE}
+            </p>
           </div>
         </div>
       ) : (
         <div className="fh-intel-stack">
+          {mrrIncomplete ? <p className="fh-small fh-quiet">{MRR_INCOMPLETE_SENTENCE}</p> : null}
           <StatCards series={mrrSeries} latest={latest} nowMs={nowMs} />
           <MrrTrend series={mrrSeries} currency={latest.currency} />
           <NrrCard series={mrrSeries} />

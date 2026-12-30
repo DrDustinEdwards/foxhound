@@ -1,5 +1,6 @@
 import type { customerContext, intelligenceReports, mrrSnapshots } from "~/db";
 import { narrativeFactsFor, writeIntelligenceNarrative } from "~/lib/intelligence/narrative";
+import { type DailyMrrRow, rollUpByMonth } from "~/lib/intelligence/mrr";
 import type { HealthFactor } from "~/lib/intelligence/risk";
 
 // Written by the same template real merchants get (narrative.ts). The demo account is firewalled out of the nightly
@@ -19,10 +20,10 @@ export function buildNarrativeSeed(input: {
   accountId: string;
   now: Date;
   customers: readonly CustomerContextInsert[];
-  latestMrr: MrrSnapshotInsert | undefined;
+  mrrSnapshots: readonly MrrSnapshotInsert[];
   idPrefix: string;
 }): NarrativeSeed {
-  const { accountId, now, customers, latestMrr, idPrefix } = input;
+  const { accountId, now, customers, mrrSnapshots, idPrefix } = input;
   const scored = customers
     .filter((c) => c.healthScore != null)
     .map((c) => ({
@@ -36,16 +37,9 @@ export function buildNarrativeSeed(input: {
   const result = writeIntelligenceNarrative(
     narrativeFactsFor({
       currency: "usd",
-      mrrLatest: latestMrr
-        ? {
-            totalMrrCents: latestMrr.totalMrrCents ?? 0,
-            newMrrCents: latestMrr.newMrrCents ?? 0,
-            expansionMrrCents: latestMrr.expansionMrrCents ?? 0,
-            contractionMrrCents: latestMrr.contractionMrrCents ?? 0,
-            churnMrrCents: latestMrr.churnMrrCents ?? 0,
-            reactivationMrrCents: latestMrr.reactivationMrrCents ?? 0,
-          }
-        : null,
+      mrrIncomplete: false,
+      // buildSnapshots sets every column.
+      mrrLatest: rollUpByMonth(mrrSnapshots as readonly DailyMrrRow[]).at(-1) ?? null,
       scored,
     }),
   );

@@ -51,7 +51,7 @@ function buildIntelligencePreview(seededAt: Date, now: Date): IntelligencePrevie
     accountId: DEMO_ACCOUNT_ID,
     now: seededAt,
     customers: seed.customerContext,
-    latestMrr: latest,
+    mrrSnapshots: snapshots,
     idPrefix: "d",
   });
   const currency = latest?.currency ?? "usd";

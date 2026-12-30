@@ -19,6 +19,10 @@ export function monthLabel(yyyymm: string): string {
 /** The first snapshot is the nightly intelligence run (CRON_SCHEDULE_DAILY). */
 export const FIRST_SNAPSHOT_SENTENCE = "The first snapshot runs tonight. Check back tomorrow.";
 
+/** Shown wherever MRR is, when the latest nightly run did not reach every customer (trends.server.ts isMrrIncomplete). */
+export const MRR_INCOMPLETE_SENTENCE =
+  "The last nightly update could not read every Stripe customer on this account, so total MRR is not up to date. Health scores cover only the customers it read.";
+
 /** Every `stride`th item plus the last, keeping the newest day. */
 export function sampleEveryNth<T>(items: readonly T[], stride = 7): T[] {
   return items.filter((_, i) => i % stride === 0 || i === items.length - 1);

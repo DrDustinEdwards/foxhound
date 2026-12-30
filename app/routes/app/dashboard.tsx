@@ -18,7 +18,7 @@ import { formatAmounts } from "~/lib/money/totals";
 import { readRecoverySwitch } from "~/lib/settings/queries.server";
 import { recoveryRateStatusTone } from "~/lib/dashboard/recovery-rate";
 import { getMrrAnalytics, getRecoveryStats } from "~/lib/dashboard/stats.server";
-import { FIRST_SNAPSHOT_SENTENCE } from "~/lib/intelligence/dashboard";
+import { FIRST_SNAPSHOT_SENTENCE, MRR_INCOMPLETE_SENTENCE } from "~/lib/intelligence/dashboard";
 import { drawMrrTrend } from "~/lib/intelligence/dashboard-charts";
 import { isCohortRows } from "~/lib/intelligence/mrr";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
@@ -129,6 +129,9 @@ export default function Console({ loaderData }: Route.ComponentProps) {
         <h2 id="mrr-analytics" className="fh-title fh-medium fh-text">
           MRR Analytics
         </h2>
+        {latest && mrr.incomplete ? (
+          <p className="fh-small fh-quiet">{MRR_INCOMPLETE_SENTENCE}</p>
+        ) : null}
 
         {latest ? (
           <div className="fh-console-charts">
@@ -175,7 +178,11 @@ export default function Console({ loaderData }: Route.ComponentProps) {
             {/* Only an account whose intelligence-sync will run is promised a date. */}
             <Empty
               kind="nothing-yet"
-              title={mrrEmptySentence(consoleView.mrrSync, FIRST_SNAPSHOT_SENTENCE)}
+              title={
+                mrr.incomplete
+                  ? MRR_INCOMPLETE_SENTENCE
+                  : mrrEmptySentence(consoleView.mrrSync, FIRST_SNAPSHOT_SENTENCE)
+              }
             />
           </div>
         )}
