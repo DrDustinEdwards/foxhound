@@ -41,6 +41,11 @@ Foxhound reads those payments from the Stripe account you connect to it. See Fox
 1. Install and activate the plugin.
 2. Connect your Stripe account at [foxhoundapp.com](https://foxhoundapp.com/?via=woocommerce).
 
+== Screenshots ==
+
+1. The email a shopper gets after their card fails.
+2. The store's own payment page, where the email sends them.
+
 == Changelog ==
 
 = 1.0.0 =

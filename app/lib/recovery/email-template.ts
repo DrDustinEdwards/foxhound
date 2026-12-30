@@ -41,7 +41,9 @@ export const HAND_PAID_COPY = "hand_paid";
  *  on file. */
 export const ONE_TIME_COPY = "one_time";
 
-const button = (url: string): string => `<p><a href="${url}">Update Payment Method</a></p>`;
+/** Alone in its paragraph, so the email shows only a button; a link inside a sentence is also repeated below it as one. */
+const button = (url: string, label = "Update Payment Method"): string =>
+  `<p><a href="${url}">${label}</a></p>`;
 
 export const failureDate = (at: Date): string =>
   at.toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
@@ -122,10 +124,6 @@ function hasStepTemplate(stepType: string | null | undefined): boolean {
   return stepType != null && Object.hasOwn(STEP_TEMPLATES, stepType);
 }
 
-function link(url: string, label: string): string {
-  return `<a href="${url}">${label}</a>`;
-}
-
 /** `revoked` is not a dunning message: the customer told their bank to stop, so it offers a choice and asks for no
  *  money. */
 function bodyFor(input: TemplateEmailInput): string {
@@ -136,28 +134,32 @@ function bodyFor(input: TemplateEmailInput): string {
     case "expired":
       return [
         `<p>Your card on file has expired, so we could not collect ${amountFormatted}.</p>`,
-        `<p>Retrying will not help until the card is replaced. You can ${link(updateUrl, "add a new card")} to settle it.</p>`,
+        `<p>Retrying will not help until the card is replaced. You can settle it by adding a new card.</p>`,
+        button(updateUrl, "Add a New Card"),
         sign,
       ].join("");
 
     case "fraud":
       return [
         `<p>Your bank declined our charge of ${amountFormatted} and flagged it for review. This is routine on recurring payments and does not mean anything is wrong with your account.</p>`,
-        `<p>We will not keep retrying the same card, because repeated attempts make banks more likely to keep blocking it. You can approve the charge with your bank, or ${link(updateUrl, "use a different card")}.</p>`,
+        `<p>We will not keep retrying the same card, because repeated attempts make banks more likely to keep blocking it. You can approve the charge with your bank, or use a different card.</p>`,
+        button(updateUrl, "Use a Different Card"),
         sign,
       ].join("");
 
     case "network":
       return [
         `<p>Your payment of ${amountFormatted} did not go through because of a connection problem between us and your bank, not because of anything on your side.</p>`,
-        `<p>We will keep trying. If you would rather use a different card, you can ${link(updateUrl, "do that here")}.</p>`,
+        `<p>We will keep trying, or you can use a different card.</p>`,
+        button(updateUrl, "Use a Different Card"),
         sign,
       ].join("");
 
     case "revoked":
       return [
         `<p>Your bank tells us the authorization for this payment has been withdrawn, so we will not attempt any further charges. The outstanding amount is ${amountFormatted}.</p>`,
-        `<p>If that was deliberate there is nothing more to do. If it was not, you can ${link(updateUrl, "add a new payment method")} to carry on.</p>`,
+        `<p>If that was deliberate there is nothing more to do. If it was not, you can add a new payment method to carry on.</p>`,
+        button(updateUrl, "Add a Payment Method"),
         sign,
       ].join("");
 
@@ -165,7 +167,8 @@ function bodyFor(input: TemplateEmailInput): string {
     case "unknown":
       return [
         `<p>Your payment of ${amountFormatted} was declined. Your bank did not tell us why, so we cannot say whether it is worth retrying.</p>`,
-        `<p>The reliable fix is to ${link(updateUrl, "update your payment method")}.</p>`,
+        `<p>The reliable fix is to update your payment method.</p>`,
+        button(updateUrl),
         sign,
       ].join("");
 
@@ -173,7 +176,8 @@ function bodyFor(input: TemplateEmailInput): string {
     default:
       return [
         `<p>Your payment of ${amountFormatted} did not go through. Your bank declined it, which usually means a temporary hold rather than a problem with your account.</p>`,
-        `<p>We will try again automatically. If you would rather sort it now, you can ${link(updateUrl, "update your payment method")}.</p>`,
+        `<p>We will try again automatically. If you would rather sort it now, you can update your payment method.</p>`,
+        button(updateUrl),
         sign,
       ].join("");
   }
@@ -201,16 +205,19 @@ function subjectFor(input: TemplateEmailInput): string {
 }
 
 /** The one email for a payment Foxhound never retries. `paragraphs` are already HTML. */
-function didNotGoThrough(input: TemplateEmailInput, paragraphs: string[]): EmailCopy {
+function didNotGoThrough(
+  input: TemplateEmailInput,
+  buttonLabel: string,
+  paragraphs: string[],
+): EmailCopy {
   return {
     subject: `Your payment to ${input.merchantName} did not go through`,
     bodyHtml: [
-      `Hi ${escapeHtml(orFallback(input.customerName, "there"))},`,
-      ...paragraphs,
-      `Thanks,<br />${escapeHtml(input.merchantName)}`,
-    ]
-      .map((p) => `<p>${p}</p>`)
-      .join(""),
+      `<p>Hi ${escapeHtml(orFallback(input.customerName, "there"))},</p>`,
+      ...paragraphs.map((p) => `<p>${p}</p>`),
+      button(input.updateUrl, buttonLabel),
+      `<p>Thanks,<br />${escapeHtml(input.merchantName)}</p>`,
+    ].join(""),
   };
 }
 
@@ -218,15 +225,15 @@ function didNotGoThrough(input: TemplateEmailInput, paragraphs: string[]): Email
 export function buildTemplateEmail(input: TemplateEmailInput): EmailCopy {
   // Hand-paid: nothing is retried and no card is on file, so every step asks to pay the invoice.
   if (input.declineCategory === HAND_PAID_COPY) {
-    return didNotGoThrough(input, [
+    return didNotGoThrough(input, "Pay Invoice", [
       `The card you used to pay your invoice of ${amountHtml(input)} was declined, so the invoice is still open.`,
-      `You can ${link(input.updateUrl, "pay the invoice here")} with another card or payment method.`,
+      `You can pay it with another card or payment method.`,
     ]);
   }
   if (input.declineCategory === ONE_TIME_COPY) {
-    return didNotGoThrough(input, [
+    return didNotGoThrough(input, "Finish Your Payment", [
       `Your payment of ${amountHtml(input)} to ${escapeHtml(input.merchantName)} did not go through, so you have not been charged.`,
-      `If you still want to complete it, you can ${link(input.updateUrl, "finish your payment here")}. If you have already paid another way, you can ignore this email.`,
+      `You can still finish it with the button below. If you have already paid another way, you can ignore this email.`,
     ]);
   }
   if (hasStepTemplate(input.stepType)) {

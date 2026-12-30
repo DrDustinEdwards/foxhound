@@ -359,6 +359,8 @@ function buildSystemPrompt(brandVoice: string, samples: readonly string[]): stri
     "- No corporate filler and no AI-sounding phrases.",
     "- Sound like a real person from the business, not a template.",
     "- Keep it short. One clear call to action: the update link provided.",
+    "- Put the link in a paragraph of its own, with two to four words in Title Case as its",
+    "  text. It is shown as a button.",
     "- Output valid HTML for the body.",
     PLAIN_WRITING_PROMPT,
   ].join("\n");

@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { DECLINE_CATEGORIES } from "~/lib/constants";
 import { passesQualityGate } from "~/lib/recovery/email-generation";
-import { buildTemplateEmail, type TemplateEmailInput } from "~/lib/recovery/email-template";
+import {
+  buildTemplateEmail,
+  HAND_PAID_COPY,
+  ONE_TIME_COPY,
+  type TemplateEmailInput,
+} from "~/lib/recovery/email-template";
 
 const base: TemplateEmailInput = {
   merchantName: "Teamflow",
@@ -38,6 +43,24 @@ describe("a payment older than the step's words", () => {
       expect(copy.bodyHtml).toContain("did not go through on December 3 and is still unpaid");
       expect(copy.bodyHtml).not.toMatch(/recent|week/);
       expect(passesQualityGate(copy)).toBe(true);
+    }
+  });
+});
+
+describe("the link", () => {
+  it("is one button alone in its paragraph, with a label written as one, whatever the copy", () => {
+    const steps = ["email_day1", "email_day3", "email_day7", "email_day14", "email_day30"];
+    const inputs = [
+      ...[...ALL_CATEGORIES, HAND_PAID_COPY, ONE_TIME_COPY].map((declineCategory) => ({
+        ...base,
+        declineCategory,
+      })),
+      ...steps.map((stepType) => ({ ...base, stepType })),
+    ];
+    for (const input of inputs) {
+      const { bodyHtml } = buildTemplateEmail(input);
+      expect(bodyHtml.match(/<a /g)).toHaveLength(1);
+      expect(bodyHtml).toMatch(/<p><a href="[^"]+">(?:(?:[A-Z][a-z]+|a) ?)+<\/a><\/p>/);
     }
   });
 });
