@@ -34,7 +34,7 @@ export const integrations = sqliteTable(
   ],
 );
 
-/** What happened, written by triggers (0121 and 0128) inside the write that made it happen, and only for an account with a
+/** What happened, written by triggers (0121 and 0129) inside the write that made it happen, and only for an account with a
  *  tool listening. No personal data: the payload is read from the subject when it is sent. */
 export const accountEvents = sqliteTable(
   "account_events",

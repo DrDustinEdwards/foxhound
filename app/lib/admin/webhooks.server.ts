@@ -9,20 +9,14 @@ import { webhookEvents } from "~/db";
 import { WEBHOOK_PAGE_SIZE, type WebhookFilters } from "~/lib/admin/webhooks";
 import { DAY_MS } from "~/lib/constants";
 
+/** An event that fails rolls back and leaves no row (Sentry and the logs record it), so only receipts are counted. */
 export interface WebhookHealthSummary {
   totalLast24h: number;
-  errorsLast24h: number;
-  unprocessedCount: number;
 }
 
 export async function getWebhookHealthSummary(db: Db): Promise<WebhookHealthSummary> {
   const recent = sql`${webhookEvents.receivedAt} >= ${Date.now() - DAY_MS}`;
-  const [totalLast24h, errorsLast24h, unprocessedCount] = await Promise.all([
-    countRows(db, webhookEvents, recent),
-    countRows(db, webhookEvents, and(recent, isNotNull(webhookEvents.errorMessage))),
-    countRows(db, webhookEvents, sql`${webhookEvents.processed} = 0`),
-  ]);
-  return { totalLast24h, errorsLast24h, unprocessedCount };
+  return { totalLast24h: await countRows(db, webhookEvents, recent) };
 }
 
 export type WebhookEventRow = typeof webhookEvents.$inferSelect;

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "8f87b400-0cf9-45fb-a1c7-a480ee5e4081",
+  "id": "b098d7e2-f4d0-44e4-9c78-1e996b993233",
   "prevId": "5469b9ad-067f-4d86-b661-6bed6ce79914",
   "tables": {
     "audit_digest_runs": {
@@ -8275,13 +8275,6 @@
             "occurred_at"
           ],
           "isUnique": false
-        },
-        "account_events_subject_idx": {
-          "name": "account_events_subject_idx",
-          "columns": [
-            "subject_id"
-          ],
-          "isUnique": false
         }
       },
       "foreignKeys": {
@@ -8358,13 +8351,6 @@
         },
         "last_result": {
           "name": "last_result",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "message_ref": {
-          "name": "message_ref",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

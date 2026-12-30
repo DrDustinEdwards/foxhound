@@ -246,6 +246,8 @@ describe("retention sweeps", () => {
     expect(monthly).toHaveLength(1);
     expect(monthly[0].promptTokens).toBe(N * 10);
     expect(monthly[0].completionTokens).toBe(N * 5);
+    // What each call was charged, summed: not a fresh price for the summed tokens.
+    expect(monthly[0].costCents).toBe(N);
   });
 });
 
@@ -256,6 +258,7 @@ describe("aggregateAiCalls", () => {
     model: "claude-sonnet-5",
     promptTokens: 1000,
     completionTokens: 500,
+    costCents: 1,
     createdAt: new Date("2026-04-10T00:00:00.000Z"),
     ...over,
   });

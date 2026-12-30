@@ -127,7 +127,7 @@ describe("the loader", () => {
   ) {
     sqlite
       .prepare(
-        "INSERT INTO billing_line_items (id, invoice_id, account_id, type, currency, amount_cents, credits_line_item_id, created_at) VALUES (?, ?, ?, 'credit', 'usd', ?, ?, 5)",
+        "INSERT INTO billing_line_items (id, invoice_id, account_id, type, currency, amount_cents, credits_line_item_id, stripe_credit_note_id, created_at) VALUES (?, ?, ?, 'credit', 'usd', ?, ?, 'cn_1', 5)",
       )
       .run(id, invoiceId, account, -cents, feeLineId);
   }
