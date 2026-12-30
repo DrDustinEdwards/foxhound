@@ -267,3 +267,37 @@ describe("a lost claim records nothing", () => {
     expect(stepRows()[0].executedAt).toBe(NOW.getTime() - 1000);
   });
 });
+
+describe("a sequence whose steps all came due while sends were held", () => {
+  function seedOverdueSteps(): void {
+    const insert = sqlite.prepare(
+      "INSERT INTO win_back_steps (id, win_back_sequence_id, account_id, step_number, scheduled_at, attempt_count) VALUES (?, 'wb_1', ?, ?, ?, 0)",
+    );
+    // Inserted last step first: the run must still take the earliest.
+    for (const n of [3, 2, 1])
+      insert.run(`st_${n}`, ACCOUNT, n, DUE.getTime() - (4 - n) * 86_400_000);
+  }
+
+  it("sends one step per run, earliest first, not the whole sequence at once", async () => {
+    seedSequence();
+    seedOverdueSteps();
+
+    expect((await runWinbackSends(env, NOW)).sent).toBe(1);
+
+    expect(stepRows().map((s) => s.executedAt !== null)).toEqual([true, false, false]);
+    expect(sequenceRows()[0].status).toBe("active");
+  });
+
+  it("a last step that is skipped for good closes the sequence", async () => {
+    seedSequence();
+    seedStep(3);
+    harness.outcome = { status: "suppressed" };
+
+    await runWinbackSends(env, NOW);
+
+    expect(stepRows()[0].result).toBe("skipped_unsubscribed");
+    expect(sequenceRows()).toEqual([
+      { id: "wb_1", status: "exhausted", resolvedAt: NOW.getTime() },
+    ]);
+  });
+});

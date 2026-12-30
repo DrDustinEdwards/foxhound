@@ -138,10 +138,22 @@ export function buildStaleAlertEmail(
   };
 }
 
-export function billingFailureError(failedAccountIds: string[], periodStart: Date): string | null {
-  if (failedAccountIds.length === 0) return null;
+/** `unchargedAccountIds` were invoiced but Stripe was not charged; the draft waits for the retry sweep. */
+export function billingFailureError(
+  failedAccountIds: string[],
+  periodStart: Date,
+  unchargedAccountIds: string[] = [],
+): string | null {
   const monthLabel = formatDate(periodStart, { style: "monthYear" });
-  return `${failedAccountIds.length} account(s) failed to invoice for ${monthLabel}: ${failedAccountIds.join(", ")}.`;
+  const parts = [
+    failedAccountIds.length > 0
+      ? `${failedAccountIds.length} account(s) failed to invoice for ${monthLabel}: ${failedAccountIds.join(", ")}.`
+      : "",
+    unchargedAccountIds.length > 0
+      ? `${unchargedAccountIds.length} account(s) were invoiced for ${monthLabel} but not charged: ${unchargedAccountIds.join(", ")}.`
+      : "",
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(" ") : null;
 }
 
 export function renderCronAlertEmail(

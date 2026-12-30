@@ -29,6 +29,7 @@ import {
   RETENTION_MCP_CALLS_DAYS,
   RETENTION_PREDICTIONS_DAYS,
   RETENTION_SWEEP_LIMIT,
+  RETENTION_SWEEP_MAX_PASSES,
   RETENTION_WEBHOOK_EVENTS_DAYS,
 } from "~/lib/constants";
 import { computeAiCallCostCents } from "~/lib/ai/cost";
@@ -53,21 +54,27 @@ async function deleteOlderThan(
   also?: SQL,
 ): Promise<number> {
   const predicate = also ? and(lt(tsColumn, cutoff), also) : lt(tsColumn, cutoff);
-  const rows = await db
-    .select({ id: idColumn })
-    .from(table)
-    .where(predicate)
-    .limit(RETENTION_SWEEP_LIMIT);
-  if (rows.length === 0) return 0;
-  await db
-    .delete(table)
-    .where(
-      inArray(
-        idColumn,
-        db.select({ id: idColumn }).from(table).where(predicate).limit(RETENTION_SWEEP_LIMIT),
-      ),
-    );
-  return rows.length;
+  let deleted = 0;
+  // Pages until a short one, so a table that grows faster than one page a day still drains. Capped to bound the run.
+  for (let pass = 0; pass < RETENTION_SWEEP_MAX_PASSES; pass++) {
+    const rows = await db
+      .select({ id: idColumn })
+      .from(table)
+      .where(predicate)
+      .limit(RETENTION_SWEEP_LIMIT);
+    if (rows.length === 0) break;
+    await db
+      .delete(table)
+      .where(
+        inArray(
+          idColumn,
+          db.select({ id: idColumn }).from(table).where(predicate).limit(RETENTION_SWEEP_LIMIT),
+        ),
+      );
+    deleted += rows.length;
+    if (rows.length < RETENTION_SWEEP_LIMIT) break;
+  }
+  return deleted;
 }
 
 function sweepOlderThan(

@@ -1,4 +1,3 @@
-import { sha256Hex } from "@dustinedwards/site-runtime/encoding";
 import { and, eq } from "drizzle-orm";
 import type { MoneyWriteBuilder } from "~/db/money-write";
 import { accounts, type Db, failedPayments, recoverySteps } from "~/db";
@@ -353,12 +352,8 @@ async function triggerNextStep(
 
 async function saveNote(req: ManualActionRequest): Promise<ManualActionOutcome> {
   const note = typeof req.note === "string" ? req.note : "";
-  // Keyed on content: the same text resubmitted is a no-op.
-  const key = manualActionIdempotencyKey(
-    NOTE_INTENT,
-    req.failedPaymentId,
-    (await sha256Hex(note)).slice(0, 16),
-  );
+  // Keyed per submit: a key on the text would drop a note set back to wording it once had, and saving is idempotent.
+  const key = manualActionIdempotencyKey(NOTE_INTENT, req.failedPaymentId, crypto.randomUUID());
   try {
     await req.commit(req.accountId, key, (db) =>
       buildSaveNoteBatch(db, {

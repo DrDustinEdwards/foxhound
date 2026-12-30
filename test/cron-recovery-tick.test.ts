@@ -163,6 +163,28 @@ describe("recovery tick: dispatch, isolation, telemetry", () => {
   });
 });
 
+describe("a retry held because the connection's charges are off", () => {
+  it("is put back instead of staying due, and is not charged", async () => {
+    const held: string[] = [];
+    let charged = false;
+    const result = await runRecoveryTick({} as Env, {
+      query: async () => [row({ stepId: "off", stepType: "retry_early", chargesEnabled: false })],
+      checkGuards: allowAll,
+      runRetry: async () => {
+        charged = true;
+        return { recovered: false };
+      },
+      flipExhausted: async () => [],
+      holdChargesOff: async (_env, stepId) => {
+        held.push(stepId);
+      },
+    });
+    expect(charged).toBe(false);
+    expect(held).toEqual(["off"]);
+    expect(result.rowsProcessed).toBe(0);
+  });
+});
+
 describe("the brake stops work already in flight, not just the next run", () => {
   const threeSteps = [
     row({ stepId: "s1", failedPaymentId: "fp_1", stepType: "retry_early" }),

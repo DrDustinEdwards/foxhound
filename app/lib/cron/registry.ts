@@ -98,6 +98,11 @@ async function alertOnFailure(
   await alertCronFailure(env, getDb(env), { cronName, runId: ctx?.runId ?? null, error }, now);
 }
 
+/** The alert text for a run whose items failed one by one, which the runner still records as ok. */
+function failedItemsError(failed: number, what: string): string | null {
+  return failed > 0 ? `${failed} ${what} failed in this run.` : null;
+}
+
 const billingMonthly: CronHandler = async (env, ctx) => {
   const nowMs = Date.now();
   const { accounts, sweep } = await runMonthlyBilling(env, nowMs);
@@ -108,6 +113,7 @@ const billingMonthly: CronHandler = async (env, ctx) => {
     billingFailureError(
       accounts.filter((r) => r.error !== undefined).map((r) => r.accountId),
       computeBillingPeriod(nowMs).periodStart,
+      accounts.filter((r) => r.invoices.some((i) => i.chargeFailed)).map((r) => r.accountId),
     ),
     new Date(nowMs),
   );
@@ -191,6 +197,18 @@ const disputeReminders: CronHandler = async (env, ctx) => {
   const now = new Date();
   const result = await runDisputeReminders(env, now, ctx?.runId ?? null);
   const auto = await runDisputeAutoSubmit(env, now, ctx?.runId ?? null);
+  await alertOnFailure(
+    env,
+    "dispute-reminders",
+    ctx,
+    [
+      failedItemsError(result.failed, "dispute reminder(s)"),
+      failedItemsError(auto.failed, "dispute auto-submit(s)"),
+    ]
+      .filter(Boolean)
+      .join(" ") || null,
+    now,
+  );
   return {
     rowsProcessed: result.sent + auto.submitted,
     message: `${describeDisputeReminderRun(result)}; ${describeDisputeAutoSubmitRun(auto)}`,
@@ -198,7 +216,9 @@ const disputeReminders: CronHandler = async (env, ctx) => {
 };
 
 const setupNotices: CronHandler = async (env, ctx) => {
-  const { sent, failed } = await runSetupNotices(env, new Date(), ctx?.runId ?? null);
+  const now = new Date();
+  const { sent, failed } = await runSetupNotices(env, now, ctx?.runId ?? null);
+  await alertOnFailure(env, "setup-notices", ctx, failedItemsError(failed, "setup notice(s)"), now);
   return { rowsProcessed: sent, message: `${sent} sent, ${failed} failed` };
 };
 
@@ -263,8 +283,19 @@ const stripeDeauthorizeRetry: CronHandler = async (env, ctx) => {
   };
 };
 
-const stripeMissedEvents: CronHandler = async (env) => {
-  const result = await sweepMissedStripeEvents(env, new Date());
+const stripeMissedEvents: CronHandler = async (env, ctx) => {
+  const now = new Date();
+  const result = await sweepMissedStripeEvents(env, now);
+  await alertOnFailure(
+    env,
+    "stripe-missed-events",
+    ctx,
+    failedItemsError(
+      result.failed + result.accountErrors,
+      "missed-event replay(s) or account read(s)",
+    ),
+    now,
+  );
   return { rowsProcessed: result.replayed, message: describeMissedEventSweep(result) };
 };
 

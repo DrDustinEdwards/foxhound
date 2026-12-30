@@ -239,15 +239,18 @@ describe("note save", () => {
     expect(readPayment(sqlite).notes).toBeNull();
   });
 
-  it("the key collapses a resubmitted SAME note and varies when the text changes", async () => {
+  it("every submit has its own key, so a note set back to wording it once had is saved", async () => {
     const { sqlite, db } = seed();
     const keys: string[] = [];
     const commit = inMemoryCommit(sqlite, db, keys);
     await dispatchManualAction(request(db, commit, { intent: "note", note: "one" }));
-    await dispatchManualAction(request(db, commit, { intent: "note", note: "one" }));
     await dispatchManualAction(request(db, commit, { intent: "note", note: "two" }));
-    expect(keys[0]).toBe(keys[1]);
-    expect(keys[2]).not.toBe(keys[0]);
+    await dispatchManualAction(request(db, commit, { intent: "note", note: "one" }));
+    expect(new Set(keys).size).toBe(3);
+    expect(readPayment(sqlite).notes).toBe("one");
+    // A resubmit of the same text (a retried request) writes the same note again and changes nothing.
+    await dispatchManualAction(request(db, commit, { intent: "note", note: "one" }));
+    expect(readPayment(sqlite).notes).toBe("one");
     expect(keys[0].startsWith("manual:note:fp_mine:")).toBe(true);
   });
 });

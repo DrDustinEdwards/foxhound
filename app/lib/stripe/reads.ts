@@ -98,7 +98,6 @@ function narrowSubscription(subscription: Stripe.Subscription): AuditSubscriptio
     customer?.invoice_settings?.default_payment_method ??
     null;
   const card = pm && typeof pm === "object" ? pm.card : null;
-  const price = subscription.items?.data?.[0]?.price;
   return {
     status: subscription.status,
     currency: subscription.currency,
@@ -108,21 +107,19 @@ function narrowSubscription(subscription: Stripe.Subscription): AuditSubscriptio
       ? { card: { exp_month: card.exp_month, exp_year: card.exp_year } }
       : null,
     items: {
-      data: price
-        ? [
-            {
-              price: {
-                unit_amount: price.unit_amount,
-                recurring: price.recurring
-                  ? {
-                      interval: price.recurring.interval,
-                      interval_count: price.recurring.interval_count,
-                    }
-                  : null,
-              },
-            },
-          ]
-        : [],
+      // Every item with its quantity: the audit's MRR sums them all (audit/engine.ts sumItems).
+      data: (subscription.items?.data ?? []).map(({ price, quantity }) => ({
+        quantity: quantity ?? null,
+        price: {
+          unit_amount: price.unit_amount,
+          recurring: price.recurring
+            ? {
+                interval: price.recurring.interval,
+                interval_count: price.recurring.interval_count,
+              }
+            : null,
+        },
+      })),
     },
     canceled_at: subscription.canceled_at,
     cancellation_details: subscription.cancellation_details

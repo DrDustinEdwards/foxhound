@@ -78,6 +78,8 @@ interface InvoiceRunResult {
   invoiceId: string;
   /** True only when a Stripe invoice was actually created. */
   charged: boolean;
+  /** True when a charge was owed and Stripe was not charged: the invoice stays a draft for the retry sweep. */
+  chargeFailed: boolean;
 }
 export interface AccountBillingResult {
   accountId: string;
@@ -210,8 +212,10 @@ export async function runAccountBilling(
     }
 
     let charged = false;
+    const chargeDue =
+      PLATFORM_CHARGES_ENABLED && applied && chargeableLines(summary.lines).length > 0;
     // No brake re-check, unlike the sweep: refusing now would only strand the invoice just committed.
-    if (PLATFORM_CHARGES_ENABLED && applied && chargeableLines(summary.lines).length > 0) {
+    if (chargeDue) {
       try {
         if (!platformCustomerId) {
           const createdCustomerId = await ensurePlatformCustomer(env, {
@@ -273,6 +277,7 @@ export async function runAccountBilling(
       lineItemCount: summary.lineItemCount,
       invoiceId,
       charged,
+      chargeFailed: chargeDue && !charged,
     });
   }
 
