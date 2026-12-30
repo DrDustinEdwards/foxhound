@@ -91,7 +91,7 @@ it("shows a dispute with the day to respond by", async () => {
   });
   const page = await show(PAGE);
   expect(page).toContain("$129.00");
-  expect(page).toContain("Respond by 2027-01-09");
+  expect(page).toContain("Respond by Jan 9, 2027");
 });
 
 it("says so when Foxhound does not answer, and keeps the key", async () => {

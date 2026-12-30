@@ -59,7 +59,7 @@ interface CustomerLine {
   progress?: PaymentProgress;
 }
 
-/** The same as lines a chat or an inbox can show as they are. */
+/** The same as lines a chat or an inbox can show as they are: what still needs someone first, then what is over. */
 function linesOf({
   payments,
   disputes,
@@ -70,31 +70,32 @@ function linesOf({
   expiringCard: { brand: string | null; last4: string | null; month: number; year: number } | null;
 }): CustomerLine[] {
   const day = (at: string) => formatDate(at, { style: "medium" });
-  return [
-    ...disputes.map((d) => ({
-      title: `${formatMoney(d.amountCents, d.currency)} dispute: ${d.stateLabel}`,
-      detail: [
-        humanizeDisputeReason(d.reason),
-        d.evidenceDeadline && d.state !== "submitted" && !isDisputeResolved(d.state)
-          ? `respond by ${day(d.evidenceDeadline)}`
-          : null,
-      ]
-        .filter(Boolean)
-        .join(" · "),
+  const dueOf = (d: (typeof disputes)[number]) =>
+    d.state === "submitted" || isDisputeResolved(d.state) ? null : d.evidenceDeadline;
+  const recovering = (p: (typeof payments)[number]) => p.status === FAILED_PAYMENT_STATUS_ACTIVE;
+  const dispute = (d: (typeof disputes)[number]) => {
+    const due = dueOf(d);
+    const reason = humanizeDisputeReason(d.reason);
+    return {
+      title: `${formatMoney(d.amountCents, d.currency)} dispute: ${due ? `Respond by ${day(due)}` : d.stateLabel}`,
+      detail: due ? `${reason} · ${d.stateLabel}` : reason,
       url: d.url,
-    })),
-    ...payments.map((p) => ({
-      title: `${formatMoney(p.amountCents, p.currency)} failed payment: ${p.statusLabel}`,
-      detail: `${p.kindLabel} · ${day(p.detectedAt)}`,
-      url: p.url,
-    })),
-    ...(expiringCard
-      ? [
-          {
-            title: "Card about to expire",
-            detail: `${humanize(expiringCard.brand ?? "card")} ${expiringCard.last4 ?? ""} · ${String(expiringCard.month).padStart(2, "0")}/${expiringCard.year}`,
-          },
-        ]
-      : []),
+    };
+  };
+  const payment = (p: (typeof payments)[number]) => ({
+    title: `${formatMoney(p.amountCents, p.currency)} failed payment: ${recovering(p) ? "Being recovered" : p.statusLabel}`,
+    detail: `${p.kindLabel} · ${day(p.detectedAt)}`,
+    url: p.url,
+  });
+  const card = expiringCard && {
+    title: `Card expires ${formatDate(Date.UTC(expiringCard.year, expiringCard.month - 1, 15), { style: "monthYear" })}`,
+    detail: [humanize(expiringCard.brand ?? "card"), expiringCard.last4].filter(Boolean).join(" "),
+  };
+  return [
+    ...disputes.filter(dueOf).map(dispute),
+    ...payments.filter(recovering).map(payment),
+    ...(card ? [card] : []),
+    ...disputes.filter((d) => !dueOf(d)).map(dispute),
+    ...payments.filter((p) => !recovering(p)).map(payment),
   ];
 }

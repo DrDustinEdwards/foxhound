@@ -26,8 +26,14 @@ interface Dispute extends Payment {
   respond_by: string | null;
 }
 
+interface Progress {
+  caption: string;
+  line: { image: string; words: string } | null;
+  next: { what: string; at: string } | null;
+}
+
 const PAYMENT_STATUS: Record<string, string> = {
-  active: "Active",
+  active: "Being recovered",
   waiting: "Waiting",
   recovered: "Recovered",
   failed_unrecovered: "Not recovered",
@@ -40,6 +46,9 @@ const DISPUTE_STATUS: Record<string, string> = {
   resolved_lost: "Lost",
   inquiry_closed: "Closed",
 };
+
+const day = (at: string) =>
+  new Date(at).toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" });
 
 /** The API's answer, or null when it does not know the key. */
 async function read<T>(ctx: Context, key: string, path: string): Promise<T | null> {
@@ -87,7 +96,7 @@ const payments = (rows: Payment[]) =>
     rows.map((row) => ({
       customer: row.customer.name ?? row.customer.email ?? "",
       amount: row.amount_text,
-      failed: row.failed_at.slice(0, 10),
+      failed: day(row.failed_at),
       status: PAYMENT_STATUS[row.status] ?? row.status,
       open: open(row.url),
     })),
@@ -107,7 +116,7 @@ const disputes = (rows: Dispute[]) =>
       amount: row.amount_text,
       status:
         DISPUTE_STATUS[row.status] ??
-        (row.respond_by ? `Respond by ${row.respond_by.slice(0, 10)}` : "Open"),
+        (row.respond_by ? `Respond by ${day(row.respond_by)}` : "Open"),
       open: open(row.url),
     })),
     "No disputes.",
@@ -139,6 +148,39 @@ const connect = (notice?: string) => [
 
 const UNKNOWN_KEY = "Foxhound does not know this key. Create a new one.";
 
+/** The newest payment still being recovered, as Foxhound draws its steps. */
+async function line(ctx: Context, key: string, rows: Payment[]) {
+  const newest = rows.find(({ status, customer }) => status === "active" && customer.email);
+  if (!newest) return [];
+  const { email, name } = newest.customer;
+  const found = await read<{ lines: { progress?: Progress }[] }>(
+    ctx,
+    key,
+    `customers?email=${encodeURIComponent(email ?? "")}`,
+  );
+  const progress = found?.lines.find((row) => row.progress?.line)?.progress;
+  if (!progress?.line) return [];
+  const { caption, line: drawn, next } = progress;
+  return [
+    {
+      type: "columns",
+      columns: [
+        [
+          {
+            type: "fields",
+            fields: [
+              { label: "Being recovered", value: `${newest.amount_text}, ${name ?? email}` },
+              { label: "Why it failed", value: caption },
+              ...(next ? [{ label: `Next ${next.what}`, value: day(next.at) }] : []),
+            ],
+          },
+        ],
+        [{ type: "image", url: drawn.image, alt: drawn.words }],
+      ],
+    },
+  ];
+}
+
 async function page(ctx: Context, notice?: string) {
   const key = await ctx.settings.get("key");
   if (!key) return connect(notice);
@@ -149,9 +191,10 @@ async function page(ctx: Context, notice?: string) {
   if (!failed || !disputed) return connect(UNKNOWN_KEY);
   return [
     // Disputes have a deadline, so they are not left under twenty payments.
-    { type: "header", text: "Disputes" },
+    { type: "header", text: "Foxhound disputes" },
     disputes(disputed),
-    { type: "header", text: "Failed payments" },
+    { type: "header", text: "Foxhound failed payments" },
+    ...(await line(ctx, key, failed)),
     payments(failed),
     {
       type: "actions",

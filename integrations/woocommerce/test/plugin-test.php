@@ -162,6 +162,8 @@ $closed = static function ( $key ) {
 	return array( "GET payment_intents/search $key", "POST payment_intents/pi_open/cancel $key", "POST payment_intents/pi_bank/cancel $key" );
 };
 $check( 'only the open payments are canceled', $calls, array_merge( $closed( 'sk_test_official' ), $closed( 'sk_test_pp' ), $closed( 'sk_test_fk' ) ) );
+$notes = wp_list_pluck( wc_get_order_notes( array( 'order_id' => $order->get_id() ) ), 'content' );
+$check( 'one note says the reminders stop', count( preg_grep( '/Foxhound stops its reminders/', $notes ) ), 1 );
 $calls = array();
 $order->update_meta_data( '_fkwcs_payment_mode', 'live' );
 foxhound_wc_close_funnelkit( $order );
