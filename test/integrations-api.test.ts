@@ -138,8 +138,12 @@ describe("webhooks", () => {
         "INSERT INTO integrations (id, account_id, kind, label, sealed_config, api_key_id, created_at) VALUES ('left', 'acct_1', 'webhook', 'x', 'x', ?, 1)",
       )
       .run(id);
+    sqlite.exec(
+      "INSERT INTO account_events (id, account_id, type, subject_id, occurred_at) VALUES ('ev', 'acct_1', 'test', 's', 1); INSERT INTO event_deliveries (id, account_id, event_id, integration_id) VALUES ('del', 'acct_1', 'ev', 'left')",
+    );
     expect(await revokeIntegrationKey(db, "acct_1", id)).toBe(true);
-    expect(sqlite.prepare("SELECT count(*) AS n FROM integrations").get()).toEqual({ n: 0 });
+    for (const table of ["integrations", "event_deliveries"])
+      expect(sqlite.prepare(`SELECT count(*) AS n FROM ${table}`).get()).toEqual({ n: 0 });
   });
 
   it("need a public address and a known event", async () => {
