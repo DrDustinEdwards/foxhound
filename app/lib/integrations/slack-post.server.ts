@@ -1,6 +1,6 @@
 import { timedFetch } from "@dustinedwards/site-runtime/http";
 
-import type { SlackMessage } from "./slack-message";
+import type { ForSlack } from "./slack-subject.server";
 
 // Writes in a Slack channel as Foxhound's bot. The channel's webhook (deliver.server.ts) can only add a message, never
 // redraw one, so it is what is left where the bot may not post.
@@ -45,8 +45,7 @@ async function call(token: string, method: string, body: object) {
 export async function postToSlack(
   token: string,
   channel: string,
-  { reply, ...message }: SlackMessage,
-  ref: string | null,
+  { message: { reply, ...message }, ref, burst }: ForSlack,
 ): Promise<SlackPost | null> {
   const refused = (error = "refused") => ({
     ok: false,
@@ -68,8 +67,9 @@ export async function postToSlack(
     }
     if (![...NOT_REDRAWN, ...NOT_ALLOWED].includes(redrawn.error ?? ""))
       return refused(redrawn.error);
-    // Somebody deleted it, or took the bot out. A step is no reason to write it again, and an outcome is.
-    if (!reply) return { ok: true, gone: false, result: "200" };
+    // Somebody deleted it, or took the bot out. A step is no reason to write it again. An outcome is, and so is one
+    // more payment in a burst.
+    if (!reply && !burst) return { ok: true, gone: false, result: "200" };
   }
   const written = await call(token, "chat.postMessage", {
     channel,

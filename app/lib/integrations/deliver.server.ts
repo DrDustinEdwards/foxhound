@@ -109,7 +109,7 @@ export async function sendEvent(
   try {
     if (isSlack && config.token) {
       const channel = tool.externalId!.split(":")[1]!;
-      const posted = await postToSlack(config.token, channel, slack.message, slack.ref);
+      const posted = await postToSlack(config.token, channel, slack);
       if (posted) return posted;
     }
     const { text, blocks } = slack.message;
@@ -229,9 +229,23 @@ async function serveTool(env: Env, db: Db, tool: Integration, now: Date, timeLef
             deliveredAt: now,
             nextAttemptAt: null,
             lastResult: result,
-            messageRef: ref && slack?.burst ? burstRef(ref) : ref,
+            messageRef: slack?.burst ? burstRef(ref ?? slack.ref) : ref,
           })
           .where(mine),
+        // A burst's message written anew keeps its count.
+        ...(slack?.burst && slack.ref && ref && ref !== slack.ref
+          ? [
+              db
+                .update(eventDeliveries)
+                .set({ messageRef: burstRef(ref) })
+                .where(
+                  and(
+                    eq(eventDeliveries.integrationId, tool.id),
+                    eq(eventDeliveries.messageRef, burstRef(slack.ref)!),
+                  ),
+                ),
+            ]
+          : []),
         db
           .update(integrations)
           .set({ lastDeliveredAt: now, failingSince: null })

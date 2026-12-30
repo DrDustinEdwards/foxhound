@@ -102,7 +102,6 @@ export async function paymentProgress(
         waiting: step.executedAt === null,
         words: `${retry ? "card retry" : "email"} ${label.endsWith("h") ? "at " : "on "}${words}`,
         what: retry ? "card retry" : "email",
-        when: words,
         stop: {
           mark: retry ? "retry" : "email",
           reached: stepTookEffect(step),
@@ -124,7 +123,7 @@ export async function paymentProgress(
   let note = ENDED[payment.status] ?? null;
   if (paidAt)
     note = byRetry
-      ? `Paid by the ${byRetry.when.replace(/ hours?$/, "-hour")} card retry`
+      ? `Paid by the ${byRetry.words}`
       : `Paid ${paidAt.label.endsWith("h") ? `after ${paidAt.words}` : `on ${paidAt.words}`}`;
 
   const list = (some: typeof steps) => some.map((step) => step.words).join(", ");

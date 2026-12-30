@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, isNotNull, like, not } from "drizzle-orm";
+import { and, desc, eq, gte, isNotNull } from "drizzle-orm";
 
 import { accountEvents, eventDeliveries, failedPayments, type Db } from "~/db";
 import { MINUTE_MS } from "~/lib/constants";
@@ -24,7 +24,7 @@ export interface ForSlack {
 const BURST_WINDOW_MS = 10 * MINUTE_MS;
 const BURST_AFTER = 5;
 const BURST = "burst:";
-export const burstRef = (ref: string) => `${BURST}${ref}`;
+export const burstRef = (ref: string | null) => ref && `${BURST}${ref}`;
 
 async function inBurst(
   db: Db,
@@ -33,14 +33,9 @@ async function inBurst(
   origin: string,
 ): Promise<ForSlack | null> {
   const recent = await db
-    .select({
-      ref: eventDeliveries.messageRef,
-      cents: failedPayments.amountCents,
-      currency: failedPayments.currency,
-    })
+    .select({ ref: eventDeliveries.messageRef })
     .from(accountEvents)
     .innerJoin(eventDeliveries, eq(eventDeliveries.eventId, accountEvents.id))
-    .innerJoin(failedPayments, eq(failedPayments.id, accountEvents.subjectId))
     .where(
       and(
         eq(accountEvents.accountId, tool.accountId),
@@ -54,7 +49,18 @@ async function inBurst(
   const last = recent.find(({ ref }) => ref!.startsWith(BURST))?.ref ?? null;
   if (!last && recent.length < BURST_AFTER) return null;
   const { amount, currency } = event.data as unknown as { amount: number; currency: string };
-  const shared = [...recent.filter(({ ref }) => ref === last), { cents: amount, currency }];
+  // All of the message's payments, however long ago the first of them failed.
+  const before = last
+    ? await db
+        .select({ cents: failedPayments.amountCents, currency: failedPayments.currency })
+        .from(eventDeliveries)
+        .innerJoin(accountEvents, eq(accountEvents.id, eventDeliveries.eventId))
+        .innerJoin(failedPayments, eq(failedPayments.id, accountEvents.subjectId))
+        .where(
+          and(eq(eventDeliveries.integrationId, tool.id), eq(eventDeliveries.messageRef, last)),
+        )
+    : [];
+  const shared = [...before, { cents: amount, currency }];
   const title = `${shared.length} more ${shared.length === 1 ? "payment" : "payments"} failed`;
   const total = formatAmounts(groupSumByCurrency(shared));
   const url = `${origin}${openPath(tool.accountId, "/recovery")}`;
@@ -65,7 +71,7 @@ async function inBurst(
   };
 }
 
-/** Null for a step of a payment that has no message to redraw. */
+/** Null for a step of a payment that has no message to redraw, and for all but the recovery of one told in a burst. */
 export async function forSlack(
   db: Db,
   tool: Integration,
@@ -73,7 +79,7 @@ export async function forSlack(
   subjectId: string,
   origin: string,
 ): Promise<ForSlack | null> {
-  const [last] = await db
+  const refs = await db
     .select({ ref: eventDeliveries.messageRef })
     .from(accountEvents)
     .innerJoin(eventDeliveries, eq(eventDeliveries.eventId, accountEvents.id))
@@ -82,13 +88,12 @@ export async function forSlack(
         eq(accountEvents.subjectId, subjectId),
         eq(eventDeliveries.integrationId, tool.id),
         isNotNull(eventDeliveries.messageRef),
-        not(like(eventDeliveries.messageRef, `${BURST}%`)),
       ),
     )
-    .orderBy(desc(accountEvents.occurredAt))
-    .limit(1);
-  const ref = last?.ref ?? null;
-  if (event.type === PROGRESS && !ref) return null;
+    .orderBy(desc(accountEvents.occurredAt));
+  const ref = refs.find((each) => !each.ref!.startsWith(BURST))?.ref ?? null;
+  if (!ref && event.type !== "payment.recovered" && (event.type === PROGRESS || refs.length > 0))
+    return null;
   if (event.type === "payment.failed" && !ref) {
     const shared = await inBurst(db, tool, event, origin);
     if (shared) return shared;
