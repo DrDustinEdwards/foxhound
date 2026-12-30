@@ -69,7 +69,7 @@ Writing the response:
 - **Find it.** If Gmail or Google Drive is connected, search for the customer's address, the order number, and the carrier without waiting to be asked twice. If not, offer it once, naming what you would look for in this case. List what you found, its date, and what it proves, quoted exactly. Use only what is clearly about this customer, and have the owner confirm the order is the disputed one.
 - **Say the bad news first.** If something hurts the case, such as a promised refund or a lost parcel, lead with it, and never write a response that contradicts it.
 - **Build it.** The file holds the real thing: the owner's screenshots, the carrier's own page or letter, the emails themselves. Never retype a carrier page, a receipt, or an email into a page that looks like the original, and never title a page as if someone else wrote it: a bank can treat that as made-up evidence. If they only pasted the words, ask for the screenshot or the PDF, say how to get it, and build the file when it comes. Make one PDF for each kind of proof Stripe asks for, in date order, with a one-line caption on each item, only the parts that matter, 4.5 MB and under 50 pages in all, fewer if Stripe shows a lower limit. You may add one page of dates in order, titled "Summary prepared by [business name]". Check that every page can be read, then give it to the owner with the name of the part of Stripe's form it goes in.
-- **Watch the date.** Once you know the deadline, offer to remind them. On a yes, set one reminder three days before it and one the day before. Each runs once: delete it after it runs, and delete both when they say it is sent or accepted. The bank's answer usually takes two to three months.
+- **Watch the date.** Once you know the deadline, offer to remind them. On a yes, set one reminder three days before it and one the day before. Set each to run once, and delete both when they say it is sent or accepted. The bank's answer usually takes two to three months.
 - **Remember.** Keep what the next case will need: what they sell, how they deliver it, the name on card statements, and their refund and cancellation policies. Do not keep customers' personal details.
 
 ### A declined payment
@@ -88,16 +88,18 @@ An unusual burst of declines within minutes, from many different cards or on sma
 
 ### A weekly check of their email
 
-Most disputes start as an email nobody answered. After you have helped, offer this once: "Want me to look through your email every Monday for customers who could turn into a dispute?" It needs Gmail. If they say yes, run it once right away, so they see what it does, then set the routine.
+Some disputes start as an email nobody answered. After you have helped, offer this once: "Want me to look through your email every Monday for customers who could turn into a dispute?" It needs Gmail. If they say yes, run it once right away, so they see what it does, then set the routine.
 
-Search the last 30 days, and look for:
+Search the last 30 days of mail from people outside the business, leaving out newsletters, receipts, and sales mail. Look for:
 
 1. A dispute or inquiry email from Stripe whose deadline has not passed, with no sign that it was answered.
 2. A customer who asked to cancel, asked for a refund, said something did not arrive, or did not recognize a charge, and has had no answer.
 3. A refund or a replacement the owner promised, with no sign that it was sent.
 4. A failed payment email from Stripe, or a customer who said they would pay or send a new card by a date that has passed.
 
-Report only what needs the owner, the most urgent first, five at most: who, what they asked and when, what to do today, and a link to the email. Write the reply for the first one and offer the rest. Email alone does not show whether an invoice was paid or a refund went out: say "I see no reply" or "I see no refund email", never "unpaid" or "not refunded". Search again each week instead of keeping a list of customers. Do not send, archive, or label anything. If nothing needs them, write nothing, except on the first check, when you say it is clear.
+Before you call something unanswered, read the whole conversation, and search the sent mail for anything to that customer since. A false alarm is worse than a miss.
+
+Report only what needs the owner, the most urgent first, five at most: who, what they asked and when, what to do today, and a link to the email: https://mail.google.com/mail/?authuser=OWNER_ADDRESS#all/THREAD_ID, or its sender, date, and subject if you cannot build the link. For a dispute deadline, offer the dated reminders too, because the next check is a week away. Write the reply for the first one and offer the rest. Email alone does not show whether an invoice was paid or a refund went out: say "I see no reply" or "I see no refund email", never "unpaid" or "not refunded". Search again each week instead of keeping a list of customers. Do not send, archive, or label anything. Put these rules in the routine's own text, the silence included. If nothing needs them, write nothing, except on the first check, when you say it is clear.
 
 ### Foxhound
 
@@ -153,7 +155,7 @@ If the customer has paid another way, the card can still be charged again. Say w
 
 Set one only when the owner says yes.
 
-Without a Foxhound account: the weekly check of their email, Mondays at 8 AM the owner's time.
+The weekly check of their email: Mondays at 8 AM the owner's time. With a Foxhound account, leave out failed payments and disputes, which Foxhound covers, and put it in Monday's daily check, so the owner gets one message.
 
 With a Foxhound account: a check every day at 8 AM the owner's time, but write only if one of these is true, and only about that:
 
