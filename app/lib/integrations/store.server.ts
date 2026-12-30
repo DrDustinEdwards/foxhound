@@ -161,7 +161,8 @@ export async function enableIntegration(db: Db, accountId: string, id: string): 
     .where(own(accountId, id));
 }
 
-/** Revokes an integration key and ends every endpoint it made. False when it is not this account's. */
+/** Revokes an integration key and ends every endpoint it made, in one step, so no endpoint outlives its key. Safe to
+ *  ask again. False when it is not this account's. */
 export async function revokeIntegrationKey(
   db: Db,
   accountId: string,
@@ -171,16 +172,28 @@ export async function revokeIntegrationKey(
     eq(apiKeys.id, keyId),
     eq(apiKeys.accountId, accountId),
     eq(apiKeys.scope, INTEGRATION_KEY_SCOPE),
-    isNull(apiKeys.revokedAt),
   );
   const [key] = await db.select({ id: apiKeys.id }).from(apiKeys).where(mine).limit(1);
   if (!key) return false;
-  await db.update(apiKeys).set({ revokedAt: new Date() }).where(mine);
-  const made = await db
-    .select({ id: integrations.id })
-    .from(integrations)
-    .where(and(eq(integrations.accountId, accountId), eq(integrations.apiKeyId, keyId)));
-  for (const { id } of made) await removeIntegration(db, accountId, id);
+  const made = and(eq(integrations.accountId, accountId), eq(integrations.apiKeyId, keyId));
+  await db.batch([
+    db
+      .update(apiKeys)
+      .set({ revokedAt: new Date() })
+      .where(and(mine, isNull(apiKeys.revokedAt))),
+    db
+      .delete(eventDeliveries)
+      .where(
+        and(
+          eq(eventDeliveries.accountId, accountId),
+          inArray(
+            eventDeliveries.integrationId,
+            db.select({ id: integrations.id }).from(integrations).where(made),
+          ),
+        ),
+      ),
+    db.delete(integrations).where(made),
+  ]);
   return true;
 }
 
