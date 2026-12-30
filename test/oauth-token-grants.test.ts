@@ -277,9 +277,9 @@ describe("a grant ends when the person who approved it leaves the account", () =
     expect(res.status).toBe(400);
     expect(await db.select().from(apiKeys)).toHaveLength(0);
     expect(await db.select().from(oauthGrants)).toHaveLength(0);
-    expect(sqlite.prepare("SELECT used_at FROM oauth_authorization_codes").get()).not.toEqual({
-      used_at: null,
-    });
+    expect(
+      sqlite.prepare("SELECT used_at IS NOT NULL AS spent FROM oauth_authorization_codes").all(),
+    ).toEqual([{ spent: 1 }]);
   });
 
   it("a write that fails leaves the code unspent, so the client can redeem it again", async () => {
