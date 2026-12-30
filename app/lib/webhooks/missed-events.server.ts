@@ -282,6 +282,11 @@ export async function sweepMissedStripeEvents(
       break;
     }
     result.accounts += 1;
+    const stamp = () =>
+      getDb(env)
+        .update(stripeConnections)
+        .set({ missedEventsSweptAt: now })
+        .where(eq(stripeConnections.id, conn.id));
     try {
       const r = await replayConnectionEvents(
         env,
@@ -295,16 +300,14 @@ export async function sweepMissedStripeEvents(
       result.failed += r.failed;
       if (r.overLimit) result.overLimit += 1;
       if (r.truncated) result.truncated = true;
+      await stamp();
     } catch {
       // Counts only: an error here can carry Stripe or token detail.
       result.accountErrors += 1;
+      // Stamped though Stripe could not be read, so a connection that keeps failing goes to the back of the line like
+      // any other and cannot hold the front of every run. A stamp that fails too is left for the next run.
+      await stamp().catch(() => {});
     }
-    // Stamped whether or not Stripe could be read, so a connection that keeps failing goes to the back of the line
-    // like any other and cannot hold the front of every run.
-    await getDb(env)
-      .update(stripeConnections)
-      .set({ missedEventsSweptAt: now })
-      .where(eq(stripeConnections.id, conn.id));
   }
   return result;
 }
