@@ -93,10 +93,19 @@ export async function readMcp(res: Response): Promise<McpAnswer> {
 /** The structured result of a tools/call, or the tool error it carried. */
 export function toolOutput(answer: McpAnswer): { isError: boolean; data: Record<string, unknown> } {
   const result = (
-    answer.json as { result?: { isError?: boolean; structuredContent?: Record<string, unknown> } }
+    answer.json as {
+      result?: {
+        isError?: boolean;
+        structuredContent?: Record<string, unknown>;
+        content?: { text: string }[];
+      };
+    }
   ).result;
   if (!result) throw new Error(`not a tool result: ${answer.text}`);
-  return { isError: result.isError === true, data: result.structuredContent ?? {} };
+  if (result.isError !== true) return { isError: false, data: result.structuredContent ?? {} };
+  // A refusal carries its JSON in the text block only; the SDK's own refusals are plain text.
+  const text = result.content?.[0]?.text ?? "";
+  return { isError: true, data: text.startsWith("{") ? JSON.parse(text) : {} };
 }
 
 /** A TOOL_CALL_LOG binding that accepts every row, for tests that are not about the log.

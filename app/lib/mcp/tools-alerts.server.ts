@@ -1,4 +1,8 @@
-import { applyAlertConfig, applyAlertCreate } from "~/lib/settings/apply-alerts.server";
+import {
+  ALERT_DIRECTIONS,
+  applyAlertConfig,
+  applyAlertCreate,
+} from "~/lib/settings/apply-alerts.server";
 
 import {
   CONFIRM_ARGUMENT,
@@ -32,7 +36,8 @@ export const MANAGE_ALERTS_TOOL: McpTool = {
       },
       direction: {
         type: "string",
-        description: "For create: whether the metric rising or dropping fires.",
+        enum: [...ALERT_DIRECTIONS],
+        description: "For create: fire when the metric is above or below the threshold.",
       },
       threshold: {
         type: ["number", "string"],

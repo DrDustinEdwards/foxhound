@@ -50,7 +50,6 @@ interface JsonRpcMessage {
   params?: { name?: unknown; arguments?: unknown; _meta?: unknown };
   result?: {
     isError?: boolean;
-    structuredContent?: { error?: unknown };
     content?: { text?: unknown }[];
   };
   error?: { message?: unknown };
@@ -99,6 +98,16 @@ export function answersIn(text: string, contentType: string | null): JsonRpcMess
   });
 }
 
+/** This server's refusals are JSON with an `error`; the SDK's own are plain text. */
+function errorText(text: string): string {
+  try {
+    const { error } = JSON.parse(text) as { error?: unknown };
+    return typeof error === "string" ? error : text;
+  } catch {
+    return text;
+  }
+}
+
 function outcomeOf(answer: JsonRpcMessage | undefined): {
   outcome: McpCallOutcome;
   error: string | null;
@@ -106,11 +115,9 @@ function outcomeOf(answer: JsonRpcMessage | undefined): {
   if (!answer) return { outcome: "protocol_error", error: "No answer was returned for this call." };
   if (answer.error) return { outcome: "protocol_error", error: String(answer.error.message ?? "") };
   if (answer.result?.isError) {
-    const structured = answer.result.structuredContent?.error;
-    const text = answer.result.content?.[0]?.text;
     return {
       outcome: "tool_error",
-      error: String(typeof structured === "string" ? structured : (text ?? "")),
+      error: errorText(String(answer.result.content?.[0]?.text ?? "")),
     };
   }
   return { outcome: "ok", error: null };
