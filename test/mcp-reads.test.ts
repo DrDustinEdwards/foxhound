@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
 
 import {
   accounts,
@@ -10,6 +11,7 @@ import {
   disputeEvidence,
   disputes,
   expiringCardAlerts,
+  failedPayments,
   intelligenceReports,
   recoverySteps,
   stripeConnections,
@@ -208,7 +210,7 @@ describe("customer names and addresses never leave", () => {
     const part = await callTool(tokens[MINE], "foxhound_get_customer", {
       email: MY_EMAIL.slice(1),
     });
-    expect(part.data).toMatchObject({ payments: [], disputes: [] });
+    expect(part.data).toMatchObject({ payments: [], disputes: [], may_have_older: false });
     await db.update(customerContext).set({ aiAssessment: `${MY_NAME} is likely to leave.` });
     const { text, isError } = await callTool(tokens[MINE], "foxhound_get_customer", {
       stripe_customer_id: `cus_${MINE}`,
@@ -216,6 +218,33 @@ describe("customer names and addresses never leave", () => {
     expect(isError, text).toBe(false);
     expect(text).toContain(`cus_${MINE} is likely to leave.`);
     expect(text).not.toContain(MY_NAME);
+  });
+
+  it("foxhound_get_customer refuses a blank address, says when a list is full, and leaves out a card that has expired", async () => {
+    const { db, tokens } = await seed(10);
+    await db
+      .update(failedPayments)
+      .set({ customerEmail: "" })
+      .where(eq(failedPayments.accountId, THEIRS));
+    const blank = await callTool(tokens[THEIRS], "foxhound_get_customer", { email: "   " });
+    expect(blank.isError).toBe(true);
+    await db
+      .update(failedPayments)
+      .set({ customerEmail: MY_EMAIL })
+      .where(eq(failedPayments.accountId, MINE));
+    const card = { accountId: MINE, customerEmail: MY_EMAIL, createdAt: NOW };
+    await db.delete(expiringCardAlerts);
+    await db
+      .insert(expiringCardAlerts)
+      .values([{ ...card, stripeCustomerId: "cus_old", expiresMonth: 7, expiresYear: 2026 }]);
+    const old = await callTool(tokens[MINE], "foxhound_get_customer", { email: MY_EMAIL });
+    expect(old.data).toMatchObject({ expiring_card: null, may_have_older: true });
+    expect(old.data.payments).toHaveLength(10);
+    await db
+      .insert(expiringCardAlerts)
+      .values([{ ...card, stripeCustomerId: "cus_now", expiresMonth: 8, expiresYear: 2099 }]);
+    const current = await callTool(tokens[MINE], "foxhound_get_customer", { email: MY_EMAIL });
+    expect(current.data).toMatchObject({ expiring_card: { month: 8, year: 2099 } });
   });
 
   it("the walk: masks fail closed, keeps Dates as Dates, and a cycle terminates redacted", () => {

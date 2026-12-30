@@ -1,7 +1,7 @@
 import { humanize } from "@drdustinedwards/site-helpers/text";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 import { formatDate } from "capsomer/behavior/time";
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 
 import { expiringCardAlerts, type Db } from "~/db";
 import { FAILED_PAYMENT_STATUS_ACTIVE } from "~/lib/constants";
@@ -12,10 +12,19 @@ import type { PanelDispute, PanelRecovery } from "~/lib/stripe-app/panel-types";
 import { paymentProgress, type PaymentProgress } from "./payment-progress.server";
 
 /** What a helpdesk or Zapier shows about one customer, by email: their failed payments and disputes, newest first, and
- *  a card about to expire. `path`s become whole addresses. */
-export async function customerByEmail(db: Db, accountId: string, origin: string, email: string) {
+ *  a card about to expire. `path`s become whole addresses. Rows with no address are stored blank, so a blank or
+ *  partial one finds nobody. */
+export async function customerByEmail(
+  db: Db,
+  accountId: string,
+  origin: string,
+  email: string,
+  now = new Date(),
+) {
+  const address = email.trim().toLowerCase();
+  if (!address.includes("@")) return { payments: [], disputes: [], expiringCard: null, lines: [] };
   const [{ recoveries, disputes }, [card]] = await Promise.all([
-    emailPanel(db, accountId, email),
+    emailPanel(db, accountId, address),
     db
       .select({
         brand: expiringCardAlerts.cardBrand,
@@ -29,7 +38,12 @@ export async function customerByEmail(db: Db, accountId: string, origin: string,
           eq(expiringCardAlerts.accountId, accountId),
           isNull(expiringCardAlerts.deletedAt),
           eq(expiringCardAlerts.reason, "card_expiring"),
-          eq(sql`lower(${expiringCardAlerts.customerEmail})`, email.trim().toLowerCase()),
+          eq(sql`lower(${expiringCardAlerts.customerEmail})`, address),
+          // The alert stays after its card expires.
+          gte(
+            sql`${expiringCardAlerts.expiresYear} * 12 + ${expiringCardAlerts.expiresMonth}`,
+            now.getUTCFullYear() * 12 + now.getUTCMonth() + 1,
+          ),
         ),
       )
       .orderBy(desc(expiringCardAlerts.createdAt))

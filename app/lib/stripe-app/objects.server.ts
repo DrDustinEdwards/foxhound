@@ -31,6 +31,7 @@ import {
   type DisputeState,
   FAILED_PAYMENT_STATUS_UNRECOVERED,
   FAILED_PAYMENT_STATUS_WAITING,
+  PANEL_ROWS,
 } from "~/lib/constants";
 
 import type { RecoveryStepRow } from "~/lib/recovery/queries.server";
@@ -43,9 +44,6 @@ import type {
   PanelStep,
   PanelSummary,
 } from "./panel-types";
-
-/** How many of a customer's recoveries and disputes a panel lists, newest first. */
-const PANEL_ROWS = 10;
 
 const iso = (at: Date | null) => (at ? at.toISOString() : null);
 
@@ -337,14 +335,14 @@ export async function customerPanel(
   return { recoveries, disputes: found };
 }
 
-/** The same for whoever has this email address, across the whole account. */
+/** The same for whoever has this lowercase email address, across the whole account. */
 export async function emailPanel(
   db: Db,
   accountId: string,
   email: string,
 ): Promise<{ recoveries: PanelRecovery[]; disputes: PanelDispute[] }> {
   const scope: PanelScope = { accountId, connectionId: null, sole: false };
-  const has = (column: SQLiteColumn) => eq(sql`lower(${column})`, email.trim().toLowerCase());
+  const has = (column: SQLiteColumn) => eq(sql`lower(${column})`, email);
   const [recoveries, found] = await Promise.all([
     recoveriesWhere(db, scope, has(failedPayments.customerEmail), PANEL_ROWS),
     disputesWhere(db, scope, has(disputes.customerEmail)),
