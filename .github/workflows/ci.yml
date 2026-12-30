@@ -21,8 +21,10 @@ permissions:
   contents: read
 
 jobs:
-  verify:
-    name: verify
+  # Whether this push's exact tree already passed verify on its pull request. checks and test always run and skip their
+  # steps instead of themselves: a skipped job would skip the deploys after it too.
+  tested:
+    name: already verified
     # Dustin, 2026-10-15: "Yes, change Foxhound's CI to skip draft PRs and skip
     # main's repeat run when the code already passed on the PR." A draft is
     # still being written and cannot be merged, so it runs nothing; it gets the
@@ -33,10 +35,9 @@ jobs:
       contents: read
       pull-requests: read
       checks: read
-    # Pinned by commit sha and time-limited (capsid residual 6, 2026-09-08).
-    # A tag is a moving pointer its owner can repoint at any time, and a job with
-    # no timeout-minutes inherits GitHub's 360-minute default.
-    timeout-minutes: 25
+    timeout-minutes: 5
+    outputs:
+      same: ${{ steps.tested.outputs.same }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -69,22 +70,34 @@ jobs:
           echo "no passing pull request run on this exact tree; running every step"
           echo "same=false" >> "$GITHUB_OUTPUT"
 
+  checks:
+    name: static checks
+    needs: tested
+    runs-on: ubuntu-latest
+    # Pinned by commit sha and time-limited (capsid residual 6, 2026-09-08).
+    # A tag is a moving pointer its owner can repoint at any time, and a job with
+    # no timeout-minutes inherits GitHub's 360-minute default.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: steps.tested.outputs.same != 'true'
+        if: needs.tested.outputs.same != 'true'
         with:
           node-version-file: .nvmrc
           cache: npm
 
       - name: Install dependencies
-        if: steps.tested.outputs.same != 'true'
+        if: needs.tested.outputs.same != 'true'
         run: npm ci
 
       - name: Check design tokens
-        if: steps.tested.outputs.same != 'true'
+        if: needs.tested.outputs.same != 'true'
         run: npm run check-tokens
 
       - name: Typecheck
-        if: steps.tested.outputs.same != 'true'
+        if: needs.tested.outputs.same != 'true'
         run: npm run typecheck
 
       # Lint is one of the four gates check-gates reports as wired, and until
@@ -93,15 +106,15 @@ jobs:
       # thing that ran it and nothing ran check:all. A gate the pipeline does
       # not run is not a gate (153, 318).
       - name: Lint
-        if: steps.tested.outputs.same != 'true'
+        if: needs.tested.outputs.same != 'true'
         run: npm run lint
 
       - name: Format check
-        if: steps.tested.outputs.same != 'true'
+        if: needs.tested.outputs.same != 'true'
         run: npm run format:check
 
       - name: Build
-        if: steps.tested.outputs.same != 'true'
+        if: needs.tested.outputs.same != 'true'
         run: npm run build
 
       # Raw console.* calls in server code against .console.json's baseline (a
@@ -109,34 +122,65 @@ jobs:
       # against drizzle/migrations-manifest.json (an applied one edited or gone,
       # or a new one that drops or renames without `-- contract:`, fails).
       - name: Console ratchet and expand-only migrations
-        if: steps.tested.outputs.same != 'true'
+        if: needs.tested.outputs.same != 'true'
         run: npm run check:console && npm run check:migrations
 
       # Every server-side Better Auth session read goes through site-runtime
       # sessionLookup, which always sets asResponse: false (without it a
       # signed-in person reads as signed out; site-runtime-session-check).
       - name: Session reads go through sessionLookup
-        if: steps.tested.outputs.same != 'true'
+        if: needs.tested.outputs.same != 'true'
         run: npm run --silent check:session
 
       # Knip (unused files, exports, dependencies) and jscpd (duplication)
       # against .no-bloat.json: a count above its baseline fails. Lower it with
       # `npx devkit-no-bloat --write-baseline` when a count goes down.
       - name: No-bloat ratchet
-        if: steps.tested.outputs.same != 'true'
+        if: needs.tested.outputs.same != 'true'
         run: npm run check:bloat
 
       # A gate (area 7, D5; two levels, devkit 0.73): a public route over its
       # .route-weight.json budget fails the run. A signed_in route over budget,
       # and growth past the baseline, only warn.
       - name: Page weight
-        if: steps.tested.outputs.same != 'true'
+        if: needs.tested.outputs.same != 'true'
         run: npm run check:page-weight
 
       # A test with no assertion cannot fail (devkit-test-assertions).
       - name: Test assertions
-        if: steps.tested.outputs.same != 'true'
+        if: needs.tested.outputs.same != 'true'
         run: npm run check:test-assertions
+
+      # The official MCP conformance suite against the admin MCP's real
+      # protocol layer and door under wrangler dev (.conformance.json; area 11,
+      # P2 to P7 and P10). A scenario with a recorded count must not move.
+      - name: MCP conformance
+        if: needs.tested.outputs.same != 'true'
+        run: npm run check:conformance
+
+  # The test files, split into three jobs that run side by side. Every file runs in exactly one of them.
+  test:
+    name: test
+    needs: tested
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: needs.tested.outputs.same != 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        if: needs.tested.outputs.same != 'true'
+        run: npm ci
 
       # test/form-action-browser.test.ts submits each page's native POST form in a real Chromium under that page's
       # Content-Security-Policy, so a form-action that cancels the redirect to Stripe fails here, not live. It runs in
@@ -144,19 +188,28 @@ jobs:
       # ubuntu-latest image already carries Chrome's libraries, so the step does not wait on the Ubuntu apt mirrors
       # (Carrel's and Capsomer's CI, 2026-11-11).
       - name: Install Chromium
-        if: steps.tested.outputs.same != 'true'
+        if: needs.tested.outputs.same != 'true'
         run: npx playwright install chromium
 
       - name: Test
-        if: steps.tested.outputs.same != 'true'
-        run: npm test
+        if: needs.tested.outputs.same != 'true'
+        run: npm test -- --shard=${{ matrix.shard }}/3
 
-      # The official MCP conformance suite against the admin MCP's real
-      # protocol layer and door under wrangler dev (.conformance.json; area 11,
-      # P2 to P7 and P10). A scenario with a recorded count must not move.
-      - name: MCP conformance
-        if: steps.tested.outputs.same != 'true'
-        run: npm run check:conformance
+  # The one result main's rules and the lookup above read. It runs even when a job before it failed, because GitHub
+  # counts a skipped required check as passed.
+  verify:
+    name: verify
+    needs: [tested, checks, test]
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job before this one passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "tested, checks, test: ${RESULTS}"
+          [ "$RESULTS" = "success success success" ]
 
   # devkit's shared deploy (worker-deploy.yml). Its deploy job applies the D1
   # migrations first (schema before code: a failing migration never reaches the

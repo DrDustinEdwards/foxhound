@@ -211,14 +211,17 @@ describe("a failure", () => {
     fail();
     status(500);
     await deliver();
-    await addTool(sqlite, { id: "int_2", accountId: "acct_2" });
+    // As many working tools as are served at once, so the dead one cannot start until one of them is done. Which of
+    // the tools served side by side sends first is chance.
+    for (const n of [2, 3, 4, 5, 6, 7]) {
+      await addTool(sqlite, { id: `int_${n}`, accountId: "acct_2" });
+    }
     addFailedPayment(sqlite, { id: "fp_b", accountId: "acct_2", detectedAt: new Date() });
     fetched.mockClear();
     await deliver(2 * 60_000);
-    expect(fetched.mock.calls.map(([url]) => url)).toEqual([
-      "https://hooks.example.com/in",
-      "https://dead.example.com/in",
-    ]);
+    const urls = fetched.mock.calls.map(([url]) => url);
+    expect(urls).toHaveLength(7);
+    expect(urls[0]).toBe("https://hooks.example.com/in");
   });
 
   it("one endpoint that cannot be opened does not stop another account's", async () => {
