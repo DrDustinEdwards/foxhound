@@ -4,7 +4,7 @@ import { formatDate } from "capsomer/behavior/time";
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 
 import { expiringCardAlerts, type Db } from "~/db";
-import { FAILED_PAYMENT_STATUS_ACTIVE } from "~/lib/constants";
+import { FAILED_PAYMENT_STATUS_ACTIVE, PANEL_ROWS } from "~/lib/constants";
 import { humanizeDisputeReason, isDisputeResolved } from "~/lib/disputes/labels";
 import { emailPanel } from "~/lib/stripe-app/objects.server";
 import type { PanelDispute, PanelRecovery } from "~/lib/stripe-app/panel-types";
@@ -22,7 +22,8 @@ export async function customerByEmail(
   now = new Date(),
 ) {
   const address = email.trim().toLowerCase();
-  if (!address.includes("@")) return { payments: [], disputes: [], expiringCard: null, lines: [] };
+  if (!address.includes("@"))
+    return { payments: [], disputes: [], expiringCard: null, mayHaveOlder: false, lines: [] };
   const [{ recoveries, disputes }, [card]] = await Promise.all([
     emailPanel(db, accountId, address),
     db
@@ -53,6 +54,7 @@ export async function customerByEmail(
     payments: recoveries.map(({ path, ...payment }) => ({ ...payment, url: `${origin}${path}` })),
     disputes: disputes.map(({ path, ...dispute }) => ({ ...dispute, url: `${origin}${path}` })),
     expiringCard: card ?? null,
+    mayHaveOlder: recoveries.length === PANEL_ROWS || disputes.length === PANEL_ROWS,
   };
   // The newest payment still being recovered is shown with its steps.
   const open = found.payments.find(({ status }) => status === FAILED_PAYMENT_STATUS_ACTIVE);
@@ -78,10 +80,12 @@ function linesOf({
   payments,
   disputes,
   expiringCard,
+  mayHaveOlder,
 }: {
   payments: (Omit<PanelRecovery, "path"> & { url: string })[];
   disputes: (Omit<PanelDispute, "path"> & { url: string })[];
   expiringCard: { brand: string | null; last4: string | null; month: number; year: number } | null;
+  mayHaveOlder: boolean;
 }): CustomerLine[] {
   const day = (at: string) => formatDate(at, { style: "medium" });
   const dueOf = (d: (typeof disputes)[number]) =>
@@ -111,5 +115,8 @@ function linesOf({
     ...(card ? [card] : []),
     ...disputes.filter((d) => !dueOf(d)).map(dispute),
     ...payments.filter((p) => !recovering(p)).map(payment),
+    ...(mayHaveOlder
+      ? [{ title: "There may be older ones", detail: `Only the ${PANEL_ROWS} newest are listed` }]
+      : []),
   ];
 }

@@ -190,7 +190,7 @@ describe("the write surface", () => {
     const imports = [...tools.matchAll(/from "([^"]+)"/g)].map((m) => m[1]);
     for (const path of imports) {
       expect(path, `${path} is not a read or the settings apply module`).toMatch(
-        /(queries\.server|views\.server|directory\.server|trends\.server|persist\.server|preview\.server|audit-settings\.server|stats\.server|recommendations\.server|disputes\/approval|recovery\/expiring-card|recovery\/voice-samples|\.\/redact|\/render|settings\/apply(-alerts|-sender-voice)?\.server|\.\/confirm\.server|\.\/registry|\.\/tool-input|integrations\/customer\.server|billing\/overdue|disputes\/evidence-(files|needs)|nav\/(open-path|paths)|lib\/app-origin|lib\/constants|\.\/tools-[a-z]+\.server|site-runtime\/encoding)$/,
+        /(queries\.server|views\.server|directory\.server|trends\.server|persist\.server|preview\.server|audit-settings\.server|stats\.server|recommendations\.server|disputes\/approval|disputes\/auto-submit\.server|recovery\/expiring-card|recovery\/voice-samples|\.\/redact|\/render|settings\/apply(-alerts|-sender-voice)?\.server|\.\/confirm\.server|\.\/registry|\.\/tool-input|integrations\/customer\.server|billing\/overdue|disputes\/evidence-(files|needs)|nav\/(open-path|paths)|lib\/app-origin|lib\/constants|\.\/tools-[a-z]+\.server|site-runtime\/encoding)$/,
       );
     }
     // persist.server holds a writer too (saveAuditRun); only its two readers are taken from it.

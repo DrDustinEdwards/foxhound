@@ -20,6 +20,7 @@ import {
 import { narrativeWithCustomerIds } from "~/lib/intelligence/narrative";
 import { maskEmail, redactToolResult } from "~/lib/mcp/redact";
 
+import { customerByEmail } from "~/lib/integrations/customer.server";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 import {
   mintMerchantKey,
@@ -242,6 +243,9 @@ describe("customer names and addresses never leave", () => {
     const old = await callTool(tokens[MINE], "foxhound_get_customer", { email: MY_EMAIL });
     expect(old.data).toMatchObject({ expiring_card: null, may_have_older: true });
     expect(old.data.payments).toHaveLength(10);
+    // Slack, Intercom, and Plain show these lines as they are.
+    const { lines } = await customerByEmail(db, MINE, "https://example.test", MY_EMAIL);
+    expect(lines.at(-1)).toMatchObject({ detail: "Only the 10 newest are listed" });
     await db
       .insert(expiringCardAlerts)
       .values([{ ...card, stripeCustomerId: "cus_now", expiresMonth: month, expiresYear: year }]);
@@ -432,6 +436,8 @@ describe("text the field walk cannot see into", () => {
       createdAt: NOW,
     });
     expect(await setup()).toMatchObject({ needed: "Pay the overdue Foxhound bill" });
+    await db.update(accounts).set({ processingPaused: true });
+    expect(await setup()).toMatchObject({ needed: expect.stringContaining("end the pause") });
     expect((data.overview as { narrative: string }).narrative).toBe(
       `The lowest health score is cus_${MINE} at 12/100. Reach out to cus_${MINE} this week.`,
     );
@@ -481,7 +487,13 @@ describe("dispute, invoice, win-back and report reads keep names, addresses and 
       missing_files: [],
       auto_submit_due_at: null,
     });
+    const byEmail = async () =>
+      (await callTool(tokens[MINE], "foxhound_get_customer", { email: MY_EMAIL })).data.disputes;
+    expect(await byEmail()).toMatchObject([
+      { stateLabel: "Answered in Stripe", evidenceDeadline: null },
+    ]);
     await db.update(disputes).set({ stripeSubmissionCount: 0 });
+    expect(await byEmail()).toMatchObject([{ stateLabel: "Draft" }]);
     await db.insert(disputeApprovals).values({
       id: "da_mine",
       disputeId: `dp_${MINE}`,
@@ -512,6 +524,39 @@ describe("dispute, invoice, win-back and report reads keep names, addresses and 
     for (const leaked of [MY_NAME, MY_EMAIL, "203.0.113.77", "Coriander", "owner.person"]) {
       expect(text, leaked).not.toContain(leaked);
     }
+  });
+
+  it("gives a dispute an auto-submit time only when the auto-submit job would send it", async () => {
+    const { db, tokens } = await seed();
+    const deadline = new Date(Date.now() + 5 * 86_400_000);
+    await db
+      .update(accounts)
+      .set({
+        disputesEnabled: true,
+        disputeAutoSubmit: true,
+        disputeAutoSubmitAt: NOW,
+        disputeAutoSubmitByEmail: "owner.person@example.test",
+      })
+      .where(eq(accounts.id, MINE));
+    const mine = eq(disputes.id, `dp_${MINE}`);
+    await db
+      .update(disputes)
+      .set({ evidenceDeadline: deadline, stripeConnectionId: `sc_${MINE}` })
+      .where(mine);
+    const dueAt = async () =>
+      (
+        (await callTool(tokens[MINE], "foxhound_list_disputes", { dispute_id: `dp_${MINE}` })).data
+          .dispute as { auto_submit_due_at: string | null }
+      ).auto_submit_due_at;
+    const due = new Date(deadline.getTime() - 86_400_000).toISOString();
+    expect(await dueAt()).toBe(due);
+    await db.update(disputes).set({ status: "warning_needs_response" }).where(mine);
+    expect(await dueAt()).toBeNull();
+    await db.update(disputes).set({ status: "needs_response" }).where(mine);
+    await db.update(accounts).set({ processingPaused: true });
+    expect(await dueAt()).toBeNull();
+    await db.update(accounts).set({ processingPaused: false, disputesEnabled: false });
+    expect(await dueAt()).toBeNull();
   });
 
   it("an invoice in full returns its lines without the dispute row or the admin's address", async () => {

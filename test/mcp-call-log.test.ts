@@ -148,6 +148,18 @@ describe("what the log never keeps", () => {
     expect(JSON.stringify(row)).not.toContain("wanda.lowell@example.test");
     expect(row.error).toContain("w***@example.test");
   });
+
+  it("an address sent as an argument's name or as the tool's name is masked in both logs", async () => {
+    const { sqlite, token } = await seed();
+    auditRows.length = 0;
+    await callTool(token, "foxhound_get_customer", { "wanda.lowell@example.test": "x" });
+    await callTool(token, "wanda.lowell@localhost", {});
+    const rows = logRows(sqlite);
+    expect(rows).toHaveLength(2);
+    expect(rows[1].tool).toBe("w***@localhost");
+    for (const kept of [JSON.stringify(rows), JSON.stringify(auditRows)])
+      expect(kept).not.toContain("wanda.lowell");
+  });
 });
 
 describe("a call that cannot be logged is not run", () => {

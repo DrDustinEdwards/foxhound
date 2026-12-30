@@ -13,7 +13,7 @@ import { byAccountActive, countRows } from "~/db/scope";
 import { startOfUtcMonthMs } from "~/lib/billing/preview.server";
 import { disputesDueSoonWhere, openDisputesWhere } from "~/lib/dashboard/console.server";
 import { recoveryFunnel } from "~/lib/dashboard/stats.server";
-import { canApproveDispute, hashEvidence } from "~/lib/disputes/approval";
+import { answeredInStripe, canApproveDispute, hashEvidence } from "~/lib/disputes/approval";
 import { NARRATIVE_FIELD, evidenceFieldLabel, evidenceFieldText } from "~/lib/disputes/detail";
 import { EVIDENCE_FILE_FIELD, fileNameFromPath } from "~/lib/disputes/evidence-files";
 import { DISPUTE_STATE_LABELS } from "~/lib/disputes/labels";
@@ -287,21 +287,30 @@ const panelDisputeColumns = {
   currency: disputes.currency,
   reason: disputes.reason,
   evidenceDeadline: disputes.evidenceDeadline,
+  submittedAt: disputes.submittedAt,
+  stripeSubmissionCount: disputes.stripeSubmissionCount,
 };
+
+/** Answered in the Stripe Dashboard and not decided yet: Foxhound's own state still reads as waiting. */
+const waitsOnBank = (d: Parameters<typeof answeredInStripe>[0] & { state: string }) =>
+  answeredInStripe(d) && canApproveDispute(d.state as DisputeState);
 
 /** A dispute row of `accountId` as a panel lists it. */
 function panelDispute(
   accountId: string,
   d: Pick<typeof disputes.$inferSelect, keyof typeof panelDisputeColumns>,
 ): PanelDispute {
+  const answered = waitsOnBank(d);
   return {
     id: d.id,
     state: d.state,
-    stateLabel: DISPUTE_STATE_LABELS[d.state as DisputeState] ?? d.state,
+    stateLabel: answered
+      ? "Answered in Stripe"
+      : (DISPUTE_STATE_LABELS[d.state as DisputeState] ?? d.state),
     amountCents: d.amountCents,
     currency: d.currency,
     reason: d.reason,
-    evidenceDeadline: iso(d.evidenceDeadline),
+    evidenceDeadline: answered ? null : iso(d.evidenceDeadline),
     path: openPath(accountId, `/disputes/${d.id}`),
   };
 }
@@ -399,7 +408,10 @@ export async function disputeReview(
   if (!detail) return null;
   const dispute = panelDispute(scope.accountId, detail.dispute);
   const filled = detail.evidence.filter((e) => e.fieldValue.trim() !== "");
-  const approvable = !detail.approval && canApproveDispute(dispute.state as DisputeState);
+  const approvable =
+    !detail.approval &&
+    !waitsOnBank(detail.dispute) &&
+    canApproveDispute(dispute.state as DisputeState);
   return {
     dispute,
     narrative: filled.find((e) => e.fieldName === NARRATIVE_FIELD)?.fieldValue ?? "",

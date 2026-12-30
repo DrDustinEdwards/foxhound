@@ -68,8 +68,8 @@ export function redactToolResult(
   return out;
 }
 
-/** Deliberately loose: a false match masks too much, a miss would leak. */
-const EMAIL_IN_TEXT = /[^\s@'"<>(),;:]+@[^\s@'"<>(),;:]+\.[^\s@'"<>(),;:]+/g;
+/** Deliberately loose, down to a domain with no dot: a false match masks too much, a miss would leak. */
+const EMAIL_IN_TEXT = /[^\s@'"<>(),;:]+@[^\s@'"<>(),;:]+/g;
 
 /** For error text, which the field walk never sees and which can echo the agent's input. Names cannot be found in
  *  free text, so ./server.ts never sends an unexpected error's text. */

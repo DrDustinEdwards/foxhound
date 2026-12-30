@@ -43,7 +43,7 @@ const OVERVIEW_TOOL: McpTool = {
   name: "foxhound_get_overview",
   title: "Account overview",
   description:
-    "Read this account's recurring-revenue overview (MRR, movement, customer counts, the latest report summary), the failed-payment counts by recovery status, the Stripe accounts connected to it, and setup: what the merchant must do before Foxhound starts new work (connect Stripe, turn on recovery, or pay an overdue bill), with the page for it, or null when nothing is. Access tokens are never returned, and nothing can be connected or disconnected here.",
+    "Read this account's recurring-revenue overview (MRR, movement, customer counts, the latest report summary), the failed-payment counts by recovery status, the Stripe accounts connected to it, and setup: what the merchant must do before Foxhound starts new work (ask support to end a pause, pay an overdue bill, connect Stripe, or turn on recovery), with the page for it, or null when nothing is. Access tokens are never returned, and nothing can be connected or disconnected here.",
   inputSchema: { type: "object", additionalProperties: false, properties: {}, required: [] },
   outputSchema: result(["setup", "overview", "payment_status_counts", "connections"], []),
   annotations: READ,
@@ -57,14 +57,17 @@ const OVERVIEW_TOOL: McpTool = {
       readOverdueInvoice(ctx.db, ctx.accountId, ctx.now),
     ]);
     const needs = (needed: string, path: string) => ({ needed, url: pageUrl(ctx, path) });
-    // An unpaid bill first, as every page of the app says it: it stops new work with recovery on.
-    const setup = overdue
-      ? needs("Pay the overdue Foxhound bill", "/billing")
-      : connections.every((c) => c.disconnectedAt !== null)
-        ? needs("Connect Stripe", "/connect")
-        : recovery.off
-          ? needs("Turn on recovery", SETUP_PATH)
-          : null;
+    // A pause stops everything. Then an unpaid bill, as every page of the app says it: it stops new work with
+    // recovery on.
+    const setup = recovery.paused
+      ? needs("Ask Foxhound support to end the pause on this account", "/contact")
+      : overdue
+        ? needs("Pay the overdue Foxhound bill", "/billing")
+        : connections.every((c) => c.disconnectedAt !== null)
+          ? needs("Connect Stripe", "/connect")
+          : recovery.off
+            ? needs("Turn on recovery", SETUP_PATH)
+            : null;
     return { setup, overview, payment_status_counts, connections };
   },
 };

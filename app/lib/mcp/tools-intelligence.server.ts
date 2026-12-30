@@ -10,7 +10,6 @@ import {
   RECOMMENDATIONS_PAGE_SIZE,
 } from "~/lib/intelligence/recommendations.server";
 import { getChurnView } from "~/lib/intelligence/trends.server";
-import { PANEL_ROWS } from "~/lib/constants";
 import { listCustomerDirectory, listCustomerTiers } from "~/lib/intelligence/directory.server";
 
 import { type McpTool, ToolInputError } from "./registry";
@@ -104,7 +103,7 @@ export const GET_CUSTOMER_TOOL: McpTool = {
     if (customerId === null) {
       if (!email!.includes("@"))
         throw new ToolInputError("Pass the customer's whole email address.");
-      const { payments, disputes, expiringCard } = await customerByEmail(
+      const { payments, disputes, expiringCard, mayHaveOlder } = await customerByEmail(
         ctx.db,
         ctx.accountId,
         appOrigin(ctx.env),
@@ -115,7 +114,7 @@ export const GET_CUSTOMER_TOOL: McpTool = {
         payments,
         disputes,
         expiring_card: expiringCard,
-        may_have_older: payments.length === PANEL_ROWS || disputes.length === PANEL_ROWS,
+        may_have_older: mayHaveOlder,
       };
     }
     const customer = await getCustomerHealthDetail(ctx.db, ctx.accountId, customerId, {

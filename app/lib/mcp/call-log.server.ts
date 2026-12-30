@@ -70,7 +70,8 @@ export function toolCallsIn(body: unknown): McpToolCallRequest[] {
     return [
       {
         id: m.id,
-        tool: typeof m.params?.name === "string" ? m.params.name : "",
+        // A made-up tool name or argument name can hold an address too.
+        tool: typeof m.params?.name === "string" ? maskEmailsInText(m.params.name) : "",
         arguments:
           args && typeof args === "object" && !Array.isArray(args)
             ? (args as Record<string, unknown>)
@@ -131,7 +132,7 @@ function redactArguments(value: unknown): unknown {
   if (!value || typeof value !== "object") return value;
   return Object.fromEntries(
     Object.entries(value as Record<string, unknown>).map(([key, item]) => [
-      key,
+      maskEmailsInText(key),
       CREDENTIAL_ARGUMENTS.has(key) ? "[redacted]" : redactArguments(item),
     ]),
   );
