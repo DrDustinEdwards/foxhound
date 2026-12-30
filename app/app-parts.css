@@ -237,6 +237,9 @@
   .fh-footer .cap-site-footer-links a {
     color: var(--muted);
   }
+  .fh-footer-bar nav[aria-label="Social"] {
+    margin-inline-start: auto;
+  }
   .fh-social-mark {
     inline-size: 1.25rem;
     block-size: 1.25rem;
