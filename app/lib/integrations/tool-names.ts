@@ -1,7 +1,7 @@
 // The words Settings, Integrations uses for the tools that connect by signing in.
 
 export const TOOL_NAMES = { slack: "Slack", intercom: "Intercom" } as const;
-export const isToolName = (value: string | null): value is keyof typeof TOOL_NAMES =>
+export const isSignInTool = (value: string | null): value is keyof typeof TOOL_NAMES =>
   value !== null && Object.hasOwn(TOOL_NAMES, value);
 
 export const OWNER_ONLY = "Only the account owner can manage integrations.";

@@ -23,7 +23,7 @@ import { sendEvent } from "~/lib/integrations/deliver.server";
 import { ENDPOINT_ERROR, ENDPOINT_MAX_LENGTH, readEndpoint } from "~/lib/integrations/endpoint";
 import {
   CONNECT_LINKS,
-  isToolName,
+  isSignInTool,
   KIND_LABELS,
   OUTCOMES,
   OWNER_ONLY,
@@ -427,7 +427,7 @@ export default function IntegrationSettings({ loaderData, actionData }: Route.Co
     <SettingsLayout renderLink={routerRenderLink} title="Integrations">
       {result?.error && !inForm ? <Alert tone="crit">{result.error}</Alert> : null}
       {result?.message ? <Alert tone="ok">{result.message}</Alert> : null}
-      {!result && isToolName(cameFrom) && Object.hasOwn(OUTCOMES, outcome) ? (
+      {!result && isSignInTool(cameFrom) && Object.hasOwn(OUTCOMES, outcome) ? (
         <Alert tone={outcome === "connected" ? "ok" : "crit"}>
           {OUTCOMES[outcome]!(TOOL_NAMES[cameFrom])}
         </Alert>
