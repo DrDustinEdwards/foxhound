@@ -44,7 +44,7 @@ async function summary(db: Db, accountId: string, origin: string): Promise<Respo
     facts.map((fact) => fact.join(": ")),
     [
       {
-        ...headed("Foxhound", "", `${origin}/console`),
+        ...headed("Failed payments and disputes", "", `${origin}/console`),
         fields: facts.map(([name, value]) => ({ type: "mrkdwn", text: `*${name}*\n${value}` })),
       },
     ],

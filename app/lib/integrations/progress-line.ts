@@ -37,7 +37,7 @@ const MARKS = Object.fromEntries(
 ) as Record<string, StopMark>;
 
 /** A stop is a letter, capital once reached, then its label: "R4h". */
-const STOP = /^([repwl])(\d{1,3}[hd]|Failed|Opened|Submitted|Decided|Won|Lost)$/i;
+const STOP = /^([repwl])(\d{1,3}[mhd]|Failed|Opened|Submitted|Decided|Won|Lost)$/i;
 const MAX_STOPS = 12;
 
 export function linePath(kind: LineKind, stops: Stop[]): string {
