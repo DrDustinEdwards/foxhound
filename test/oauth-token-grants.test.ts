@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { apiKeys, oauthGrants } from "~/db/schema";
 import { MCP_TOKEN_PREFIX, MCP_TOKEN_SCOPE, verifyMcpToken } from "~/lib/auth/mcp-tokens";
 import { OAUTH_ACCESS_TOKEN_TTL_SECONDS, OAUTH_CODE_TTL_MS } from "~/lib/constants";
+import * as account from "~/lib/auth/account";
 import { removeMember } from "~/lib/auth/account";
 import { deleteUserAccountLocal } from "~/lib/auth/delete-account.server";
 import { defineToolRegistry, type McpTool } from "~/lib/mcp/registry";
@@ -260,6 +261,36 @@ describe("a grant ends when the person who approved it leaves the account", () =
     expect(res.body.error).toBe("invalid_grant");
     expect(await db.select().from(apiKeys)).toHaveLength(0);
     expect(await db.select().from(oauthGrants)).toHaveLength(0);
+  });
+
+  it("removed after the membership check: the key is not written and the code is spent", async () => {
+    const fields = await codeGrant();
+    const seen = vi
+      .spyOn(account, "findActiveMembership")
+      .mockImplementationOnce(async (...args) => {
+        seen.mockRestore();
+        const found = await account.findActiveMembership(...args);
+        sqlite.prepare("DELETE FROM account_members WHERE id = ?").run(`m_${ACCOUNT_B}`);
+        return found;
+      });
+    const res = await tokenCall(fields);
+    expect(res.status).toBe(400);
+    expect(await db.select().from(apiKeys)).toHaveLength(0);
+    expect(await db.select().from(oauthGrants)).toHaveLength(0);
+    expect(sqlite.prepare("SELECT used_at FROM oauth_authorization_codes").get()).not.toEqual({
+      used_at: null,
+    });
+  });
+
+  it("a write that fails leaves the code unspent, so the client can redeem it again", async () => {
+    const fields = await codeGrant();
+    sqlite.exec(
+      "CREATE TRIGGER grants_down BEFORE INSERT ON oauth_grants BEGIN SELECT RAISE(ABORT, 'down'); END",
+    );
+    await expect(tokenCall(fields)).rejects.toThrow();
+    sqlite.exec("DROP TRIGGER grants_down");
+    expect(await db.select().from(apiKeys)).toHaveLength(0);
+    expect((await tokenCall(fields)).status).toBe(200);
   });
 
   it("removeMember ends their grant and its key at once, and refresh cannot revive it", async () => {
