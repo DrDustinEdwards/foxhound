@@ -286,6 +286,26 @@ describe("consent", () => {
     expect(await db.select().from(oauthAuthorizationCodes)).toHaveLength(0);
   });
 
+  it("a post that names no origin, or no answer, approves nothing", async () => {
+    const clientId = await registered();
+    const { challenge } = await pkcePair();
+    const statusOf = (res: unknown) =>
+      res instanceof Response ? res.status : (res as { init?: { status?: number } }).init?.status;
+    const bare = await authorizeRoute.action({
+      request: new Request(`${ORIGIN}/oauth/authorize`, {
+        method: "POST",
+        body: authorizeParams(clientId, challenge, { intent: "allow", account_id: ACCOUNT_B }),
+      }),
+      context: context(),
+      params: {},
+    } as never);
+    expect(statusOf(bare)).toBe(403);
+    expect(
+      statusOf(await post(authorizeParams(clientId, challenge, { account_id: ACCOUNT_B }))),
+    ).toBe(400);
+    expect(await db.select().from(oauthAuthorizationCodes)).toHaveLength(0);
+  });
+
   it("a post from another origin is refused before anything is minted", async () => {
     const clientId = await registered();
     const { challenge } = await pkcePair();

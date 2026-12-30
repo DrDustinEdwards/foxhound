@@ -56,13 +56,14 @@ export function passkeyOfferURL(env: Env, next: string): string {
  * back to the confirm page, which says so.
  */
 export async function answerSignInForm(env: Env, request: Request, form: FormData) {
-  const email = form.get("email");
-  if (typeof email === "string") await holdSignupSource(env, request, email);
   const answer = await signInFormAction(await getBetterAuth(env), request, form, {
     landing: (next) => passkeyOfferURL(env, next),
     errorLanding: new URL(CONFIRM_PATH, env.BETTER_AUTH_URL).toString(),
     next: { fallback: DEFAULT_NEXT_PATH },
   });
   if ("location" in answer) throw redirect(answer.location, { headers: answer.headers });
+  // Only an address the link was sent to is held, never one a refused request typed.
+  if (answer.state.sent && !answer.state.codeError && answer.status === 200)
+    await holdSignupSource(env, request, answer.state.sent);
   return data(answer.state, { status: answer.status, headers: answer.headers });
 }

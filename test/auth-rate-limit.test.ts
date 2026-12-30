@@ -145,6 +145,18 @@ describe("signup: 5 an hour per IP, through the signup action", () => {
     expect(Number(sixth.headers.get("Retry-After"))).toBeGreaterThan(60);
     expect(Number(sixth.headers.get("Retry-After"))).toBeLessThanOrEqual(1800);
   });
+
+  it("a mail request posted to the code address still spends the signup budget", async () => {
+    for (let i = 0; i < 5; i++) {
+      vi.setSystemTime(new Date(Date.UTC(2026, 9, 16, 12, i * 2, 0)));
+      expect((await run(signup, form("/signup?code", { email: "a@example.com" }))).status).toBe(
+        200,
+      );
+    }
+    vi.setSystemTime(new Date(Date.UTC(2026, 9, 16, 12, 30, 0)));
+    expect((await run(signup, form("/signup?code", { email: "a@example.com" }))).status).toBe(429);
+    expect(harness.calls.handler).toBe(5);
+  });
 });
 
 describe("the shared auth bucket: every signed-out POST that tests a passkey or sends mail", () => {
