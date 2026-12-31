@@ -5,6 +5,7 @@ import { ButtonLink, Link } from "capsomer/react/link";
 import { HoundMark } from "~/components/hound-mark";
 import { DisputeLine } from "~/components/route-lines";
 import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
+import { INTEGRATIONS_PATH } from "~/lib/integrations/directory";
 
 import "~/home-shared.css";
 import {
@@ -250,10 +251,84 @@ export function HomeDisputes() {
             </ol>
           </div>
         </div>
-        <p className="fh-home-note fh-copy fh-soft">
-          Capture proof from your own pages with the{" "}
-          <Link to="/tools/dispute-evidence-extension">Foxhound Chrome extension</Link>.
-        </p>
+        <div className="fh-home-how fh-home-sample">
+          <div>
+            <h3 className="fh-mb-3 fh-body fh-semibold fh-text">A Sample Response</h3>
+            <p className="fh-copy fh-soft">
+              It is short, and it says only what your records show. You read it before it goes.
+            </p>
+            <p className="fh-home-note fh-copy fh-soft">
+              Capture proof from your own pages with the{" "}
+              <Link to="/tools/dispute-evidence-extension">Foxhound Chrome extension</Link>.
+            </p>
+          </div>
+          <StripePanel title="Foxhound Disputes" caption="Sample data">
+            <div>
+              <p className="fh-small fh-medium fh-text">$129.00 disputed (product not received)</p>
+              <p className="fh-small fh-soft">Product: Pro plan. Service date: Aug 14, 2026</p>
+            </div>
+            <p className="fh-copy fh-relaxed fh-text">
+              The disputed charge of $129.00 for the Pro plan was made on November 14, 2026. The
+              customer made 3 earlier successful payments, totaling $387.00. The subscription is
+              active and started on August 14, 2026. The card security code check passed, and 3D
+              Secure authentication succeeded.
+            </p>
+          </StripePanel>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// Only tools a merchant can use today. The Chrome extension is linked under Chargebacks, where it is used.
+const WORK_PLACES = [
+  {
+    name: "Slack",
+    to: "/docs/slack",
+    text: "A failed payment posts to your channel, and its line fills in as retries and emails run.",
+  },
+  {
+    name: "Claude and Other AI Apps",
+    to: "/docs/platform#connecting-an-agent",
+    text: "Ask about failed payments and disputes from any app that supports MCP.",
+  },
+  {
+    name: "Grok Bot",
+    to: "/tools/grok-bot",
+    text: "Paste a dispute or a declined payment, and the bot says what to do.",
+  },
+];
+
+export function HomeIntegrations() {
+  return (
+    <section className="fh-mk-band-short">
+      <div className="fh-mk-wrap">
+        <div className="fh-home-how">
+          <div>
+            <h2 className={`fh-mb-7 ${H2}`}>Use Foxhound Where You Already Work</h2>
+            <ul role="list" className="fh-home-how-steps">
+              {WORK_PLACES.map((place) => (
+                <li key={place.name}>
+                  <div className="fh-mb-2 fh-body fh-medium fh-text">
+                    <Link to={place.to}>{place.name}</Link>
+                  </div>
+                  <p className="fh-home-text-3 fh-copy fh-soft">{place.text}</p>
+                </li>
+              ))}
+            </ul>
+            <p className="fh-home-note fh-copy">
+              <Link to={INTEGRATIONS_PATH}>All integrations</Link>
+            </p>
+          </div>
+          <img
+            className="fh-home-shot"
+            src="/slack-message.webp"
+            alt="Foxhound's message in Slack for a recovered $79 payment: its line runs from Failed through a card retry and an email to a green check on day 2."
+            width={1326}
+            height={790}
+            loading="lazy"
+          />
+        </div>
       </div>
     </section>
   );

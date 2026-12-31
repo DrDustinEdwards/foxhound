@@ -44,6 +44,7 @@ import {
   H2,
   HomeBlogStrip,
   HomeDisputes,
+  HomeIntegrations,
   Closing,
   Questions,
 } from "~/components/home-parts";
@@ -212,6 +213,8 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           </div>
         </div>
       </section>
+
+      <HomeIntegrations />
 
       <section className="fh-home-band-2">
         <div className="fh-mk-wrap">

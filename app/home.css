@@ -166,6 +166,18 @@
   .fh-home-note {
     margin: var(--space-6) 0 0;
   }
+  .fh-home-sample {
+    margin-top: var(--space-9);
+  }
+  .fh-home-shot {
+    display: block;
+    width: 100%;
+    max-width: 40rem;
+    height: auto;
+    justify-self: center;
+    border: var(--line-w) solid var(--line-strong);
+    border-radius: var(--radius-l);
+  }
   .fh-home-posts {
     margin: 0;
     border-top: var(--line-w) solid var(--line-strong);
