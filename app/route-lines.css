@@ -237,6 +237,35 @@
     background: var(--green);
   }
 
+  /* The line in a message: it ends at the paid stop, and its stops are named under it, not on hover. */
+  .fh-route-message {
+    /* Drawn on a panel, so the stops are cut out of the panel's color. */
+    --ground: var(--surface);
+    margin-block: var(--space-1);
+    & [data-won]::before {
+      background: var(--decline);
+    }
+    /* The first and last stops sit on the line's ends, so it runs the message's full width. */
+    & .fh-route-track > :first-child {
+      justify-items: start;
+      &::before {
+        left: 8px;
+      }
+    }
+    & .fh-route-track > :last-child {
+      justify-items: end;
+      &::before {
+        right: 8px;
+      }
+    }
+    & i::after {
+      content: none;
+    }
+    & .fh-mono > span {
+      min-height: 0;
+    }
+  }
+
   /* The line ends at the step that got it paid. */
   .fh-route-steps > li {
     position: relative;

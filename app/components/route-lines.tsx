@@ -236,6 +236,41 @@ export function PaymentLine() {
   );
 }
 
+/** The sample payment's line as the Slack message draws it: one row from the failure to the step that got it paid. */
+export function MessageLine() {
+  const ran = SAMPLE_STEPS.filter((s) => s.offsetHours <= SAMPLE_WON.offsetHours);
+  const stops = [
+    { label: "Failed", step: "retry", won: false },
+    ...ran.map((s) => ({
+      label: tick(s.offsetHours),
+      step: isRetryStep(s.stepType) ? "retry" : "email",
+      won: s === SAMPLE_WON,
+    })),
+  ];
+  const seg = (i: number) => (i === 0 ? "start" : i === stops.length - 1 ? "end" : "thru");
+  return (
+    <div className="fh-route fh-route-message" data-decline={SAMPLE_CATEGORY} aria-hidden="true">
+      <span className="fh-route-track">
+        {stops.map((stop, i) => (
+          <span key={i} data-seg={seg(i)} data-won={stop.won ? "" : undefined}>
+            <i data-step={stop.step} />
+          </span>
+        ))}
+      </span>
+      <span className="fh-route-track fh-mono fh-caption fh-soft">
+        {stops.map((stop, i) => (
+          <span key={i} className={stop.won ? "fh-semibold fh-text" : undefined}>
+            {stop.label}
+          </span>
+        ))}
+      </span>
+    </div>
+  );
+}
+
+/** What MessageLine draws, in words. */
+export const MESSAGE_LINE_PAID = `Paid by the card retry on ${spoken(SAMPLE_WON.offsetHours)}`;
+
 // The sample one-time payment: a Checkout payment paid from its second email. No card retry: a one-time payment gets emails only.
 const ONE_TIME_CENTS = 7_900;
 
@@ -281,7 +316,11 @@ export function DisputeLine() {
           what: `A customer disputes a ${usd(DISPUTE_CENTS)} charge`,
           result: "Product not received",
         },
-        { step: "email", what: "Foxhound drafts the response", result: "Pending review" },
+        {
+          step: "email",
+          what: "Foxhound drafts the response",
+          result: "Pending review",
+        },
         { step: "retry", what: "You approve it", result: "Submitted" },
         { step: "retry", what: "The bank decides", result: "Won", won: true },
       ]}
