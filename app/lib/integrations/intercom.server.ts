@@ -3,7 +3,7 @@ import { formatDate } from "capsomer/behavior/time";
 import { getDb } from "~/db";
 import { appOrigin } from "~/lib/app-origin";
 
-import { customerByEmail } from "./customer.server";
+import { customerByEmail, OLD_DISPUTES_LINE } from "./customer.server";
 import type { PaymentProgress } from "./payment-progress.server";
 import { LINE_WIDTH, lineHeight } from "./progress-line";
 import { findByExternalId } from "./store.server";
@@ -69,7 +69,9 @@ export async function intercomCard(env: Env, request: InboxRequest) {
   if (!email) return canvas(text("This contact has no email address.", "muted"));
   const { lines } = await customerByEmail(db, found.accountId, origin, email);
   if (lines.length === 0)
-    return canvas(text("No failed payment, dispute, or expiring card.", "muted"));
+    return canvas(
+      text(`No failed payment, dispute, or expiring card. ${OLD_DISPUTES_LINE}`, "muted"),
+    );
   const open = lines.find(({ progress }) => progress)?.progress;
   return canvas(...(open ? recovering(open) : []), {
     type: "list",

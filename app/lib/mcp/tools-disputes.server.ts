@@ -5,13 +5,14 @@ import {
   readDisputeSettings,
   type DisputeRow,
 } from "~/lib/disputes/queries.server";
-import type { DisputeState } from "~/lib/constants";
+import { type DisputeState, RETENTION_DISPUTE_FILES_DAYS } from "~/lib/constants";
 import {
   answeredInStripe,
   canApproveDispute,
   DISPUTE_AUTO_SUBMIT_HOURS,
 } from "~/lib/disputes/approval";
 import { readAutoSubmitDueAt } from "~/lib/disputes/auto-submit.server";
+import { disputeDetailsNotKept } from "~/lib/disputes/labels";
 import { EVIDENCE_FILE_FIELD, evidenceFileKind } from "~/lib/disputes/evidence-files";
 import { evidenceNeeds } from "~/lib/disputes/evidence-needs";
 
@@ -37,6 +38,7 @@ function disputeForAgent(ctx: McpToolContext, row: DisputeRow) {
     stripeChargeId: row.stripeChargeId,
     stripeCustomerId: row.stripeCustomerId,
     customerEmail: row.customerEmail,
+    detailsNotKept: disputeDetailsNotKept(row, ctx.now.getTime()),
     amountCents: row.amountCents,
     currency: row.currency,
     reason: row.reason,
@@ -64,8 +66,7 @@ const DISPUTE_PAGE_SIZE = 25;
 export const LIST_DISPUTES_TOOL: McpTool = {
   name: "foxhound_list_disputes",
   title: "Disputes and auto-submit",
-  description:
-    "List this account's disputes, newest first, with state, amount, evidence deadline, triage recommendation, answeredInStripe (the merchant already responded there, so nothing is due) and url, its page in Foxhound, together with the dispute settings: whether Disputes is on, whether auto-submit is on, who turned it on and when, and the rule (an unsubmitted dispute is submitted automatically when its deadline is within a day). Paginated, 25 a page: pass next_cursor back to read on. Pass dispute_id for one dispute in full: its evidence fields (names and sizes, not the text), the approval trail that says whether a person or auto-submit approved the submission, the money Stripe withdrew and reinstated, when auto-submit will act on it (null when it will not), and missing_files (the files that most help answer this dispute reason and are not on it yet; empty once it takes no more). Read only: the merchant adds files, approves the response or accepts the dispute on its page.",
+  description: `List this account's disputes, newest first, with state, amount, evidence deadline, triage recommendation, answeredInStripe (the merchant already responded there, so nothing is due), detailsNotKept (Foxhound keeps no customer details or evidence on a dispute that closed more than ${RETENTION_DISPUTE_FILES_DAYS} days ago, so an empty field does not mean there was none) and url, its page in Foxhound, together with the dispute settings: whether Disputes is on, whether auto-submit is on, who turned it on and when, and the rule (an unsubmitted dispute is submitted automatically when its deadline is within a day). Paginated, 25 a page: pass next_cursor back to read on. Pass dispute_id for one dispute in full: its evidence fields (names and sizes, not the text), the approval trail that says whether a person or auto-submit approved the submission, the money Stripe withdrew and reinstated, when auto-submit will act on it (null when it will not), and missing_files (the files that most help answer this dispute reason and are not on it yet; empty once it takes no more). Read only: the merchant adds files, approves the response or accepts the dispute on its page.`,
   inputSchema: {
     type: "object",
     additionalProperties: false,

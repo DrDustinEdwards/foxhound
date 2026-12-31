@@ -1,8 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { describe, expect, it, vi } from "vitest";
 
 import { accounts, disputeEvidence, disputes } from "~/db";
 import { RETENTION_DISPUTE_FILES_DAYS } from "~/lib/constants";
+import { DISPUTE_DETAILS_ERASED } from "~/lib/disputes/labels";
 import {
+  clearClosedDisputeDetails,
   deleteAccountEvidenceFiles,
   sweepClosedDisputeFiles,
   type EvidenceRetentionBucket,
@@ -87,6 +90,117 @@ async function seeded() {
     ]);
   return db;
 }
+
+/** Every column the job blanks, filled, on rows seeded() made, one of them another account's. */
+async function seededDetails() {
+  const db = await seeded();
+  const [row] = await db.select().from(disputes).where(eq(disputes.id, "old_lost"));
+  const old = row!.resolvedAt;
+  const like = (id: string, over: Partial<typeof disputes.$inferInsert>) => ({
+    ...row!,
+    id,
+    stripeDisputeId: `dp_${id}`,
+    ...over,
+  });
+  await db.insert(disputes).values([
+    like("old_inquiry", { state: "inquiry_closed" }),
+    like("old_won", { state: "resolved_won", accountId: "acc_2" }),
+    like("on_the_day", {
+      resolvedAt: new Date(NOW.getTime() - RETENTION_DISPUTE_FILES_DAYS * DAY),
+    }),
+    like("no_date", { resolvedAt: null }),
+    like("submitted_old", { state: "submitted", resolvedAt: old }),
+  ]);
+  await db.update(disputes).set({
+    stripeCustomerId: "cus_1",
+    customerId: "cus_1",
+    customerEmail: "jordan@example.com",
+    customerName: "Jordan Lee",
+    customerIp: "198.51.100.14",
+    billingAddress: "1 Main St",
+    avsResult: "pass",
+    cvvResult: "pass",
+    radarRiskScore: 12,
+    radarRiskLevel: "normal",
+    threeDSecure: "authenticated",
+    priorChargesCount: 1,
+    priorChargesTotal: 900,
+    priorChargesJson: [{ amount: 900 }],
+    subscriptionJson: { status: "active" },
+    recoveryEmailsJson: [{ id: "e" }],
+    structuredEvidenceJson: { a: "b" },
+    aiResponseText: "Jordan paid.",
+    triageReasoning: "Jordan has paid before.",
+    triageRecommendation: "fight",
+    outcome: "lost",
+    outcomeAmountCents: 5_000,
+    shippingTrackingNumber: "1Z",
+    shippingCarrier: "UPS",
+    shippingDate: NOW,
+  });
+  const text = (id: string, disputeId: string, accountId: string) => ({
+    id,
+    disputeId,
+    accountId,
+    fieldName: "customer_name",
+    fieldValue: "Jordan Lee",
+    createdAt: NOW,
+  });
+  await db.insert(disputeEvidence).values([
+    text("ev_won", "old_won", "acc_2"),
+    // A row under another account than its dispute's is never this dispute's to delete.
+    text("ev_foreign", "old_lost", "acc_2"),
+    text("ev_recent", "recent_won", "acc_1"),
+    text("ev_no_date", "no_date", "acc_1"),
+    text("ev_reopened", "reopened", "acc_1"),
+  ]);
+  const read = async () => ({
+    disputes: new Map((await db.select().from(disputes)).map((d) => [d.id, d])),
+    evidence: (await db.select().from(disputeEvidence)).sort((a, b) => (a.id < b.id ? -1 : 1)),
+  });
+  return { db, read };
+}
+
+const CLEARED = ["old_inquiry", "old_lost", "old_won"];
+
+describe("closed dispute details", () => {
+  it("blanks only disputes closed over 90 days ago, keeps every other column, and changes nothing twice", async () => {
+    const { db, read } = await seededDetails();
+    const before = await read();
+    expect(await clearClosedDisputeDetails(db, NOW)).toBe(CLEARED.length);
+    const after = await read();
+    for (const [id, row] of before.disputes)
+      expect(after.disputes.get(id), id).toEqual(
+        CLEARED.includes(id) ? { ...row, ...DISPUTE_DETAILS_ERASED } : row,
+      );
+    // The uploaded file's row waits for the file job, which deletes the object first.
+    const gone = ["ev_old_lost_uncategorized_text", "ev_won"];
+    expect(after.evidence).toEqual(before.evidence.filter((e) => !gone.includes(e.id)));
+
+    expect(await clearClosedDisputeDetails(db, NOW)).toBe(0);
+    expect(await read()).toEqual(after);
+  });
+
+  it("goes on past a batch that fails, then reports the run failed", async () => {
+    const { db, read } = await seededDetails();
+    const { disputes: rows } = await read();
+    const many = Array.from({ length: 500 }, (_, i) => ({
+      ...rows.get("old_lost")!,
+      id: `a_${String(i).padStart(3, "0")}`,
+      stripeDisputeId: `dp_a_${i}`,
+    }));
+    for (let i = 0; i < many.length; i += 100)
+      await db.insert(disputes).values(many.slice(i, i + 100));
+    vi.spyOn(db, "batch").mockRejectedValueOnce(new Error("d1 down"));
+    await expect(clearClosedDisputeDetails(db, NOW)).rejects.toThrow(
+      /3 dispute\(s\) cleared: d1 down/,
+    );
+    const after = await read();
+    expect(after.disputes.get("a_000")!.customerName).toBe("Jordan Lee");
+    expect(after.disputes.get("old_lost")!.customerName).toBeNull();
+    expect(await clearClosedDisputeDetails(db, NOW)).toBe(500);
+  });
+});
 
 describe("evidence file retention", () => {
   it("deletes only files of disputes closed more than the window ago, the object and its row", async () => {

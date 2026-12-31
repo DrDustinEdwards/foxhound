@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Db } from "~/db";
 import { disputeApprovals, disputeEvidence, disputes } from "~/db/schema";
 import { authContext } from "~/lib/auth/context";
+import { clearClosedDisputeDetails } from "~/lib/disputes/evidence-retention.server";
+import { DISPUTE_DETAILS_NOT_KEPT_LINE } from "~/lib/disputes/labels";
 import { EVIDENCE_CHANGED } from "~/lib/disputes/approval";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
@@ -228,6 +230,30 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+});
+
+describe("a dispute closed over 90 days ago", () => {
+  it("says its details were removed, and takes no draft", async () => {
+    seedDispute({
+      state: "resolved_lost",
+      status: "lost",
+      createdAt: new Date(NOW - 120 * DAY),
+      resolvedAt: new Date(NOW - 91 * DAY),
+    });
+    seedEvidence("uncategorized_text", "Jordan Lee paid.");
+    expect(text(render(await load()))).toContain("Jordan Lee");
+    await clearClosedDisputeDetails(db, new Date(NOW));
+    const page = text(render(await load()));
+    expect(page).toContain("Customer Details Not Kept");
+    expect(page.split(DISPUTE_DETAILS_NOT_KEPT_LINE)).toHaveLength(3);
+    expect(page).toContain("$120.00");
+    expect(page).toContain("Lost. Not billed.");
+    for (const wrong of ["Jordan", "Unknown Customer", "could not be read", "found no records"])
+      expect(page).not.toContain(wrong);
+    for (const intent of ["draft", "save"]) expect((await act({ intent })).status).toBe(409);
+    expect(harness.redraft).not.toHaveBeenCalled();
+    expect(evidenceRows()).toEqual([]);
+  });
 });
 
 describe("what Foxhound found", () => {

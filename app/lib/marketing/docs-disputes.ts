@@ -102,6 +102,7 @@ export const DISPUTES_GUIDE: Omit<DocGuide, "datePublished"> = {
         "Your own system or someone in the Dashboard may have saved evidence on the dispute already. Foxhound shows that evidence and marks it as in Stripe. It drafts only the fields that are still empty. It never replaces that evidence. Approving submits both together.",
         { kind: "h3", text: "File Uploads" },
         `You can attach files to a dispute as additional evidence. You say what each file is, and Foxhound sends it to Stripe as that. ${EVIDENCE_FILES_LIMITS_LINE} Common attachments are signed contracts, usage logs, email correspondence, and screenshots. Every file goes with your response or Foxhound submits nothing and tells you why. Foxhound deletes its copy of the files ${RETENTION_DISPUTE_FILES_DAYS} days after the dispute closes. Stripe keeps the evidence it was sent.`,
+        `At the same time, Foxhound removes the customer details from the dispute: the name, email address, billing address, IP address, card checks, payment history, shipping details, and written evidence. The outcome, amounts, dates, and Stripe IDs stay.`,
         {
           kind: "p",
           body: [

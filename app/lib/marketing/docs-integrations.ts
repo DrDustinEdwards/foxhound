@@ -1,5 +1,5 @@
 import type { DocGuide } from "~/lib/marketing/docs-content";
-import { RETENTION_ACCOUNT_EVENTS_DAYS } from "~/lib/constants";
+import { RETENTION_ACCOUNT_EVENTS_DAYS, RETENTION_DISPUTE_FILES_DAYS } from "~/lib/constants";
 import { EVENT_LABELS, EVENT_TYPES } from "~/lib/integrations/events";
 
 export const INTEGRATIONS_GUIDE: Omit<DocGuide, "datePublished"> = {
@@ -100,7 +100,7 @@ export const INTEGRATIONS_GUIDE: Omit<DocGuide, "datePublished"> = {
             [[{ code: "GET /api/v1/account" }], "The account the key belongs to."],
             [
               [{ code: "GET /api/v1/customers?email=" }],
-              "One customer's failed payments, disputes, and expiring card.",
+              `One customer's failed payments, disputes, and expiring card. Disputes closed more than ${RETENTION_DISPUTE_FILES_DAYS} days ago are not found by email.`,
             ],
             [
               [{ code: "GET /api/v1/events/{type}/recent" }],

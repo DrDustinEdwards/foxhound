@@ -6,6 +6,7 @@ import { deleteStaleSignupSourceHolds } from "~/lib/signup-source.server";
 import {
   retryPendingEvidenceCleanup,
   sweepClosedDisputeFiles,
+  clearClosedDisputeDetails,
 } from "~/lib/disputes/evidence-retention.server";
 import { describeMonthlyAuditRun, enqueueMonthlyAudits } from "~/lib/audit/monthly.server";
 import {
@@ -341,6 +342,12 @@ const retentionDisputeFiles: CronHandler = async (env, ctx) => {
   return { rowsProcessed };
 };
 
+/** Its own step, so neither it nor the files' failure stops the other. */
+const retentionDisputeDetails: CronHandler = async (env) => {
+  const cleared = await clearClosedDisputeDetails(getDb(env), new Date());
+  return { rowsProcessed: cleared, message: `${cleared} disputes cleared` };
+};
+
 /** Past 30 minutes, each holding an install's sealed tokens. */
 const retentionStripeAppClaims: CronHandler = async (env) => ({
   rowsProcessed: (await deleteStaleClaims(env)) + (await deleteStaleHeldInstalls(env)),
@@ -364,6 +371,7 @@ const retention = cronSteps([
   { name: "mcp-calls", handler: sweepMcpCalls },
   { name: "auth-events", handler: retentionAuthEvents },
   { name: "dispute-files", handler: retentionDisputeFiles },
+  { name: "dispute-details", handler: retentionDisputeDetails },
   { name: "tool-call-log", handler: toolCallLogExport },
   { name: "stripe-app-claims", handler: retentionStripeAppClaims },
   { name: "signup-source-holds", handler: retentionSignupSourceHolds },
