@@ -12,7 +12,7 @@ import {
   readPriorCharges,
   readSubscription,
 } from "~/lib/disputes/triage";
-import { DISPUTE_DETAILS_REMOVED_LINE } from "~/lib/disputes/labels";
+import { DISPUTE_DETAILS_NOT_KEPT_LINE } from "~/lib/disputes/labels";
 import { FieldRow } from "~/components/dispute-detail-parts";
 import type { loader } from "~/routes/app/disputes/detail";
 
@@ -21,12 +21,12 @@ type Loaded = Awaited<ReturnType<typeof loader>>;
 export function DisputeFindings({
   dispute,
   findings,
-  removed,
+  notKept,
 }: {
   dispute: Loaded["dispute"];
   findings: Loaded["findings"];
-  /** The customer details were blanked (disputeDetailsRemoved). */
-  removed: boolean;
+  /** The customer details were blanked (disputeDetailsNotKept). */
+  notKept: boolean;
 }) {
   const priorCharges = readPriorCharges(dispute.priorChargesJson);
   const subscription = readSubscription(dispute.subscriptionJson);
@@ -80,7 +80,7 @@ export function DisputeFindings({
 
           {dispute.priorChargesCount === null ? (
             <p className="fh-mb-4 fh-quiet">
-              {removed ? DISPUTE_DETAILS_REMOVED_LINE : "Earlier payments could not be read."}
+              {notKept ? DISPUTE_DETAILS_NOT_KEPT_LINE : "Earlier payments could not be read."}
             </p>
           ) : dispute.priorChargesCount > 0 ? (
             <div className="fh-dispute-group">

@@ -43,7 +43,7 @@ import {
   daysUntilDeadline,
   deadlineClassName,
   deadlineUrgency,
-  disputeDetailsRemoved,
+  disputeDetailsNotKept,
   humanizeDisputeReason,
   isDisputeResolved,
   isInquiryStatus,
@@ -163,7 +163,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
   } = useDraftDirty(savedOk ? saveFetcher.data : undefined);
   const resolved = isDisputeResolved(state);
   const outcome = outcomeWord(state);
-  const removed = disputeDetailsRemoved(dispute, nowMs);
+  const notKept = disputeDetailsNotKept(dispute, nowMs);
   const days = awaiting ? daysUntilDeadline(dispute.evidenceDeadline, nowMs) : null;
   const backLink = isDemo ? BACK_LINK_DEMO : BACK_LINK_REAL;
   const shippingEditable = draftEditable && shipsPhysical;
@@ -228,7 +228,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
             {formatMoney(dispute.amountCents, dispute.currency)}
           </div>
           <h1 className="fh-mt-4 fh-title fh-medium fh-text">
-            {dispute.customerName || (removed ? "Customer Details Removed" : "Unknown Customer")}
+            {dispute.customerName || (notKept ? "Customer Details Not Kept" : "Unknown Customer")}
           </h1>
           <div className="fh-mt-1 fh-small fh-quiet">{humanizeDisputeReason(dispute.reason)}</div>
         </div>
@@ -298,7 +298,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
         </Panel>
       </div>
 
-      <DisputeFindings dispute={dispute} findings={findings} removed={removed} />
+      <DisputeFindings dispute={dispute} findings={findings} notKept={notKept} />
 
       {narrativeEditable && !narrative.trim() ? (
         <draftFetcher.Form method="post" className="fh-mb-3">
@@ -344,7 +344,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
               ) : null}
               {drafted.length === 0 ? (
                 // Foxhound drafts at intake from the records it holds; "Draft response" runs it again.
-                <p className="fh-quiet">{noEvidenceLine(removed)}</p>
+                <p className="fh-quiet">{noEvidenceLine(notKept)}</p>
               ) : structured.length > 0 ? (
                 <dl className="fh-dispute-evidence">
                   {structured.map((f) => (
@@ -356,7 +356,7 @@ export default function DisputeDetail({ loaderData, actionData }: Route.Componen
                   ))}
                 </dl>
               ) : null}
-              {!isDemo && !removed ? (
+              {!isDemo && !notKept ? (
                 <div>
                   <label
                     htmlFor="dispute_evidence_narrative"

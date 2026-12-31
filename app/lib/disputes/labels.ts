@@ -113,10 +113,11 @@ export const DISPUTE_DETAILS_ERASED = {
   shippingDate: null,
 } satisfies Partial<typeof disputes.$inferInsert>;
 
-export const DISPUTE_DETAILS_REMOVED_LINE = `Foxhound removed the customer details and evidence ${RETENTION_DISPUTE_FILES_DAYS} days after this dispute closed.`;
+export const DISPUTE_DETAILS_NOT_KEPT_LINE = `Foxhound does not keep customer details or evidence on a dispute that closed more than ${RETENTION_DISPUTE_FILES_DAYS} days ago.`;
 
-/** Whether the nightly job has blanked this dispute, so a page says so where it would read as never known. */
-export function disputeDetailsRemoved(
+/** Past the window with every detail blank, so a page says why. Nothing records whether there ever were any, so the
+ *  words above are true either way. */
+export function disputeDetailsNotKept(
   dispute: Pick<
     typeof disputes.$inferSelect,
     "state" | "resolvedAt" | keyof typeof DISPUTE_DETAILS_ERASED

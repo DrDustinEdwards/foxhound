@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 
 import { disputes, recoveredPayments, recoverySteps } from "~/db";
-import { DISPUTE_DETAILS_REMOVED_LINE } from "~/lib/disputes/labels";
+import { DISPUTE_DETAILS_NOT_KEPT_LINE } from "~/lib/disputes/labels";
 import type { RecoveryStepRow } from "~/lib/recovery/queries.server";
 import {
   customerPanel,
@@ -254,7 +254,7 @@ describe("the Stripe App's detail panels", () => {
       resolvedAt: new Date(Date.now() - 91 * DAY),
     });
     expect(await disputeReview(db, ACC_1, "d_1", true)).toMatchObject({
-      narrative: DISPUTE_DETAILS_REMOVED_LINE,
+      narrative: DISPUTE_DETAILS_NOT_KEPT_LINE,
       fields: [],
       files: [],
       canApprove: false,

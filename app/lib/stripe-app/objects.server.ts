@@ -18,9 +18,9 @@ import { NARRATIVE_FIELD, evidenceFieldLabel, evidenceFieldText } from "~/lib/di
 import { EVIDENCE_FILE_FIELD, fileNameFromPath } from "~/lib/disputes/evidence-files";
 import {
   ANSWERED_IN_STRIPE_LABEL,
-  DISPUTE_DETAILS_REMOVED_LINE,
+  DISPUTE_DETAILS_NOT_KEPT_LINE,
   DISPUTE_STATE_LABELS,
-  disputeDetailsRemoved,
+  disputeDetailsNotKept,
 } from "~/lib/disputes/labels";
 import { getDisputeDetail, type DisputeDetail } from "~/lib/disputes/queries.server";
 import { groupSumByCurrency } from "~/lib/money/totals";
@@ -415,8 +415,8 @@ export async function disputeReview(
     canApproveDispute(dispute.state as DisputeState);
   return {
     dispute,
-    narrative: disputeDetailsRemoved(detail.dispute, Date.now())
-      ? DISPUTE_DETAILS_REMOVED_LINE
+    narrative: disputeDetailsNotKept(detail.dispute, Date.now())
+      ? DISPUTE_DETAILS_NOT_KEPT_LINE
       : (filled.find((e) => e.fieldName === NARRATIVE_FIELD)?.fieldValue ?? ""),
     fields: filled
       .filter((e) => e.fieldName !== NARRATIVE_FIELD && e.fieldName !== EVIDENCE_FILE_FIELD)

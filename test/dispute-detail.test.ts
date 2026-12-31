@@ -7,7 +7,7 @@ import type { Db } from "~/db";
 import { disputeApprovals, disputeEvidence, disputes } from "~/db/schema";
 import { authContext } from "~/lib/auth/context";
 import { clearClosedDisputeDetails } from "~/lib/disputes/evidence-retention.server";
-import { DISPUTE_DETAILS_REMOVED_LINE } from "~/lib/disputes/labels";
+import { DISPUTE_DETAILS_NOT_KEPT_LINE } from "~/lib/disputes/labels";
 import { EVIDENCE_CHANGED } from "~/lib/disputes/approval";
 import { cloudflareContext } from "@dustinedwards/site-runtime/context";
 
@@ -244,8 +244,8 @@ describe("a dispute closed over 90 days ago", () => {
     expect(text(render(await load()))).toContain("Jordan Lee");
     await clearClosedDisputeDetails(db, new Date(NOW));
     const page = text(render(await load()));
-    expect(page).toContain("Customer Details Removed");
-    expect(page.split(DISPUTE_DETAILS_REMOVED_LINE)).toHaveLength(3);
+    expect(page).toContain("Customer Details Not Kept");
+    expect(page.split(DISPUTE_DETAILS_NOT_KEPT_LINE)).toHaveLength(3);
     expect(page).toContain("$120.00");
     expect(page).toContain("Lost. Not billed.");
     for (const wrong of ["Jordan", "Unknown Customer", "could not be read", "found no records"])

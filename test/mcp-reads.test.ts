@@ -536,7 +536,7 @@ describe("dispute, invoice, win-back and report reads keep names, addresses and 
       expect(one.isError, one.text).toBe(false);
       return [(list.data.disputes as unknown[])[0], one.data.dispute];
     };
-    for (const d of await read()) expect(d).toMatchObject({ detailsRemoved: false });
+    for (const d of await read()) expect(d).toMatchObject({ detailsNotKept: false });
     await db.update(disputes).set({
       state: "resolved_won",
       resolvedAt: new Date(Date.now() - 91 * 86_400_000),
@@ -544,7 +544,7 @@ describe("dispute, invoice, win-back and report reads keep names, addresses and 
     await clearClosedDisputeDetails(db, new Date());
     for (const d of await read())
       expect(d).toMatchObject({
-        detailsRemoved: true,
+        detailsNotKept: true,
         customerEmail: null,
         state: "resolved_won",
         amountCents: 4200,
