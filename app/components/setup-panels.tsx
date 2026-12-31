@@ -48,7 +48,6 @@ export function WhatWeFound({
 }) {
   const unread = { tone: "nodata", reason: SCOPE_UNREAD } as const;
   const failures = audit && [audit.failedInvoices, audit.failedOneTimePayments];
-  const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   return (
     <Panel title="What We Found">
       {failed ? (
@@ -73,11 +72,7 @@ export function WhatWeFound({
                     figure: (
                       <Lines lines={formatTotals(failedPaymentTotals(audit), audit.currency)} />
                     ),
-                    detail: count(
-                      failures.reduce((n, f) => n + f.count, 0),
-                      "payment",
-                      "payments",
-                    ),
+                    detail: payments(failures.reduce((n, f) => n + f.count, 0)),
                   }
                 : unread)}
             />
@@ -90,7 +85,7 @@ export function WhatWeFound({
                     ),
                     detail: evidenceDue
                       ? `Next evidence due ${dayOf(evidenceDue)}`
-                      : count(audit.disputes.open.count, "dispute", "disputes"),
+                      : `${audit.disputes.open.count} dispute${audit.disputes.open.count === 1 ? "" : "s"}`,
                   }
                 : unread)}
             />
@@ -278,14 +273,15 @@ export function FirstRuns({
 }
 
 export function WhatWillStart({ check }: { check: StartCheck }) {
-  const { starting, left } = check;
+  const { starting, unchecked, left } = check;
   return (
     <>
-      {starting.count === 0 ? (
+      {starting.count === 0 && !unchecked ? (
         <p className="fh-body fh-text">
           Nothing to start right now. Foxhound starts on the next payment that fails.
         </p>
-      ) : (
+      ) : null}
+      {starting.count > 0 ? (
         <>
           <p className="fh-title fh-medium fh-text">
             {payments(starting.count)}, {formatAmounts(starting.totals)}
@@ -305,7 +301,8 @@ export function WhatWillStart({ check }: { check: StartCheck }) {
             ) : null}
           </ul>
         </>
-      )}
+      ) : null}
+      {unchecked ? <p className="fh-mt-5 fh-small fh-soft">{unchecked}</p> : null}
       {left.length > 0 ? (
         <>
           <p className="fh-mt-5 fh-small fh-medium fh-text">Left out</p>

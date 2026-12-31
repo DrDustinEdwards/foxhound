@@ -268,8 +268,11 @@ describe("what /setup says turning it on will start", () => {
       ["Already paid or void", 2],
       ["Stripe is still retrying", 1],
       ["Failed too long ago", 1],
-      ["Could not be checked in Stripe", 1],
     ]);
+    // Not read in Stripe, so not left out: turning recovery on starts it too.
+    expect(check.unchecked).toBe(
+      "1 payment, $49.00: not checked in Stripe yet. It starts too, and is checked before its first email.",
+    );
     // One email for a recent failure and one for an older one, with nobody named.
     expect(check.emails.map((e) => [Boolean(e.unpaidSince), e.customerName])).toEqual([
       [false, null],

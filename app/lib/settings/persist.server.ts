@@ -63,10 +63,11 @@ export function buildFeatureSettingsUpdate(db: Db, accountId: string, input: Fea
     .where(eq(accounts.id, accountId));
 }
 
+/** A column left undefined is not written. */
 interface IntelligenceContextInput {
-  merchantIndustry: string | null;
-  primaryCustomerType: string | null;
-  merchantMrrSelfReportedCents: number | null;
+  merchantIndustry?: string | null;
+  primaryCustomerType?: string | null;
+  merchantMrrSelfReportedCents?: number | null;
 }
 
 export function buildIntelligenceContextUpdate(

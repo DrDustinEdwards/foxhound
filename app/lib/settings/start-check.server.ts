@@ -16,7 +16,7 @@ import {
 } from "~/lib/cron/due-steps";
 import { readVerdict, type Verdict } from "~/lib/cron/email-guard";
 import { templateInputFor } from "~/lib/engine/execute-step";
-import { type CurrencyAmount, groupSumByCurrency } from "~/lib/money/totals";
+import { type CurrencyAmount, formatAmounts, groupSumByCurrency } from "~/lib/money/totals";
 import type { TemplateEmailInput } from "~/lib/recovery/email-template";
 import { isOneTimePayment } from "~/lib/recovery/payment-kind";
 import { isEmailStep, isRetryStep, planRecoverySteps, unpaidSince } from "~/lib/recovery/schedule";
@@ -47,7 +47,6 @@ const LEFT_REASONS = {
   too_old: "Failed too long ago",
   closed: "The checkout has closed",
   one_time_off: "One-time payment emails are off",
-  unconfirmed: "Could not be checked in Stripe. Foxhound checks again before each email.",
 };
 type LeftReason = keyof typeof LEFT_REASONS;
 
@@ -59,6 +58,8 @@ interface PaymentGroup {
 export interface StartCheck {
   checkedAt: Date;
   starting: PaymentGroup & { emailOnly: number };
+  /** The line about those not read in Stripe for this count, which turning recovery on starts too. */
+  unchecked: string | null;
   /** When the first retry and the first email go out if recovery is turned on now; null when there is none. */
   firstRetryAt: Date | null;
   firstEmailAt: Date | null;
@@ -133,10 +134,9 @@ async function stepsIfStarted(db: Db, payments: HeldPayment[], now: Date) {
   for (const step of pending) {
     // A card saved while the payment waited is charged at once, apart from the plan.
     if (step.paymentMethodId) {
-      plans.set(step.failedPaymentId, [
-        { id: step.id, stepType: step.stepType, at: now },
-        ...(plans.get(step.failedPaymentId) ?? []),
-      ]);
+      const plan = plans.get(step.failedPaymentId) ?? [];
+      plan.unshift({ id: step.id, stepType: step.stepType, at: now });
+      plans.set(step.failedPaymentId, plan);
       continue;
     }
     const first = firstAt.get(step.failedPaymentId) ?? step.scheduledAt.getTime();
@@ -210,25 +210,33 @@ function nextInLine(accountId: string, fresh: HeldPayment[], now: Date) {
   return next;
 }
 
-/** Why an owed or unread payment is still not started, or null when it is. */
+/** Why a payment is not started, "unchecked" when it starts unread, or null when it starts and is owed. */
 function leftReason(
   payment: HeldPayment,
   verdict: Verdict | undefined,
   next: ReadonlySet<string>,
-): LeftReason | null {
+): LeftReason | "unchecked" | null {
   if (verdict?.is === "paid" || verdict?.is === "canceled") return "paid";
   if (verdict?.is === "ended") return "ended";
   if (verdict?.is === "closed") return "closed";
   if (payment.status === FAILED_PAYMENT_STATUS_STRIPE_RETRYING) return "retrying";
   if (isOneTimePayment(payment.kind) && !payment.oneTimeEmailsEnabled) return "one_time_off";
   if (payment.status === FAILED_PAYMENT_STATUS_WAITING && !next.has(payment.id)) return "queued";
-  return verdict?.is === "owed" ? null : "unconfirmed";
+  return verdict?.is === "owed" ? null : "unchecked";
 }
 
 const group = (payments: HeldPayment[]): PaymentGroup => ({
   count: payments.length,
   totals: groupSumByCurrency(payments.map((p) => ({ currency: p.currency, cents: p.amountCents }))),
 });
+
+function uncheckedLine(payments: HeldPayment[]): string | null {
+  const { count, totals } = group(payments);
+  if (count === 0) return null;
+  const [noun, start] =
+    count === 1 ? ["payment", "It starts too, and is"] : ["payments", "These start too; each is"];
+  return `${count} ${noun}, ${formatAmounts(totals)}: not checked in Stripe yet. ${start} checked before its first email.`;
+}
 
 const earliest = (dates: Date[]): Date | null =>
   dates.length === 0 ? null : new Date(Math.min(...dates.map((d) => d.getTime())));
@@ -259,11 +267,17 @@ export async function readStartCheck(
   for (const [id, plan] of next) plans.set(id, plan);
 
   const starting: HeldPayment[] = [];
+  const unchecked: HeldPayment[] = [];
   const left = new Map<LeftReason, HeldPayment[]>([["too_old", held.filter((p) => p.tooOld)]]);
   for (const payment of fresh) {
     const reason = leftReason(payment, verdicts.get(payment.id), new Set(next.keys()));
     if (reason === null) starting.push(payment);
-    else left.set(reason, [...(left.get(reason) ?? []), payment]);
+    else if (reason === "unchecked") unchecked.push(payment);
+    else {
+      const same = left.get(reason);
+      if (same) same.push(payment);
+      else left.set(reason, [payment]);
+    }
   }
 
   const firstOf = (payment: HeldPayment, matches: (stepType: string) => boolean) =>
@@ -285,6 +299,7 @@ export async function readStartCheck(
   return {
     checkedAt: now,
     starting: { ...group(starting), emailOnly: starting.length - firstRetries.length },
+    unchecked: uncheckedLine(unchecked),
     firstRetryAt: earliest(firstRetries.map((s) => s.at)),
     firstEmailAt: earliest(firstEmails.map((s) => s.at)),
     left: (Object.keys(LEFT_REASONS) as LeftReason[]).flatMap((reason) => {

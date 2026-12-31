@@ -58,10 +58,12 @@ export async function loader({ context }: Route.LoaderArgs) {
   return {
     isOwner: owner,
     notificationEmail: row?.notificationEmail ?? "",
-    // Opened for the owner's own form only, since whoever holds it can post to the channel; the column holds it sealed.
-    slackWebhookUrl: owner
-      ? ((await openSlackWebhook(env, row?.slackWebhookUrl ?? null)) ?? "")
-      : "",
+    // Opened for the owner's own form only, never for an admin viewing as them: whoever holds it can post to the
+    // channel. The column holds it sealed.
+    slackWebhookUrl:
+      owner && !auth.viewingAs
+        ? ((await openSlackWebhook(env, row?.slackWebhookUrl ?? null)) ?? "")
+        : "",
     slackNotificationsEnabled: row?.slackNotificationsEnabled ?? NULL_IS_OFF,
     digestEnabled: row?.digestEnabled ?? NULL_IS_OFF,
     recoveryNotificationsEnabled: row?.recoveryNotificationsEnabled ?? NULL_IS_ON,
@@ -100,19 +102,10 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
 
   let result: Awaited<ReturnType<typeof applyNotificationSettings>>;
-  let before:
-    | {
-        notificationEmail: string | null;
-        platformStripeCustomerId: string | null;
-      }
-    | undefined;
+  let billing: { platformStripeCustomerId: string | null } | undefined;
   try {
-    // Read before the write, so a changed address can be pushed to the billing customer below.
-    [before] = await db
-      .select({
-        notificationEmail: accounts.notificationEmail,
-        platformStripeCustomerId: accounts.platformStripeCustomerId,
-      })
+    [billing] = await db
+      .select({ platformStripeCustomerId: accounts.platformStripeCustomerId })
       .from(accounts)
       .where(eq(accounts.id, auth.membership.accountId))
       .limit(1);
@@ -139,17 +132,11 @@ export async function action({ request, context }: Route.ActionArgs) {
       { status: 400 },
     );
   }
-  // A changed notification email goes to the platform billing customer. A failed push does not fail the save.
-  const newEmail = result.state.notificationEmail;
-  if (
-    newEmail &&
-    newEmail !== (before?.notificationEmail ?? null) &&
-    before?.platformStripeCustomerId
-  ) {
-    await syncPlatformCustomerEmail(env, {
-      customerId: before.platformStripeCustomerId,
-      email: newEmail,
-    });
+  // The notification email goes to the platform billing customer on every save, so a failed push is made again by the
+  // next one. A failed push does not fail the save.
+  const email = result.state.notificationEmail;
+  if (email && billing?.platformStripeCustomerId) {
+    await syncPlatformCustomerEmail(env, { customerId: billing.platformStripeCustomerId, email });
   }
   return data<ActionResult>({ ok: true });
 }

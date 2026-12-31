@@ -122,6 +122,20 @@ describe("the page", () => {
     });
   });
 
+  it("takes a step waiting on a backoff at the backoff's time, not the planned one", async () => {
+    addFailedPayment(sqlite, { id: "p", amountCents: 4900 });
+    sqlite.exec(
+      `UPDATE accounts SET live_sends_enabled = 1;
+       INSERT INTO recovery_steps (id, failed_payment_id, account_id, step_type, step_number, scheduled_at, next_retry_at) VALUES ('1', 'p', 'acct_1', 'email_day1', 1, 5000, 9500), ('2', 'p', 'acct_1', 'email_day3', 2, 9000, NULL)`,
+    );
+    const page = (await loader({
+      request: new Request("https://foxhoundapp.test/setup"),
+      context: context(),
+      params: {},
+    } as never)) as { next: { emailAt: Date } };
+    expect(page.next.emailAt).toEqual(new Date(9000));
+  });
+
   it("leaves the console without recovery figures until recovery has been on", async () => {
     const consolePage = async () =>
       (await dashboard.loader({
