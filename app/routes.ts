@@ -199,6 +199,7 @@ export default [
   route("sitemap.xml", "./routes/files/sitemap.ts"),
   route("llms.txt", "./routes/files/llms.ts"),
   route("llms-full.txt", "./routes/files/llms-full.ts"),
+  route("grok-bot/skill.md", "./routes/files/grok-bot-skill.ts"),
   route("feed.rss", "./routes/files/feed.ts"),
   // Claude.ai probes both paths; one module, so each needs its own id.
   route(".well-known/oauth-authorization-server", "./routes/files/oauth-metadata.ts", {

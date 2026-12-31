@@ -48,6 +48,7 @@ const EXCLUDED_PREFIXES = [
   "/sitemap.xml",
   "/llms.txt",
   "/llms-full.txt",
+  "/grok-bot/skill.md",
   "/feed.rss",
   "/og/",
   "/og",

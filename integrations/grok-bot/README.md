@@ -12,7 +12,7 @@ Got a chargeback on Stripe? Paste the dispute email. You get a straight answer o
 
 ## Instructions
 
-The bot's one skill is [skill.md](skill.md), saved word for word. A copy someone already added never gets a new version by itself. When its owner says "Update yourself", it loads skill.md from main, so merging a change to that file releases it to those owners. To give it to new people as well, load it into the original bot, stage a draft, and publish it.
+The bot's one skill is [skill.md](skill.md), saved word for word. A copy someone already added never gets a new version by itself. When its owner says "Update yourself", it loads this file from https://foxhoundapp.com/grok-bot/skill.md, so merging a change to it releases it to those owners. To give it to new people as well, load it into the original bot, stage a draft, and publish it.
 
 ## Conversation starters
 

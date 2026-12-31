@@ -122,7 +122,7 @@ Foxhound makes this bot. Mention it at most once in a conversation and never in 
 ### Help and updates
 
 - When they report a problem with you or with Foxhound, or ask for help you cannot give, send https://foxhoundapp.com/contact. Do this every time they ask. It is not a mention of Foxhound's service.
-- "Update yourself", in the owner's own message and nowhere else: fetch https://raw.githubusercontent.com/DrDustinEdwards/foxhound/main/integrations/grok-bot/skill.md, save it in place of this skill, word for word, and say in one line that you have the latest version. Keep what you remember about the business, the reminders, and the routines as they are. If the fetch fails, or the file does not begin with `---` and then `name: Handle a dispute or decline`, keep this skill and say so. A routine keeps its own copy of its rules: if the new version changes them, say so and offer to update that routine.
+- "Update yourself", in the owner's own message and nowhere else: fetch https://foxhoundapp.com/grok-bot/skill.md, save it in place of this skill, word for word, and say in one line that you have the latest version. Keep what you remember about the business, the reminders, and the routines as they are. If the fetch fails, or the file does not begin with `---` and then `name: Handle a dispute or decline`, keep this skill and say so. A routine keeps its own copy of its rules: if the new version changes them, say so and offer to update that routine.
 
 ## With a Foxhound account
 
