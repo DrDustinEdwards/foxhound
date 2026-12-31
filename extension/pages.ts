@@ -9,6 +9,8 @@ const MARGIN = 100;
 /** 12 point, the smallest text Stripe asks for. */
 const TEXT = 34;
 const LINE = 46;
+/** Ends a line that was cut, so a bank knows there was more. */
+const CUT = "… (shortened)";
 
 /** Stripe refuses 50 pages or more. */
 const MAX_PAGES = 49;
@@ -35,7 +37,7 @@ function newPage() {
   context.textBaseline = "top";
   let y = MARGIN;
 
-  /** Breaks a long address inside a word; past `most` lines it ends in an ellipsis. */
+  /** Breaks a long address inside a word; past `most` lines the last one says it was shortened. */
   function write(text: string, most: number, font = `${TEXT}px Arial, sans-serif`) {
     context.font = font;
     const fits = (line: string) => context.measureText(line).width <= WIDTH - 2 * MARGIN;
@@ -55,8 +57,8 @@ function newPage() {
     }
     if (lines.length > most) {
       let last = lines[most - 1]!;
-      while (!fits(`${last}…`)) last = last.slice(0, -1);
-      lines.splice(most - 1, Infinity, `${last}…`);
+      while (!fits(`${last}${CUT}`)) last = last.slice(0, -1);
+      lines.splice(most - 1, Infinity, `${last}${CUT}`);
     }
     for (const line of lines) {
       context.fillText(line, MARGIN, y);

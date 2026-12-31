@@ -102,6 +102,15 @@ export async function read<N extends keyof Tables>(
   return settle((await table(name, "readonly")).get(id));
 }
 
+/** Resolves once the transaction's writes are saved, not only asked for. */
+function committed(transaction: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    transaction.addEventListener("complete", () => resolve());
+    transaction.addEventListener("error", () => reject(transaction.error));
+    transaction.addEventListener("abort", () => reject(transaction.error));
+  });
+}
+
 /** Changes a row in one transaction, so the panel and the service worker cannot lose each other's write. `change` returns the new row, or undefined to leave it. */
 export async function update<N extends keyof Tables>(
   name: N,
@@ -109,21 +118,19 @@ export async function update<N extends keyof Tables>(
   change: (row: Tables[N] | undefined) => Tables[N] | undefined,
 ): Promise<void> {
   const store = await table(name, "readwrite");
-  await new Promise<void>((resolve, reject) => {
-    const found = store.get(id);
-    found.onsuccess = () => {
-      const row = change(found.result);
-      if (row) store.put(row);
-    };
-    store.transaction.addEventListener("complete", () => resolve());
-    store.transaction.addEventListener("error", () => reject(store.transaction.error));
-    store.transaction.addEventListener("abort", () => reject(store.transaction.error));
-  });
+  const found = store.get(id);
+  found.onsuccess = () => {
+    const row = change(found.result);
+    if (row) store.put(row);
+  };
+  await committed(store.transaction);
   changes.postMessage(name);
 }
 
 export async function remove(name: keyof Tables, id: string): Promise<void> {
-  await settle((await table(name, "readwrite")).delete(id));
+  const store = await table(name, "readwrite");
+  store.delete(id);
+  await committed(store.transaction);
   changes.postMessage(name);
 }
 
