@@ -5,7 +5,6 @@ import "capsomer/button.css";
 import { Closing, H2 } from "~/components/home-parts";
 import { MarketingPageHeader } from "~/components/marketing-page-header";
 import { ProductFAQ } from "~/components/product-sections-cap";
-import { GROK_BOT_URL } from "~/lib/constants";
 import { siteUrlLoader } from "~/lib/seo/site-url-loader";
 import { PUBLIC_TOOLS, TOOLS_PATH } from "~/lib/tools/catalog";
 import { toolPageMeta } from "~/lib/tools/page-meta";
@@ -15,6 +14,8 @@ import "~/products.css";
 import "~/site-header.css";
 
 const PATH = "/tools/grok-bot";
+/** The published template (integrations/grok-bot/README.md). */
+const GROK_BOT_URL = "https://x.ai/bot/PENDING";
 const TOOL = PUBLIC_TOOLS.find((tool) => tool.path === PATH)!;
 
 export function meta({ loaderData }: Route.MetaArgs) {

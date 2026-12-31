@@ -7,9 +7,6 @@ export const SOCIAL_LINKS = [
   { to: "https://bsky.app/profile/foxhoundapp.com", label: "Bluesky" },
 ];
 
-/** The published template (integrations/grok-bot/README.md). */
-export const GROK_BOT_URL = "https://x.ai/bot/PENDING";
-
 export const CHROME_EXTENSION_URL =
   "https://chromewebstore.google.com/detail/bhinlaiepojpnpdiloobgilmcmifiikj";
 
