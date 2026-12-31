@@ -1,5 +1,6 @@
 // Model-suggested tags and alt text for a library picture. A suggestion reaches a file only when an editor accepts
-// it in Carrel. Only blog pictures are sent, no merchant data. Every call is metered in ai_calls.
+// it in Carrel. Only blog pictures are sent, no merchant data. Each call is written to
+// ai_calls; a write that fails is logged and the suggestion still returned.
 
 import { mediaSuggester } from "@dustinedwards/site-api";
 

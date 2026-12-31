@@ -11,6 +11,7 @@ import {
   or,
   sql,
   type SQL,
+  count,
 } from "drizzle-orm";
 import { likeContains } from "@dustinedwards/site-runtime/d1";
 import { currencyExponent } from "@dustinedwards/site-runtime/money";
@@ -256,18 +257,25 @@ export interface PaymentStatusCounts {
   cancelled: number;
 }
 
-export function tallyStatusCounts(statuses: string[]): PaymentStatusCounts {
-  let active = 0;
-  let recovered = 0;
-  let failedUnrecovered = 0;
-  let cancelled = 0;
-  for (const s of statuses) {
-    if (s === FAILED_PAYMENT_STATUS_ACTIVE) active++;
-    else if (s === "recovered") recovered++;
-    else if (s === FAILED_PAYMENT_STATUS_UNRECOVERED) failedUnrecovered++;
-    else if (s === FAILED_PAYMENT_STATUS_CANCELLED) cancelled++;
-  }
-  return { all: statuses.length, active, recovered, failedUnrecovered, cancelled };
+export function tallyStatusCounts(rows: readonly PaymentSummaryRow[]): PaymentStatusCounts {
+  const counted = new Map(rows.map((r) => [r.status, r.n]));
+  const of = (status: string) => counted.get(status) ?? 0;
+  return {
+    all: rows.reduce((total, r) => total + r.n, 0),
+    active: of(FAILED_PAYMENT_STATUS_ACTIVE),
+    recovered: of("recovered"),
+    failedUnrecovered: of(FAILED_PAYMENT_STATUS_UNRECOVERED),
+    cancelled: of(FAILED_PAYMENT_STATUS_CANCELLED),
+  };
+}
+
+/** Counted in SQL, so a large account's rows are not read to count them. */
+function countByStatus(db: Db, where: SQL | undefined): Promise<PaymentSummaryRow[]> {
+  return db
+    .select({ status: failedPayments.status, n: count() })
+    .from(failedPayments)
+    .where(where)
+    .groupBy(failedPayments.status);
 }
 
 /** For the whole account, ignoring every filter: the summary cards. */
@@ -275,15 +283,12 @@ export async function getGlobalPaymentStatusCounts(
   db: Db,
   accountId: string,
 ): Promise<PaymentStatusCounts> {
-  const rows = await db
-    .select({ status: failedPayments.status })
-    .from(failedPayments)
-    .where(and(...baseFailedPaymentConditions(accountId)));
-  return tallyStatusCounts(rows.map((r) => r.status));
+  return tallyStatusCounts(await countByStatus(db, and(...baseFailedPaymentConditions(accountId))));
 }
 
 export interface PaymentSummaryRow {
   status: string;
+  n: number;
 }
 
 /** Every filter but status, unpaginated, so each status pill counts what picking it would show. */
@@ -294,10 +299,7 @@ export async function listPaymentSummaryRows(
 ): Promise<PaymentSummaryRow[]> {
   const conditions = baseFailedPaymentConditions(accountId);
   applyFailedPaymentFilters(conditions, filters);
-  return db
-    .select({ status: failedPayments.status })
-    .from(failedPayments)
-    .where(and(...conditions));
+  return countByStatus(db, and(...conditions));
 }
 
 export async function listActiveFailedPayments(

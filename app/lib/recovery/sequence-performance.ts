@@ -178,7 +178,12 @@ export function buildStepCard(
   const opened = rows.filter((r) => r.openedAt).length;
   const clicked = rows.filter((r) => r.clickedAt).length;
   const newestFirst = [...rows].sort((a, b) => b.executedAt.getTime() - a.executedAt.getTime());
-  const latest = newestFirst.find((r) => r.aiSubject) ?? newestFirst[0] ?? null;
+  // The query sends one body per card, so take its row: a tie on time must not pick another.
+  const latest =
+    newestFirst.find((r) => r.aiBodyHtml) ??
+    newestFirst.find((r) => r.aiSubject) ??
+    newestFirst[0] ??
+    null;
   return {
     kind: "email",
     stepType,

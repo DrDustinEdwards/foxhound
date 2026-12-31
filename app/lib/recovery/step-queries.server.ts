@@ -90,7 +90,11 @@ export async function listExecutedRecoverySteps(
       clickSuspectReason: recoverySteps.clickSuspectReason,
       lastCleanClickAt: recoverySteps.lastCleanClickAt,
       aiSubject: recoverySteps.aiSubject,
-      aiBodyHtml: recoverySteps.aiBodyHtml,
+      // One body per card: the newest step's with a subject. Every other body stays in the database.
+      aiBodyHtml: sql<string | null>`case when row_number() over (
+        partition by ${failedPayments.declineCategory}, ${recoverySteps.stepType}
+        order by ${recoverySteps.aiSubject} is null, ${recoverySteps.executedAt} desc
+      ) = 1 then ${recoverySteps.aiBodyHtml} end`,
       declineCategory: failedPayments.declineCategory,
       creditedRecoveryId: recoveredPayments.id,
     })

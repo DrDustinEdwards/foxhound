@@ -7,13 +7,10 @@ import { tallyStatusCounts } from "~/lib/recovery/queries.server";
 describe("canceled status: counting", () => {
   it("counts canceled on its own and never folds it into not-recovered", () => {
     const counts = tallyStatusCounts([
-      "active",
-      "active",
-      "recovered",
-      "failed_unrecovered",
-      "cancelled",
-      "cancelled",
-      "cancelled",
+      { status: "active", n: 2 },
+      { status: "recovered", n: 1 },
+      { status: "failed_unrecovered", n: 1 },
+      { status: "cancelled", n: 3 },
     ]);
     expect(counts).toEqual({
       all: 7,

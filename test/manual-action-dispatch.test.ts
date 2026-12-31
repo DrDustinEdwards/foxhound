@@ -231,6 +231,19 @@ describe("manual actions: per-intent preconditions", () => {
 });
 
 describe("note save", () => {
+  it("keeps no write key, since each save's key is new and never replayed", async () => {
+    const { sqlite, db } = seed();
+    const insert = sqlite.prepare(
+      "insert into money_write_keys (scope, key, created_at) values ('acc_1', ?, 0)",
+    );
+    insert.run("manual:note:fp_mine:older");
+    insert.run("manual:cancel:fp_mine");
+    await dispatchManualAction(request(db, inMemoryCommit(sqlite, db), { intent: "note" }));
+    expect(sqlite.prepare("select key from money_write_keys").all()).toEqual([
+      { key: "manual:cancel:fp_mine" },
+    ]);
+  });
+
   it("a missing note field is treated as empty rather than crashing", async () => {
     const { sqlite, db } = seed({ notes: "previous" });
     expect(
