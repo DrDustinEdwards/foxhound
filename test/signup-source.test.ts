@@ -21,6 +21,8 @@ describe("the ?via= cookie", () => {
   it("is set for a known source, and the page is then nobody else's", () => {
     const tagged = integrationVia.remember(page("/pricing?via=woocommerce"), ok());
     expect(tagged.headers.get("Set-Cookie")).toContain(`${VIA_COOKIE}=woocommerce`);
+    expect(tagged.headers.get("Set-Cookie")).toContain("Max-Age=2592000");
+    expect(tagged.headers.get("Cache-Control")).toContain("no-transform");
     expect(tagged.headers.get("Cache-Control")).toContain("no-store");
   });
 
