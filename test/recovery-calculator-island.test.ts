@@ -32,7 +32,6 @@ describe("the calculator's markup, as its island reads it", () => {
       "foxhoundRecovers",
       "stillUnpaid",
       "foxhoundFee",
-      "netGainAnnual",
       "netGain",
     ])
       expect(html).toContain(`data-calc="${name}"`);

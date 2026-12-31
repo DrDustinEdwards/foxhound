@@ -48,7 +48,6 @@ export default function start(
     set("foxhoundRecovers", fmt(f.foxhoundRecovers));
     set("stillUnpaid", fmt(f.stillUnpaid));
     set("foxhoundFee", fmt(f.foxhoundFee));
-    set("netGainAnnual", fmt(f.netGainAnnual));
     set("netGain", fmt(f.netGain));
     grow("stripe", f.stripeRecovers);
     grow("foxhound", f.foxhoundRecovers);
