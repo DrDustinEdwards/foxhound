@@ -7,6 +7,7 @@ export const PAYER_COLUMNS_ERASED = {
   customerEmail: "",
   customerName: null,
   customerSince: null,
+  planName: null,
   notes: null,
   cardBrand: null,
   cardCountry: null,

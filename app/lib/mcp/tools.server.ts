@@ -76,7 +76,7 @@ const REVIEW_AUDITS_TOOL: McpTool = {
   name: "foxhound_review_audits",
   title: "Review audits",
   description:
-    "Read this account's audit settings and its stored audit runs, newest first, with each scope's figures or null where a scope could not be read. Pass run_id for one run in full. Paginated, 12 a page: pass next_cursor back to read on.",
+    "Read this account's audit settings and its stored audit runs, newest first, with each scope's figures or null where a scope could not be read. Pass run_id for one run in full. Paginated, 12 a page: pass next_cursor back to read on. The list holds the newest 120 runs.",
   inputSchema: {
     type: "object",
     additionalProperties: false,

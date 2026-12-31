@@ -155,7 +155,8 @@ export async function listFilteredFailedPayments(
     .select()
     .from(failedPayments)
     .where(where)
-    .orderBy(...orderBy)
+    // Ties broken by id, so a row is on one page only.
+    .orderBy(...orderBy, asc(failedPayments.id))
     .limit(pageSize)
     .offset((page - 1) * pageSize);
 
@@ -405,6 +406,8 @@ export async function getFailedPaymentDetail(
               and(
                 eq(recoveredPayments.accountId, accountId),
                 eq(failedPayments.stripeCustomerId, customerId),
+                // One currency: the figure is shown in this payment's.
+                eq(recoveredPayments.currency, failedPayment.currency),
               ),
             ),
       // "Open" derives from RESOLVED_DISPUTE_STATES, as isDisputeResolved does, so the two cannot drift.
@@ -444,5 +447,5 @@ export async function getFailedPaymentDetail(
 export function estimateCustomerLtvCents(amounts: number[]): number | null {
   if (amounts.length < 2) return null;
   const sum = amounts.reduce((total, cents) => total + cents, 0);
-  return (sum / amounts.length) * 12;
+  return Math.round((sum / amounts.length) * 12);
 }

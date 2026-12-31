@@ -543,9 +543,10 @@ describe("a pretend merchant, end to end", () => {
     });
     const { payments } = await merchantSees("foxhound_list_payments");
     expect(
-      (payments as { stripeInvoiceId: string; status: string; customerEmail: string }[]).map(
-        (p) => [p.stripeInvoiceId, p.status, p.customerEmail],
-      ),
+      (payments as { stripeInvoiceId: string; status: string; customerEmail: string }[])
+        // Both were detected at the same time, so their order is by id.
+        .map((p) => [p.stripeInvoiceId, p.status, p.customerEmail])
+        .sort(([a], [b]) => a.localeCompare(b)),
     ).toEqual([
       ["in_ana", "recovered", "a***@customer.test"],
       ["in_ben", "failed_unrecovered", "b***@customer.test"],

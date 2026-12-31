@@ -319,6 +319,23 @@ describe("exactly one section per call", () => {
 });
 
 describe("a wrong shape writes nothing", () => {
+  it("a sender-name call without sender_name is refused, so it clears nothing", async () => {
+    const { db, tokens } = await seed();
+    await updateSettings(tokens[MINE], "sender_name", {
+      connection_id: `sc_${MINE}`,
+      sender_name: "Acme",
+    });
+    const bare = await updateSettings(tokens[MINE], "sender_name", {
+      connection_id: `sc_${MINE}`,
+    });
+    expect(wasRefused(bare)).toBe(true);
+    const [row] = await db
+      .select({ name: stripeConnections.senderName })
+      .from(stripeConnections)
+      .where(eq(stripeConnections.id, `sc_${MINE}`));
+    expect(row.name).toBe("Acme");
+  });
+
   it("an over-long sender name is refused at the form's bound, and the bound itself is accepted", async () => {
     const { tokens } = await seed();
     const over = await updateSettings(tokens[MINE], "sender_name", {
@@ -534,7 +551,10 @@ describe("what an agent cannot do with the write scope", () => {
         createdAt: NOW,
       })),
     );
-    expect(wasRefused(await create())).toBe(false);
+    // Two at once both pass the first count.
+    const both = await Promise.all([create(), create()]);
+    expect(both.map(wasRefused).filter(Boolean)).toHaveLength(1);
+    expect(await db.$count(alerts, eq(alerts.accountId, MINE))).toBe(MAX_ALERTS);
     expect(wasRefused(await create())).toBe(true);
   });
 });

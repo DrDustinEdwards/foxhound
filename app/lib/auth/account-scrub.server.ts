@@ -253,7 +253,7 @@ export function buildAccountScrubStatements(
       ),
     db
       .update(failedPayments)
-      .set({ ...PAYER_COLUMNS_ERASED, planName: null })
+      .set(PAYER_COLUMNS_ERASED)
       .where(eq(failedPayments.accountId, accountId)),
 
     db.delete(expiringCardAlerts).where(eq(expiringCardAlerts.accountId, accountId)),

@@ -1,5 +1,5 @@
 import { parseMoneyInput } from "@dustinedwards/site-runtime/money";
-import { and, eq } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 import { ALERT_DIRECTIONS } from "~/lib/constants";
 import type { Db } from "~/db";
 import { alerts } from "~/db";
@@ -87,7 +87,25 @@ export async function applyAlertCreate(
     channel,
   };
   const fields = ["metric", "direction", "threshold_value", "label", "channel"];
-  await commit(db, accountId, fields, buildAlertInsert(db, accountId, state, now), trace);
+  // Counted again in the insert's own batch: parallel creates all pass the check above.
+  const overLimit = db
+    .delete(alerts)
+    .where(
+      and(
+        eq(alerts.id, state.id),
+        gt(db.$count(alerts, eq(alerts.accountId, accountId)), MAX_ALERTS),
+      ),
+    );
+  await commit(
+    db,
+    accountId,
+    fields,
+    [buildAlertInsert(db, accountId, state, now), overLimit],
+    trace,
+  );
+  if ((await db.$count(alerts, eq(alerts.id, state.id))) === 0) {
+    return { ok: false, error: ALERT_LIMIT_ERROR };
+  }
   return { ok: true, fields, state };
 }
 

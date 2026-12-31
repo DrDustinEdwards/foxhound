@@ -134,11 +134,12 @@ export function buildSenderSettingsUpdate(
     .where(ownConnection(accountId, connectionId));
 }
 
+/** An undefined voice is not written. */
 interface CategoryVoicesInput {
-  soft: string | null;
-  expired: string | null;
-  network: string | null;
-  fraud: string | null;
+  soft?: string | null;
+  expired?: string | null;
+  network?: string | null;
+  fraud?: string | null;
 }
 
 /** The general `brand_voice` is not touched. */

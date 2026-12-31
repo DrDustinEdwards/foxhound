@@ -4,7 +4,7 @@ import { Outlet, createRoutesStub } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Db } from "~/db";
-import { failedPayments, recoverySteps } from "~/db/schema";
+import { failedPayments, recoveredPayments, recoverySteps } from "~/db/schema";
 import { estimateCustomerLtvCents, getFailedPaymentDetail } from "~/lib/recovery/queries.server";
 import { verifyCardUpdateToken } from "~/lib/card-update/token";
 
@@ -279,6 +279,33 @@ describe("estimateCustomerLtvCents", () => {
     expect(estimateCustomerLtvCents([1000, 2000, 3000])).toBe(24000);
     expect(estimateCustomerLtvCents([])).toBeNull();
     expect(estimateCustomerLtvCents([5000])).toBeNull();
+  });
+});
+
+describe("estimated lifetime value", () => {
+  it("averages only recoveries in this payment's currency, to a whole unit", async () => {
+    for (const [i, [id, currency, amountCents]] of (
+      [
+        ["fp_now", "usd", 1000],
+        ["fp_r1", "usd", 1000],
+        ["fp_r2", "usd", 1001],
+        ["fp_r3", "usd", 1001],
+        ["fp_yen", "jpy", 900_000],
+      ] as const
+    ).entries()) {
+      seedPayment({ id, currency, stripeCustomerId: "cus_ltv", stripeInvoiceId: `in_${i}` });
+      if (id === "fp_now") continue;
+      await db.insert(recoveredPayments).values({
+        id: `rp_${id}`,
+        accountId: A,
+        failedPaymentId: id,
+        recoveredAt: new Date(NOW - DAY),
+        amountCents,
+        currency,
+        recoveryMethod: "retry",
+      });
+    }
+    expect((await getFailedPaymentDetail(db, A, "fp_now"))?.estimatedLtvCents).toBe(12008);
   });
 });
 
