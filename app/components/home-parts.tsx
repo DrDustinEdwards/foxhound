@@ -233,23 +233,6 @@ const DISPUTE_STEPS: { title: string; body: React.ReactNode }[] = [
   },
 ];
 
-// Beside the sample response. The Chrome extension is linked here and nowhere else on the page.
-const SAMPLE_NOTES: { title: string; body: React.ReactNode }[] = [
-  {
-    title: "A Sample Response",
-    body: "The response is short and says only what your records show. You read it before it goes.",
-  },
-  {
-    title: "Proof From Your Own Pages",
-    body: (
-      <>
-        The <Link to="/tools/dispute-evidence-extension">Foxhound Chrome extension</Link> captures
-        the pages that support a dispute and puts them in one PDF.
-      </>
-    ),
-  },
-];
-
 export function HomeDisputes() {
   return (
     <section className="fh-mk-band-short">
@@ -268,29 +251,10 @@ export function HomeDisputes() {
             </ol>
           </div>
         </div>
-        {/* The same columns as the row above: the picture under the line, the words under the steps. */}
-        <div className="fh-home-how fh-home-how-flip fh-home-sample">
-          <StripePanel title="Foxhound Disputes" caption="A sample response">
-            <div>
-              <p className="fh-small fh-medium fh-text">$129.00 disputed (product not received)</p>
-              <p className="fh-small fh-soft">Product: Pro plan. Service date: Aug 14, 2026</p>
-            </div>
-            <p className="fh-copy fh-relaxed fh-text">
-              The disputed charge of $129.00 for the Pro plan was made on November 14, 2026. The
-              customer made 3 earlier successful payments. They total $387.00. The subscription is
-              active and started on August 14, 2026. The card security code check passed. 3D Secure
-              authentication succeeded.
-            </p>
-          </StripePanel>
-          <ul role="list" className="fh-home-how-steps">
-            {SAMPLE_NOTES.map((s) => (
-              <li key={s.title}>
-                <h3 className="fh-mb-2 fh-body fh-medium fh-text">{s.title}</h3>
-                <p className="fh-home-text-3 fh-copy fh-soft">{s.body}</p>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <p className="fh-home-note fh-copy fh-soft">
+          Capture proof from your own pages with the{" "}
+          <Link to="/tools/dispute-evidence-extension">Foxhound Chrome extension</Link>.
+        </p>
       </div>
     </section>
   );
@@ -315,12 +279,11 @@ const WORK_PLACES = [
   },
 ];
 
-/** Foxhound's message in a Slack channel, drawn with sample data as the Stripe panels are: who posted, what happened, the payment's line, where it stands (lib/integrations/slack-message.ts words the real one). */
+/** Foxhound's message in Slack, drawn with sample data as the Stripe panels are: who posted, what happened, the payment's line, where it stands (lib/integrations/slack-message.ts words the real one). */
 function SlackMessage() {
   return (
     <figure className="fh-home-panel fh-home-message">
       <div className="fh-home-panel-box">
-        <div className="fh-home-message-bar fh-small fh-medium fh-soft"># payments</div>
         <div className="fh-home-panel-body">
           <div className="fh-home-message-head">
             <span className="fh-home-message-icon">
@@ -344,7 +307,6 @@ function SlackMessage() {
           </div>
         </div>
       </div>
-      <figcaption className="fh-caption fh-quiet">In your Slack channel</figcaption>
     </figure>
   );
 }

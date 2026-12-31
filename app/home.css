@@ -166,18 +166,10 @@
   .fh-home-note {
     margin: var(--space-6) 0 0;
   }
-  /* The sample response under the dispute's line: the same columns, and the panel as wide as the line. */
-  .fh-home-sample {
-    margin-top: var(--space-9);
-  }
-  :is(.fh-home-sample, .fh-home-how) > .fh-home-panel {
+  .fh-home-how > .fh-home-panel {
     max-width: none;
   }
-  /* A Slack message drawn as a panel: the channel's name, the app's icon and words, then the payment's line. */
-  .fh-home-message-bar {
-    border-bottom: var(--line-w) solid var(--line);
-    padding: var(--space-3) var(--space-4);
-  }
+  /* A Slack message drawn as a panel: the app's icon and words, then the payment's line. */
   .fh-home-message .fh-home-panel-body {
     padding: var(--space-5);
   }
