@@ -15,7 +15,7 @@ import "~/site-header.css";
 
 const PATH = "/tools/grok-bot";
 /** The published template (integrations/grok-bot/README.md). */
-const GROK_BOT_URL = "https://x.ai/bot/PENDING";
+const GROK_BOT_URL = "https://x.ai/bot/vVIj2W_Xh-PpszNhNdhUl";
 const TOOL = PUBLIC_TOOLS.find((tool) => tool.path === PATH)!;
 
 export function meta({ loaderData }: Route.MetaArgs) {
