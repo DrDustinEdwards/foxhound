@@ -1,10 +1,7 @@
 // Which integration or listing sent a signup. A link there carries ?via=<source>; the first one a browser follows is
 // kept in a first-party cookie and written on the user it signs up.
 
-import { privateRender } from "@dustinedwards/site-runtime/edge-cache";
-import { cookiePairs } from "@dustinedwards/site-runtime/headers";
-
-import { setHostCookie } from "~/lib/http/cookies";
+import { signupVia } from "@dustinedwards/site-runtime/signup-source";
 
 /** Every place a signup can be tagged with. A new integration adds its line here before its listing is submitted. */
 export const SIGNUP_SOURCES = {
@@ -30,12 +27,13 @@ export const SIGNUP_SOURCES = {
 export type SignupSource = keyof typeof SIGNUP_SOURCES;
 
 export const VIA_PARAM = "via";
-export const VIA_COOKIE = "__Host-fh_via";
-const VIA_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
+const COOKIE = "fh_via";
+export const VIA_COOKIE = `__Host-${COOKIE}`;
 
-export function isSignupSource(value: unknown): value is SignupSource {
-  return typeof value === "string" && Object.hasOwn(SIGNUP_SOURCES, value);
-}
+/** The ?via= cookie: the worker's `remember` sets it on the first integration link a browser follows. */
+export const integrationVia = signupVia(SIGNUP_SOURCES, COOKIE);
+
+export const isSignupSource: (value: unknown) => value is SignupSource = integrationVia.isSource;
 
 /** Which app is asking to connect over MCP, from the host of its metadata document or redirect: its own name is only
  *  its claim. A Claude directory listing and a hand-added Claude connector look the same here. */
@@ -46,18 +44,4 @@ export function sourceOfMcpClient(url: string): SignupSource {
 }
 
 /** The source this browser arrived from, from the __Host- cookie only. */
-export function viaOf(request: Request): SignupSource | null {
-  const value = cookiePairs(request).find(([name]) => name === VIA_COOKIE)?.[1];
-  return isSignupSource(value) ? value : null;
-}
-
-/** The response with the cookie set, when this is a page read naming a source and the browser holds none yet. */
-export function rememberVia(request: Request, response: Response): Response {
-  if (request.method !== "GET") return response;
-  const via = new URL(request.url).searchParams.get(VIA_PARAM);
-  if (!isSignupSource(via) || viaOf(request)) return response;
-  const tagged = privateRender(new Response(response.body, response));
-  tagged.headers.append("Set-Cookie", setHostCookie(VIA_COOKIE, via, VIA_MAX_AGE_SECONDS));
-  tagged.headers.append("Cache-Control", "no-transform");
-  return tagged;
-}
+export const viaOf: (request: Request) => SignupSource | null = integrationVia.held;
