@@ -28,6 +28,7 @@ import {
   deadlineClassName,
   deadlineShort,
   deadlineUrgency,
+  disputeDetailsRemoved,
   disputeListStatus,
   humanizeDisputeReason,
   isDisputeResolved,
@@ -225,7 +226,8 @@ export default function Disputes({ loaderData, actionData }: Route.ComponentProp
                       hasEvidence: hasEvidence.has(d.id),
                       stripeStatus: d.status,
                     });
-                const name = d.customerName || "Unknown";
+                const removed = disputeDetailsRemoved(d, nowMs);
+                const name = d.customerName || (removed ? "Details removed" : "Unknown");
                 const score = d.stripeCustomerId ? health[d.stripeCustomerId] : undefined;
                 return (
                   <tr key={d.id} data-dispute={d.id}>
@@ -260,7 +262,10 @@ export default function Disputes({ loaderData, actionData }: Route.ComponentProp
                     </td>
                     <td>
                       <Link to={`/disputes/${d.id}`} className="fh-disputes-link fh-small fh-brand">
-                        View<span className="cap-sr-only"> the dispute from {name}</span>
+                        View
+                        <span className="cap-sr-only">
+                          {removed ? " the dispute" : ` the dispute from ${name}`}
+                        </span>
                       </Link>
                     </td>
                   </tr>

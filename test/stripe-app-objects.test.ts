@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 
 import { disputes, recoveredPayments, recoverySteps } from "~/db";
+import { DISPUTE_DETAILS_REMOVED_LINE } from "~/lib/disputes/labels";
 import type { RecoveryStepRow } from "~/lib/recovery/queries.server";
 import {
   customerPanel,
+  disputeReview,
   invoicePanel,
   panelStep,
   paymentPanel,
@@ -242,6 +244,21 @@ describe("the Stripe App's detail panels", () => {
         disputes: [],
       });
     }
+  });
+
+  it("says why an old closed dispute has no written response, and offers no approval", async () => {
+    const { db } = await seeded();
+    expect(await disputeReview(db, ACC_1, "d_1", true)).toMatchObject({ narrative: "" });
+    await db.update(disputes).set({
+      state: "resolved_lost",
+      resolvedAt: new Date(Date.now() - 91 * DAY),
+    });
+    expect(await disputeReview(db, ACC_1, "d_1", true)).toMatchObject({
+      narrative: DISPUTE_DETAILS_REMOVED_LINE,
+      fields: [],
+      files: [],
+      canApprove: false,
+    });
   });
 
   describe("one-time payments", () => {

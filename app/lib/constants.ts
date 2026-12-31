@@ -243,7 +243,7 @@ export const RETENTION_ADMIN_API_CALLS_DAYS = 90;
 export const RETENTION_MCP_CALLS_DAYS = 90;
 
 export const RETENTION_PAGE_404_DAILY_DAYS = 90;
-/** After the dispute closes (Dustin, 2026-12-03). */
+/** After the dispute closes: its evidence files (Dustin, 2026-12-03) and its customer details (Dustin, 2026-12-30). */
 export const RETENTION_DISPUTE_FILES_DAYS = 90;
 /** Raw rows per table per tick. */
 export const RETENTION_SWEEP_LIMIT = 5_000;

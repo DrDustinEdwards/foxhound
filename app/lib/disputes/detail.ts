@@ -1,6 +1,7 @@
 import { DISPUTE_FEE_CAP_LABEL, DISPUTE_FEE_PERCENT } from "~/lib/billing/page";
 import { humanize } from "@drdustinedwards/site-helpers/text";
 import { EVIDENCE_FILE_FIELD } from "~/lib/disputes/evidence-files";
+import { DISPUTE_DETAILS_REMOVED_LINE } from "~/lib/disputes/labels";
 
 // Pure pieces of /disputes/:id, client-safe: no database, no Stripe.
 
@@ -72,6 +73,12 @@ export function evidenceFieldText(row: { fieldValue: string; fromStripe: boolean
     ? `File in Stripe (${row.fieldValue})`
     : row.fieldValue;
 }
+
+/** In place of the evidence when there is none: `removed` when the nightly job deleted it. */
+export const noEvidenceLine = (removed: boolean): string =>
+  removed
+    ? DISPUTE_DETAILS_REMOVED_LINE
+    : "Foxhound found no records for this charge to draft evidence from.";
 
 /** Above the evidence when some of it came from the dispute at Stripe. */
 export const EVIDENCE_IN_STRIPE_LINE =

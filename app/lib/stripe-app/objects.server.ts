@@ -16,7 +16,12 @@ import { recoveryFunnel } from "~/lib/dashboard/stats.server";
 import { canApproveDispute, hashEvidence, waitsOnBank } from "~/lib/disputes/approval";
 import { NARRATIVE_FIELD, evidenceFieldLabel, evidenceFieldText } from "~/lib/disputes/detail";
 import { EVIDENCE_FILE_FIELD, fileNameFromPath } from "~/lib/disputes/evidence-files";
-import { ANSWERED_IN_STRIPE_LABEL, DISPUTE_STATE_LABELS } from "~/lib/disputes/labels";
+import {
+  ANSWERED_IN_STRIPE_LABEL,
+  DISPUTE_DETAILS_REMOVED_LINE,
+  DISPUTE_STATE_LABELS,
+  disputeDetailsRemoved,
+} from "~/lib/disputes/labels";
 import { getDisputeDetail, type DisputeDetail } from "~/lib/disputes/queries.server";
 import { groupSumByCurrency } from "~/lib/money/totals";
 import { openPath } from "~/lib/nav/open-path";
@@ -410,7 +415,9 @@ export async function disputeReview(
     canApproveDispute(dispute.state as DisputeState);
   return {
     dispute,
-    narrative: filled.find((e) => e.fieldName === NARRATIVE_FIELD)?.fieldValue ?? "",
+    narrative: disputeDetailsRemoved(detail.dispute, Date.now())
+      ? DISPUTE_DETAILS_REMOVED_LINE
+      : (filled.find((e) => e.fieldName === NARRATIVE_FIELD)?.fieldValue ?? ""),
     fields: filled
       .filter((e) => e.fieldName !== NARRATIVE_FIELD && e.fieldName !== EVIDENCE_FILE_FIELD)
       .map((e) => ({ label: evidenceFieldLabel(e.fieldName), value: evidenceFieldText(e) })),

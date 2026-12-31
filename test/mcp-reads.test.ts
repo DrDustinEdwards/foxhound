@@ -20,6 +20,7 @@ import {
 import { narrativeWithCustomerIds } from "~/lib/intelligence/narrative";
 import { maskEmail, redactToolResult } from "~/lib/mcp/redact";
 
+import { clearClosedDisputeDetails } from "~/lib/disputes/evidence-retention.server";
 import { customerByEmail } from "~/lib/integrations/customer.server";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 import {
@@ -524,6 +525,31 @@ describe("dispute, invoice, win-back and report reads keep names, addresses and 
     for (const leaked of [MY_NAME, MY_EMAIL, "203.0.113.77", "Coriander", "owner.person"]) {
       expect(text, leaked).not.toContain(leaked);
     }
+  });
+
+  it("says a dispute closed over 90 days ago had its details removed, alone and in the list", async () => {
+    const { db, tokens } = await seed();
+    const dispute_id = `dp_${MINE}`;
+    const read = async () => {
+      const list = await callTool(tokens[MINE], "foxhound_list_disputes");
+      const one = await callTool(tokens[MINE], "foxhound_list_disputes", { dispute_id });
+      expect(one.isError, one.text).toBe(false);
+      return [(list.data.disputes as unknown[])[0], one.data.dispute];
+    };
+    for (const d of await read()) expect(d).toMatchObject({ detailsRemoved: false });
+    await db.update(disputes).set({
+      state: "resolved_won",
+      resolvedAt: new Date(Date.now() - 91 * 86_400_000),
+    });
+    await clearClosedDisputeDetails(db, new Date());
+    for (const d of await read())
+      expect(d).toMatchObject({
+        detailsRemoved: true,
+        customerEmail: null,
+        state: "resolved_won",
+        amountCents: 4200,
+      });
+    expect((await read())[1]).toMatchObject({ evidence: [], missing_files: [] });
   });
 
   it("gives a dispute an auto-submit time only when the auto-submit job would send it", async () => {

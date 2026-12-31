@@ -1,5 +1,6 @@
 import { humanize } from "@drdustinedwards/site-helpers/text";
-import { DAY_MS, type DisputeState } from "~/lib/constants";
+import type { disputes } from "~/db";
+import { DAY_MS, type DisputeState, RETENTION_DISPUTE_FILES_DAYS } from "~/lib/constants";
 import type { Tone } from "~/lib/recovery/labels";
 
 export const DISPUTE_STATE_LABELS: Record<DisputeState, string> = {
@@ -83,6 +84,53 @@ export function disputeListStatus(input: DisputeListStatusInput): { label: strin
  */
 export function isDisputeResolved(state: string): boolean {
   return (RESOLVED_DISPUTE_STATES as readonly string[]).includes(state);
+}
+
+/**
+ * The customer's details on a dispute, blanked when the account is deleted (account-scrub.server.ts) and once the
+ * dispute has been closed for RETENTION_DISPUTE_FILES_DAYS (evidence-retention.server.ts).
+ */
+export const DISPUTE_DETAILS_ERASED = {
+  customerEmail: null,
+  customerName: null,
+  customerIp: null,
+  billingAddress: null,
+  avsResult: null,
+  cvvResult: null,
+  radarRiskScore: null,
+  radarRiskLevel: null,
+  threeDSecure: null,
+  priorChargesCount: null,
+  priorChargesTotal: null,
+  priorChargesJson: null,
+  subscriptionJson: null,
+  recoveryEmailsJson: null,
+  structuredEvidenceJson: null,
+  aiResponseText: null,
+  triageReasoning: null,
+  shippingTrackingNumber: null,
+  shippingCarrier: null,
+  shippingDate: null,
+} satisfies Partial<typeof disputes.$inferInsert>;
+
+export const DISPUTE_DETAILS_REMOVED_LINE = `Foxhound removed the customer details and evidence ${RETENTION_DISPUTE_FILES_DAYS} days after this dispute closed.`;
+
+/** Whether the nightly job has blanked this dispute, so a page says so where it would read as never known. */
+export function disputeDetailsRemoved(
+  dispute: Pick<
+    typeof disputes.$inferSelect,
+    "state" | "resolvedAt" | keyof typeof DISPUTE_DETAILS_ERASED
+  >,
+  nowMs: number,
+): boolean {
+  return (
+    isDisputeResolved(dispute.state) &&
+    dispute.resolvedAt !== null &&
+    dispute.resolvedAt.getTime() < nowMs - RETENTION_DISPUTE_FILES_DAYS * DAY_MS &&
+    (Object.keys(DISPUTE_DETAILS_ERASED) as (keyof typeof DISPUTE_DETAILS_ERASED)[]).every(
+      (column) => dispute[column] === null,
+    )
+  );
 }
 
 // Stripe's dispute reason codes, as a merchant should read them.

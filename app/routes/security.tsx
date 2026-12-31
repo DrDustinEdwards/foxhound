@@ -170,6 +170,10 @@ const SECTIONS: LegalSection[] = [
               <th scope="row">Dispute evidence files</th>
               <td>{RETENTION_DISPUTE_FILES_DAYS} days after the dispute closes</td>
             </tr>
+            <tr>
+              <th scope="row">Customer details on a dispute</th>
+              <td>{RETENTION_DISPUTE_FILES_DAYS} days after the dispute closes</td>
+            </tr>
           </tbody>
         </table>
         <p>
@@ -216,7 +220,7 @@ export default function SecurityPage() {
     <LegalBody>
       <LegalDoc
         title="Security"
-        updated="2026-12-27"
+        updated="2026-12-30"
         intro={
           <>
             <dl className="fh-facts">

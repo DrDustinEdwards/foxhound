@@ -1,4 +1,5 @@
 import { appOrigin } from "~/lib/app-origin";
+import { RETENTION_DISPUTE_FILES_DAYS } from "~/lib/constants";
 import { customerByEmail } from "~/lib/integrations/customer.server";
 import {
   getAlertsView,
@@ -74,8 +75,7 @@ export const LIST_CUSTOMERS_TOOL: McpTool = {
 export const GET_CUSTOMER_TOOL: McpTool = {
   name: "foxhound_get_customer",
   title: "Get one customer",
-  description:
-    "Read one of this account's customers. With stripe_customer_id: health score, its factors, its history and the churn predictions, with when they became a customer, their current plan name and tier, monthly MRR contribution and lifetime value (null until Foxhound computes it). The name is never returned and the email is masked. Customer ids come from foxhound_list_customers. With email, when the merchant names a customer by address: that exact address's failed payments and disputes, newest first, 10 of each at most, with a link to each, and an expiring card. may_have_older says a list is full, so older ones may exist: never total it as the whole history. Pass one or the other.",
+  description: `Read one of this account's customers. With stripe_customer_id: health score, its factors, its history and the churn predictions, with when they became a customer, their current plan name and tier, monthly MRR contribution and lifetime value (null until Foxhound computes it). The name is never returned and the email is masked. Customer ids come from foxhound_list_customers. With email, when the merchant names a customer by address: that exact address's failed payments and disputes, newest first, 10 of each at most, with a link to each, and an expiring card. A dispute closed more than ${RETENTION_DISPUTE_FILES_DAYS} days ago is not found by email, because Foxhound has deleted its customer details. may_have_older says a list is full, so older ones may exist: never total it as the whole history. Pass one or the other.`,
   inputSchema: {
     type: "object",
     additionalProperties: false,

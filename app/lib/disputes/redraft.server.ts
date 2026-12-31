@@ -2,12 +2,13 @@
 // without one. It only fills evidence fields that are empty, here and at Stripe, so nothing the merchant wrote is ever
 // replaced.
 
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 
 import { logEvent } from "@dustinedwards/site-runtime/log";
 import { billingInvoices, disputes, getDb } from "~/db";
 import { invoiceDueAt, readOverdueInvoice } from "~/lib/billing/overdue";
 import { hasNarrative } from "~/lib/disputes/detail";
+import { RESOLVED_DISPUTE_STATES } from "~/lib/disputes/labels";
 import { getDisputeDetail, saveDisputeDraft } from "~/lib/disputes/queries.server";
 import { readDisputeIntake } from "./context.server";
 
@@ -89,6 +90,8 @@ export async function draftDisputesHeldFor(
         and(
           eq(disputes.accountId, accountId),
           inArray(disputes.status, ["needs_response", "warning_needs_response"]),
+          // A dispute accepted or lost can keep the status it had while open.
+          notInArray(disputes.state, [...RESOLVED_DISPUTE_STATES]),
           isNull(disputes.submittedAt),
           sql`${disputes.createdAt} > ${invoiceDueAt()}`,
           sql`coalesce(${disputes.evidenceDeadline} > ${now.getTime()}, 1)`,

@@ -12,6 +12,7 @@ import {
   readPriorCharges,
   readSubscription,
 } from "~/lib/disputes/triage";
+import { DISPUTE_DETAILS_REMOVED_LINE } from "~/lib/disputes/labels";
 import { FieldRow } from "~/components/dispute-detail-parts";
 import type { loader } from "~/routes/app/disputes/detail";
 
@@ -20,9 +21,12 @@ type Loaded = Awaited<ReturnType<typeof loader>>;
 export function DisputeFindings({
   dispute,
   findings,
+  removed,
 }: {
   dispute: Loaded["dispute"];
   findings: Loaded["findings"];
+  /** The customer details were blanked (disputeDetailsRemoved). */
+  removed: boolean;
 }) {
   const priorCharges = readPriorCharges(dispute.priorChargesJson);
   const subscription = readSubscription(dispute.subscriptionJson);
@@ -75,7 +79,9 @@ export function DisputeFindings({
           </div>
 
           {dispute.priorChargesCount === null ? (
-            <p className="fh-mb-4 fh-quiet">Earlier payments could not be read.</p>
+            <p className="fh-mb-4 fh-quiet">
+              {removed ? DISPUTE_DETAILS_REMOVED_LINE : "Earlier payments could not be read."}
+            </p>
           ) : dispute.priorChargesCount > 0 ? (
             <div className="fh-dispute-group">
               <h3 className="fh-mb-3 fh-tiny fh-medium fh-soft">Prior Charge History</h3>
