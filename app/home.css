@@ -178,17 +178,6 @@
     grid-template-columns: auto minmax(0, 1fr);
     gap: var(--space-3);
     align-items: start;
-    & > .fh-home-panel-button {
-      grid-column: 2;
-    }
-  }
-  @media (width >= 40rem) {
-    .fh-home-message-head {
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      & > .fh-home-panel-button {
-        grid-column: auto;
-      }
-    }
   }
   .fh-home-message-icon {
     display: grid;
@@ -201,11 +190,6 @@
     & > svg {
       block-size: 1.25rem;
     }
-  }
-  .fh-home-message-app {
-    border-radius: var(--radius-hair);
-    background: var(--border-sub);
-    padding: 0 var(--space-1);
   }
   .fh-home-message-line {
     display: grid;
