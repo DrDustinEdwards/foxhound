@@ -4,12 +4,19 @@ import { formatDate } from "capsomer/behavior/time";
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 
 import { expiringCardAlerts, type Db } from "~/db";
-import { FAILED_PAYMENT_STATUS_ACTIVE, PANEL_ROWS } from "~/lib/constants";
+import {
+  FAILED_PAYMENT_STATUS_ACTIVE,
+  PANEL_ROWS,
+  RETENTION_DISPUTE_FILES_DAYS,
+} from "~/lib/constants";
 import { humanizeDisputeReason, isDisputeResolved } from "~/lib/disputes/labels";
 import { emailPanel } from "~/lib/stripe-app/objects.server";
 import type { PanelDispute, PanelRecovery } from "~/lib/stripe-app/panel-types";
 
 import { paymentProgress, type PaymentProgress } from "./payment-progress.server";
+
+/** For an address with nothing to show: a closed dispute loses its email address (evidence-retention.server.ts). */
+export const OLD_DISPUTES_LINE = `Disputes closed more than ${RETENTION_DISPUTE_FILES_DAYS} days ago are not found by email.`;
 
 /** What a helpdesk or Zapier shows about one customer, by email: their failed payments and disputes, newest first, and
  *  a card about to expire. `path`s become whole addresses. Rows with no address are stored blank, so a blank or

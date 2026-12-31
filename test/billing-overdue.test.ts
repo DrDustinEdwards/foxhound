@@ -251,6 +251,9 @@ describe("disputes", () => {
     add("before", day(-4));
     add("during", day(-1));
     add("written", day(-1), "The merchant's own.");
+    // Closed, though its Stripe status still reads as open.
+    add("closed", day(-1));
+    sqlite.exec("UPDATE disputes SET state = 'resolved_lost' WHERE id = 'closed'");
     const drafts = () =>
       sqlite
         .prepare("SELECT dispute_id AS d, field_value AS v FROM dispute_evidence ORDER BY 1")

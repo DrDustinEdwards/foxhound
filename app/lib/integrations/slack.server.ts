@@ -5,7 +5,7 @@ import { getDb, type Db } from "~/db";
 import { appOrigin } from "~/lib/app-origin";
 import { summaryFigures } from "~/lib/stripe-app/objects.server";
 
-import { customerByEmail } from "./customer.server";
+import { customerByEmail, OLD_DISPUTES_LINE } from "./customer.server";
 import { slackChannel, workspaceRemoved } from "./oauth.server";
 import { headed, plain, progressBlocks } from "./slack-message";
 import { findByExternalId } from "./store.server";
@@ -79,7 +79,10 @@ export async function slackCommand(env: Env, form: URLSearchParams): Promise<Res
   if (!/^\S+@\S+$/.test(text)) return answer(HELP);
   const { lines } = await customerByEmail(db, channel.accountId, origin, text);
   if (lines.length === 0)
-    return answer([`Nothing for ${plain(text)}: no failed payment, dispute, or expiring card.`]);
+    return answer([
+      `Nothing for ${plain(text)}: no failed payment, dispute, or expiring card.`,
+      OLD_DISPUTES_LINE,
+    ]);
   return answer(
     lines.map(({ title, detail }) => `${plain(title)} · ${plain(detail)}`),
     lines.flatMap(({ title, detail, url, progress }) => [

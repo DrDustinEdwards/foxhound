@@ -5,6 +5,7 @@ import { and, eq, exists, inArray, isNotNull, isNull, not, or, sql, type SQL } f
 import type { BatchItem } from "drizzle-orm/batch";
 import type { AnySQLiteColumn } from "drizzle-orm/sqlite-core";
 import { PAYER_COLUMNS_ERASED, STEP_TEXT_ERASED } from "~/lib/recovery/payer-erasure";
+import { DISPUTE_DETAILS_ERASED } from "~/lib/disputes/labels";
 import { suppressionAccount } from "~/lib/email/suppression";
 import { NO_SENDER_DOMAIN } from "~/lib/settings/sender-domain";
 import {
@@ -317,30 +318,11 @@ export function buildAccountScrubStatements(
     db
       .update(disputes)
       .set({
-        customerEmail: null,
-        customerName: null,
+        ...DISPUTE_DETAILS_ERASED,
         customerId: null,
-        customerIp: null,
-        billingAddress: null,
-        avsResult: null,
-        cvvResult: null,
-        radarRiskScore: null,
-        radarRiskLevel: null,
-        threeDSecure: null,
-        priorChargesCount: null,
-        priorChargesTotal: null,
-        priorChargesJson: null,
-        subscriptionJson: null,
-        recoveryEmailsJson: null,
-        structuredEvidenceJson: null,
-        aiResponseText: null,
         triageRecommendation: null,
         triageConfidence: null,
-        triageReasoning: null,
         submittedBy: null,
-        shippingTrackingNumber: null,
-        shippingCarrier: null,
-        shippingDate: null,
       })
       .where(eq(disputes.accountId, accountId)),
 
