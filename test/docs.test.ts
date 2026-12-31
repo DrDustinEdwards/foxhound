@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import { DocWidget } from "~/components/docs/doc-widgets";
 import { classifyDecline } from "~/lib/recovery/decline";
 import { DECLINE_CATEGORY_LABELS } from "~/lib/recovery/labels";
+import { DOC_GUIDES, getDocGuide } from "~/lib/marketing/docs-content";
+import { IN_REVIEW_GUIDES } from "~/lib/marketing/docs-tools";
 import DocsIndexPage from "~/routes/docs/index";
 
 import { routePaths } from "./helpers/route-paths";
@@ -57,5 +59,15 @@ describe("docs widgets", () => {
         expect(codes.length, `${category} names codes`).toBeGreaterThan(0);
       for (const code of codes) expect(classifyDecline(code), code).toBe(category);
     }
+  });
+});
+
+describe("a guide whose tool is still in review", () => {
+  it("opens at its own address and is on no list", () => {
+    for (const { slug } of IN_REVIEW_GUIDES) {
+      expect(getDocGuide(slug)?.slug).toBe(slug);
+      expect(DOC_GUIDES.some((guide) => guide.slug === slug)).toBe(false);
+    }
+    expect(getDocGuide("intercom")?.heading).toBe("Foxhound in Intercom");
   });
 });

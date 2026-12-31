@@ -14,6 +14,9 @@ Worker (`app/lib/integrations/intercom.server.ts` and `oauth.server.ts`); Interc
 4. Installation status: the direct installation URL is `https://foxhoundapp.com/settings/integrations/intercom` and the
    uninstall URL is `https://foxhoundapp.com/api/tools/intercom/uninstalled`.
 5. Copy the client ID and secret into the Worker's secrets `INTERCOM_CLIENT_ID` and `INTERCOM_CLIENT_SECRET`.
-6. [Submit it](https://developers.intercom.com/docs/publish-to-the-app-store/review-publish-your-app) with a video of
+6. App Store listing: the pictures are in `store/`, the documentation URL is `https://foxhoundapp.com/docs/intercom`, and
+   the pricing page is `https://foxhoundapp.com/pricing`. Intercom refused "Free", because Foxhound charges for what it
+   recovers and wins.
+7. [Submit it](https://developers.intercom.com/docs/publish-to-the-app-store/review-publish-your-app) with a video of
    connecting at https://foxhoundapp.com/settings/integrations/intercom, the card, and removing it.
-7. Once it is approved, set `LISTED.intercom` in `app/lib/integrations/listed.ts`.
+8. Once it is approved, set `LISTED.intercom` in `app/lib/integrations/listed.ts`.

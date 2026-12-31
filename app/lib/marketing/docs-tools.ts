@@ -2,8 +2,8 @@ import { EVENT_LABELS, offeredEvents } from "~/lib/integrations/events";
 import { LISTED } from "~/lib/integrations/listed";
 import type { DocBlock, DocGuide, DocInline } from "~/lib/marketing/docs-content";
 
-// The guides for tools a merchant connects: Slack's own page (its Marketplace asks for one), the helpdesks', and
-// Zapier's. A tool its store has not approved yet has no guide (LISTED).
+// The guides for tools a merchant connects: Slack's and Intercom's own pages (their stores ask for one), the helpdesks',
+// and Zapier's. No page offers a guide until its tool's store has approved it (LISTED).
 
 type Guide = Omit<DocGuide, "datePublished">;
 
@@ -113,14 +113,95 @@ const SLACK_GUIDE: Guide = {
   ],
 };
 
-const INTERCOM: { heading: string; body: DocBlock[] } = {
-  heading: "Intercom",
-  body: [
+const CONNECT_INTERCOM = "https://foxhoundapp.com/settings/integrations/intercom";
+
+const INTERCOM_GUIDE: Guide = {
+  slug: "intercom",
+  title: "Intercom",
+  description: "A customer's failed payments and disputes beside the conversation.",
+  metaDescription:
+    "Install Foxhound in Intercom to see a customer's failed Stripe payments, disputes, and expiring card beside the conversation, and learn how to remove it.",
+  heading: "Foxhound in Intercom",
+  sections: [
     {
-      kind: "steps",
-      items: [
-        ["In ", SETTINGS, ", choose Connect Intercom and allow it."],
-        "In an Intercom conversation, choose Edit apps in the details panel and add Foxhound.",
+      heading: "Install it",
+      body: [
+        {
+          kind: "steps",
+          items: [
+            [
+              { link: "Sign in to Foxhound", to: "/login" },
+              " as the account owner. If you have no account, ",
+              { link: "create one", to: "/signup" },
+              ".",
+            ],
+            "Connect your Stripe account to Foxhound. The card has no payments to show until you do.",
+            [
+              "Open ",
+              { link: "Connect Intercom", to: CONNECT_INTERCOM },
+              ". If your Intercom workspace is hosted in Europe or Australia, open ",
+              { link: "Connect Intercom (Europe)", to: `${CONNECT_INTERCOM}?region=eu` },
+              " or ",
+              { link: "Connect Intercom (Australia)", to: `${CONNECT_INTERCOM}?region=au` },
+              ".",
+            ],
+            "In Intercom, choose Authorize access. Foxhound then shows Intercom as connected.",
+            "Open a conversation in your Intercom inbox. If Foxhound is not in the details panel, choose Edit apps at the bottom of the panel and add it.",
+          ],
+        },
+      ],
+    },
+    {
+      heading: "Use it",
+      body: [
+        "Open a conversation with a customer. Foxhound finds them by their email address and shows their failed payments, disputes, and any card that is about to expire.",
+        {
+          kind: "picture",
+          src: "/intercom-card.webp",
+          alt: "An Intercom conversation with Foxhound beside it: a declined $49 payment, its line of card retries and emails, the date of the next retry, and an earlier payment that was recovered.",
+          width: 1420,
+          height: 640,
+        },
+        {
+          kind: "list",
+          items: [
+            "A payment being recovered has a line of its retries and emails. The date of the next step is below the line.",
+            "A dispute shows the date its response is due.",
+            "Choose any payment or dispute to open it in Foxhound.",
+            "If the customer has none of these, the card says so.",
+          ],
+        },
+        "The card only reads data. Nothing in it can charge a payment card, email a customer, or answer a dispute.",
+      ],
+    },
+    {
+      heading: "Remove it",
+      body: [
+        {
+          kind: "steps",
+          items: [
+            ["In Foxhound, open ", SETTINGS, "."],
+            "Choose Remove beside your Intercom workspace. This also uninstalls Foxhound from Intercom.",
+          ],
+        },
+        "You can also uninstall Foxhound from the app settings in Intercom.",
+      ],
+    },
+    {
+      heading: "Cost and help",
+      body: [
+        {
+          kind: "p",
+          body: [
+            "The Intercom app has no charge of its own. Foxhound charges a fee when it recovers a payment or wins a dispute. See ",
+            { link: "pricing", to: "/pricing" },
+            " and the ",
+            { link: "privacy policy", to: "/privacy" },
+            ". For help, ",
+            { link: "contact support", to: "/contact" },
+            ".",
+          ],
+        },
       ],
     },
   ],
@@ -154,7 +235,6 @@ const HELPDESKS_GUIDE: Guide = {
         `The failed payments, disputes, and expiring card of the person who wrote in, found by their email address, each with a link to it in Foxhound. ${READS_ONLY}`,
       ],
     },
-    ...(LISTED.intercom ? [INTERCOM] : []),
     ...(LISTED.zendesk ? [ZENDESK] : []),
     {
       heading: "Gorgias",
@@ -256,6 +336,10 @@ const ZAPIER_GUIDE: Guide = {
 
 export const TOOL_GUIDES: Guide[] = [
   ...(LISTED.slack ? [SLACK_GUIDE] : []),
+  ...(LISTED.intercom ? [INTERCOM_GUIDE] : []),
   HELPDESKS_GUIDE,
   ...(LISTED.zapier ? [ZAPIER_GUIDE] : []),
 ];
+
+/** Guides a store's reviewer needs before it approves the tool: open at their own address, and offered nowhere. */
+export const IN_REVIEW_GUIDES: Guide[] = LISTED.intercom ? [] : [INTERCOM_GUIDE];
