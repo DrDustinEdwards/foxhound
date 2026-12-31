@@ -2,7 +2,7 @@ import { formatDate } from "capsomer/behavior/time";
 import { Alert } from "capsomer/react/banner";
 import { Button } from "capsomer/react/button";
 import { Empty } from "capsomer/react/empty";
-import { ButtonLink, routerRenderLink } from "capsomer/react/link";
+import { ButtonLink, Link, routerRenderLink } from "capsomer/react/link";
 import { Panel } from "capsomer/react/panel";
 import { SettingsLayout } from "capsomer/react/settings-row";
 import { Pill } from "capsomer/react/status";
@@ -37,6 +37,7 @@ import {
   offeredEvents,
   readEventTypes,
 } from "~/lib/integrations/events";
+import { INTEGRATIONS_PATH } from "~/lib/integrations/directory";
 import { createIntegrationKey, listIntegrationKeys } from "~/lib/integrations/keys.server";
 import { disconnectTool, offeredTools } from "~/lib/integrations/oauth.server";
 import {
@@ -368,7 +369,7 @@ export default function IntegrationSettings({ loaderData, actionData }: Route.Co
         <div className="fh-keys-head">
           <p className="fh-small fh-soft">
             Foxhound tells these when a payment fails or is recovered, a dispute changes, or a card
-            is about to expire.
+            is about to expire. <Link to={INTEGRATIONS_PATH}>See every integration</Link>.
           </p>
           <div className="cap-cluster" data-gap="2">
             {tools.flatMap((tool) =>

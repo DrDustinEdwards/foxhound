@@ -234,32 +234,11 @@
       color: var(--header-brand);
     }
   }
+  /* The bottom row is quiet until pointed at. The hover is restated here: this rule outranks the one above. */
   .fh-footer .cap-site-footer-links a {
     color: var(--muted);
-  }
-  .fh-footer-bar nav[aria-label="Social"] {
-    margin-inline-start: auto;
-  }
-  .fh-social-mark {
-    inline-size: 1.25rem;
-    block-size: 1.25rem;
-    fill: currentColor;
-  }
-  .fh-footer-columns {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-7-5) var(--space-6);
-    padding-block: var(--space-8);
-    & > :first-child {
-      grid-column: 1 / -1;
-    }
-  }
-  @media (width >= 64rem) {
-    .fh-footer-columns {
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      & > :first-child {
-        grid-column: auto;
-      }
+    &:hover {
+      color: var(--header-brand);
     }
   }
   .fh-footer-mark {

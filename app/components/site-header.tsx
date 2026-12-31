@@ -11,8 +11,9 @@ import { DEFAULT_THEME, THEME_COOKIE, type Theme } from "~/lib/theme";
 export const THEME_PREF_KEY = "fh-theme";
 
 // Routes that leave the React Router app (a POST endpoint, Stripe's OAuth hop,
-// Cloudflare Access) get a plain anchor and a full document load.
-const DOCUMENT_HREF = /^(\/(api|connect|cdn-cgi|demo)(\/|$)|https?:)/;
+// Cloudflare Access) get a plain anchor and a full document load. /admin is one: Access signs the person in on the page
+// itself, and does not cover the /admin.data request a client-side navigation makes, which would answer 404.
+const DOCUMENT_HREF = /^(\/(api|connect|cdn-cgi|demo)(\/|$)|\/admin$|https?:)/;
 
 /** Capsomer's links as React Router's. An account row in the business
  *  switcher is no link: Capsomer draws it as a button (its onClick switches). */

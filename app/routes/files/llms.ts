@@ -128,6 +128,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
           { title: "Products overview", url: `${url}/products` },
           { title: "Pricing", url: `${url}/pricing` },
           { title: "Demos", url: `${url}/demos` },
+          { title: "Integrations", url: `${url}/integrations` },
           { title: "Docs", url: `${url}/docs` },
           { title: "Free audit", url: `${url}/audit` },
           { title: "Blog", url: `${url}/blog` },
