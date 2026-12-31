@@ -7,7 +7,7 @@ import { countSignupSources } from "~/lib/admin/users.server";
 import { userHooks } from "~/lib/auth/auth.server";
 import { MCP_SERVER_INFO } from "~/lib/mcp/server";
 import { deleteStaleSignupSourceHolds, holdSignupSource } from "~/lib/signup-source.server";
-import { rememberVia, sourceOfMcpClient, VIA_COOKIE, viaOf } from "~/lib/signup-source";
+import { integrationVia, sourceOfMcpClient, VIA_COOKIE, viaOf } from "~/lib/signup-source";
 import { accountMembers, accounts, signupSourceHolds, stripeConnections, user } from "~/db";
 
 import { createInMemoryDb, d1Over } from "./helpers/inmemory-db";
@@ -19,7 +19,7 @@ const ok = () => new Response("page", { headers: { "Cache-Control": "public, max
 
 describe("the ?via= cookie", () => {
   it("is set for a known source, and the page is then nobody else's", () => {
-    const tagged = rememberVia(page("/pricing?via=woocommerce"), ok());
+    const tagged = integrationVia.remember(page("/pricing?via=woocommerce"), ok());
     expect(tagged.headers.get("Set-Cookie")).toContain(`${VIA_COOKIE}=woocommerce`);
     expect(tagged.headers.get("Cache-Control")).toContain("no-store");
   });
@@ -28,18 +28,20 @@ describe("the ?via= cookie", () => {
     const stored = new Response("page", {
       headers: { "Cloudflare-CDN-Cache-Control": "max-age=60", "Cache-Tag": "pricing" },
     });
-    const { headers } = rememberVia(page("/?via=zapier"), stored);
+    const { headers } = integrationVia.remember(page("/?via=zapier"), stored);
     expect(headers.get("Cloudflare-CDN-Cache-Control")).toBeNull();
     expect(headers.get("Cache-Tag")).toBeNull();
   });
 
   it("is not set for an unknown source", () => {
-    expect(rememberVia(page("/?via=nobody"), ok()).headers.get("Set-Cookie")).toBeNull();
+    expect(
+      integrationVia.remember(page("/?via=nobody"), ok()).headers.get("Set-Cookie"),
+    ).toBeNull();
   });
 
   it("keeps the first source", () => {
     const request = page("/?via=zapier", `${VIA_COOKIE}=woocommerce`);
-    expect(rememberVia(request, ok()).headers.get("Set-Cookie")).toBeNull();
+    expect(integrationVia.remember(request, ok()).headers.get("Set-Cookie")).toBeNull();
     expect(viaOf(request)).toBe("woocommerce");
   });
 });
@@ -158,7 +160,9 @@ describe("a link from the extension", () => {
     ]) {
       vi.stubGlobal("navigator", { userAgent: agent });
       const link = siteLink("/product/disputes");
-      expect(rememberVia(new Request(link), ok()).headers.get("Set-Cookie")).toContain(source);
+      expect(integrationVia.remember(new Request(link), ok()).headers.get("Set-Cookie")).toContain(
+        source,
+      );
     }
     vi.unstubAllGlobals();
   });

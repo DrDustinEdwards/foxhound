@@ -31,7 +31,7 @@ import { handleMcpRequest } from "~/lib/mcp/handler.server";
 import { handleQueueBatch } from "~/lib/queue/consumer";
 import { FONT_PRELOADS } from "~/lib/preloads";
 import { THEME_COOKIE } from "~/lib/theme";
-import { rememberVia, VIA_COOKIE } from "~/lib/signup-source";
+import { integrationVia, VIA_COOKIE } from "~/lib/signup-source";
 
 // Durable Objects cloudflare.config.ts binds.
 export { MoneyWriteDurableObject } from "./money-writer";
@@ -127,7 +127,8 @@ const site = defineSite<Env>({
       skip: (path) => !(CODE_PAGES.has(path) || path.startsWith("/blog/")),
     });
     // A link from an integration or a listing (?via=) is remembered for the signup it may become.
-    return async (request, env, ctx) => rememberVia(request, await copies(request, env, ctx));
+    return async (request, env, ctx) =>
+      integrationVia.remember(request, await copies(request, env, ctx));
   },
   // Idle admins are signed out of Access after an hour.
   adminIdle: [{ secret: (env) => env.ADMIN_IDLE_SECRET }],
