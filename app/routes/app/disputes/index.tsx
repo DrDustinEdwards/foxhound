@@ -1,3 +1,4 @@
+import type { DisputeState } from "~/lib/constants";
 import { Table } from "capsomer/react/table";
 import { Panel } from "capsomer/react/panel";
 import { data } from "react-router";
@@ -31,7 +32,7 @@ import {
   humanizeDisputeReason,
   isDisputeResolved,
 } from "~/lib/disputes/labels";
-import { waitsOnBank } from "~/lib/disputes/approval";
+import { canApproveDispute, waitsOnBank } from "~/lib/disputes/approval";
 import { getDisputeFeesOwed } from "~/lib/disputes/fees-owed.server";
 import {
   isWarningIntent,
@@ -212,7 +213,10 @@ export default function Disputes({ loaderData, actionData }: Route.ComponentProp
               {disputes.map((d) => {
                 const resolved = isDisputeResolved(d.state);
                 const answered = waitsOnBank(d);
-                const days = answered ? null : daysUntilDeadline(d.evidenceDeadline, nowMs);
+                const days =
+                  answered || !canApproveDispute(d.state as DisputeState)
+                    ? null
+                    : daysUntilDeadline(d.evidenceDeadline, nowMs);
                 const status = answered
                   ? { label: ANSWERED_IN_STRIPE_LABEL, tone: "neutral" as const }
                   : disputeListStatus({
