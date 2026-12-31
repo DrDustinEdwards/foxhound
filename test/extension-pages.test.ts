@@ -62,7 +62,7 @@ it("prints every line of a note, and marks an address it has to cut", async () =
     "Second line",
     "a".repeat(75),
     "a".repeat(75),
-    `${"a".repeat(74)}…`,
+    `${"a".repeat(62)}… (shortened)`,
   ]);
 });
 

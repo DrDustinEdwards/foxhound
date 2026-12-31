@@ -300,6 +300,37 @@ describe("checking and removing", () => {
     expect((await view("a"))!.status).toBe("lost");
   });
 
+  it("sends the lost-domain email again when the provider refused it, and not once it is sent", async () => {
+    await verify("a");
+    publish("acme.test", "FAILED");
+    const send = env.EMAIL!.send;
+    env.EMAIL!.send = async () => {
+      throw new Error("provider down");
+    };
+    await checkSenderDomains(env, later(1)).finally(() => (env.EMAIL!.send = send));
+    expect(mail).toEqual([]);
+    await checkSenderDomains(env, later(2));
+    await checkSenderDomains(env, later(3));
+    expect(mail.map((m) => m.to)).toEqual(["owner@a.test"]);
+  });
+
+  it("removing an address keeps the identity a newer claim of the domain made", async () => {
+    await verify("a");
+    sqlite.exec("UPDATE stripe_connections SET sender_domain_status = 'lost' WHERE id = 'c_a'");
+    const db = harness.db as ReturnType<typeof createInMemoryDb>["db"];
+    const update = db.update.bind(db);
+    // Another account takes the domain between the remove's read and its write.
+    vi.spyOn(db, "update").mockImplementationOnce((table) => {
+      sqlite.exec(
+        `UPDATE stripe_connections SET sender_domain = NULL WHERE id = 'c_a';
+         UPDATE stripe_connections SET sender_domain = 'acme.test', sender_domain_status = 'proven' WHERE id = 'c_b'`,
+      );
+      return update(table);
+    });
+    await removeSenderDomain(env, "a");
+    expect(identities.has("acme.test")).toBe(true);
+  });
+
   it("removes the claim and SES's identity, and the claim even when SES is down", async () => {
     await verify("a");
     await removeSenderDomain(env, "a");

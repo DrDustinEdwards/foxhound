@@ -1,6 +1,7 @@
 import { formatCount } from "@drdustinedwards/site-helpers/text";
-import { eq } from "drizzle-orm";
+import { and, eq, not, type SQL, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
+import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import type { Db } from "~/db";
 import { accounts, mcpWrites } from "~/db";
 import { parseMoneyInput } from "@dustinedwards/site-runtime/money";
@@ -34,9 +35,9 @@ export interface WriteTrace {
   now: Date;
 }
 
-function traceInsert(db: Db, accountId: string, fields: string[], trace: WriteTrace) {
+function traceInsert(db: Db, id: string, accountId: string, fields: string[], trace: WriteTrace) {
   return db.insert(mcpWrites).values({
-    id: crypto.randomUUID(),
+    id,
     accountId,
     apiKeyId: trace.apiKeyId,
     tool: trace.tool,
@@ -51,12 +52,18 @@ export async function commit(
   fields: string[],
   statement: BatchItem<"sqlite"> | [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]],
   trace: WriteTrace | undefined,
+  /** For a write that may undo itself in its own batch: when this no longer holds, no trace is kept. */
+  wrote?: SQL,
 ) {
   type Statements = [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]];
-  const writes: Statements = Array.isArray(statement) ? statement : [statement];
-  const statements: Statements = trace
-    ? [...writes, traceInsert(db, accountId, fields, trace)]
-    : writes;
+  const statements: Statements = Array.isArray(statement) ? [...statement] : [statement];
+  if (trace) {
+    const id = crypto.randomUUID();
+    statements.push(traceInsert(db, id, accountId, fields, trace));
+    if (wrote) {
+      statements.push(db.delete(mcpWrites).where(and(eq(mcpWrites.id, id), not(wrote))));
+    }
+  }
   await db.batch(statements);
 }
 
@@ -150,6 +157,11 @@ interface DisputeSettingsActor {
 /** Stripe's limit on an evidence text field. */
 export const DISPUTE_PRODUCT_DESCRIPTION_ERROR = `Keep the product description under ${formatCount(DISPUTE_PRODUCT_DESCRIPTION_MAX_LENGTH)} characters.`;
 
+/** The standing approval's column as it is while auto-submit is already on, else `value`. Decided in the write, so two
+ *  saves at once cannot leave it on with nobody recorded. */
+const keptOrNew = (column: SQLiteColumn, value: string | number | null) =>
+  sql`case when ${accounts.disputeAutoSubmit} = 1 and ${accounts.disputeAutoSubmitAt} is not null then ${column} else ${value} end`;
+
 /** Blank is stored as null, so "not set" is one value. */
 export async function applyDisputeSettings(
   db: Db,
@@ -164,7 +176,7 @@ export async function applyDisputeSettings(
     return { ok: false, error: DISPUTE_PRODUCT_DESCRIPTION_ERROR };
   }
   const [current] = await db
-    .select({ autoSubmit: accounts.disputeAutoSubmit, at: accounts.disputeAutoSubmitAt })
+    .select({ autoSubmit: accounts.disputeAutoSubmit })
     .from(accounts)
     .where(eq(accounts.id, accountId))
     .limit(1);
@@ -174,7 +186,6 @@ export async function applyDisputeSettings(
     shipsPhysical: asBoolean(input.shipsPhysical),
     autoSubmit: keepsAutoSubmit ? current?.autoSubmit === true : asBoolean(input.autoSubmit),
   };
-  const alreadyOptedIn = current?.autoSubmit === true && current.at != null;
   const fields = ["dispute_product_description", "dispute_ships_physical", "dispute_auto_submit"];
   const optIn = keepsAutoSubmit
     ? {}
@@ -187,13 +198,9 @@ export async function applyDisputeSettings(
         }
       : {
           disputeAutoSubmit: true,
-          ...(alreadyOptedIn
-            ? {}
-            : {
-                disputeAutoSubmitByUserId: actor.userId,
-                disputeAutoSubmitByEmail: actor.email,
-                disputeAutoSubmitAt: actor.now,
-              }),
+          disputeAutoSubmitByUserId: keptOrNew(accounts.disputeAutoSubmitByUserId, actor.userId),
+          disputeAutoSubmitByEmail: keptOrNew(accounts.disputeAutoSubmitByEmail, actor.email),
+          disputeAutoSubmitAt: keptOrNew(accounts.disputeAutoSubmitAt, actor.now.getTime()),
         };
   await commit(
     db,
@@ -371,12 +378,25 @@ export async function applyIntelligenceContext(
     state.merchantMrrSelfReportedCents = cents;
   }
 
-  await commit(
-    db,
-    accountId,
-    fields,
-    [buildIntelligenceContextUpdate(db, accountId, state), ...alongside],
-    trace,
-  );
+  // Only the fields sent are written, so one save never rewrites another's from an earlier read.
+  const sent = <T>(value: unknown, next: T) => (value === undefined ? undefined : next);
+  const writes = [
+    ...(fields.length > 0
+      ? [
+          buildIntelligenceContextUpdate(db, accountId, {
+            merchantIndustry: sent(input.merchantIndustry, state.merchantIndustry),
+            primaryCustomerType: sent(input.primaryCustomerType, state.primaryCustomerType),
+            merchantMrrSelfReportedCents: sent(
+              input.merchantMrrSelfReported,
+              state.merchantMrrSelfReportedCents,
+            ),
+          }),
+        ]
+      : []),
+    ...alongside,
+  ];
+  if (writes.length > 0) {
+    await commit(db, accountId, fields, writes as [BatchItem<"sqlite">], trace);
+  }
   return { ok: true, fields, state };
 }

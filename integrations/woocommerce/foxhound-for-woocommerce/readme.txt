@@ -34,6 +34,8 @@ The plugin sends nothing to Foxhound. It adds your store's address, the order's 
 its payment page to each Stripe payment your Stripe plugin already creates, and it cancels failed Stripe payments for orders
 that no longer need them, using your Stripe plugin's own connection to Stripe ([terms](https://stripe.com/legal/ssa),
 [privacy policy](https://stripe.com/privacy)).
+The order key and the payment address are kept in the payment's metadata on purpose, so anyone who can see your Stripe
+account can see them, and can open that order's payment page.
 Foxhound reads those payments from the Stripe account you connect to it. See Foxhound's
 [terms](https://foxhoundapp.com/terms) and [privacy policy](https://foxhoundapp.com/privacy).
 

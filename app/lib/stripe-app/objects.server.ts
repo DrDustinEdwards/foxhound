@@ -35,6 +35,7 @@ import { listStepsForFailedPayments } from "~/lib/recovery/step-queries.server";
 import { EMAIL_COVERED, stepTookEffect, NO_EFFECT_RESULTS } from "~/lib/recovery/step-state";
 import {
   type DisputeState,
+  FAILED_PAYMENT_STATUS_ACTIVE,
   FAILED_PAYMENT_STATUS_UNRECOVERED,
   FAILED_PAYMENT_STATUS_WAITING,
   PANEL_ROWS,
@@ -354,6 +355,26 @@ export async function emailPanel(
     disputesWhere(db, scope, has(disputes.customerEmail)),
   ]);
   return { recoveries, disputes: found };
+}
+
+/** How many of this address's payments are being recovered and disputes are open, counting past what a panel lists.
+ *  A payment held because recovery was never on is not being recovered. */
+export async function emailCounts(db: Db, accountId: string, email: string) {
+  const scope: PanelScope = { accountId, connectionId: null, sole: false };
+  const has = (column: SQLiteColumn) => eq(sql`lower(${column})`, email);
+  const [{ neverOn }, active, openDisputes] = await Promise.all([
+    readRecoverySwitch(db, accountId),
+    countRows(
+      db,
+      failedPayments,
+      and(
+        scopedFailures(scope, has(failedPayments.customerEmail)),
+        eq(failedPayments.status, FAILED_PAYMENT_STATUS_ACTIVE),
+      ),
+    ),
+    countRows(db, disputes, and(openDisputesWhere(accountId), has(disputes.customerEmail))),
+  ]);
+  return { recoveringPayments: neverOn ? 0 : active, openDisputes };
 }
 
 /** What Foxhound knows of the payment Stripe's payment page names: its failed payment (the newest), found by the

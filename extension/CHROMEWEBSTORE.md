@@ -51,7 +51,7 @@ Foxhound is not made by Stripe.
   - **Web history:** the address, title, and time of each page the merchant captures, and of no other page.
   - **Website content:** the pictures the merchant takes, with the notes they add.
   - **Personal communications:** the emails and chats a merchant chooses to capture.
-- **Where it is kept:** on the computer of the merchant. "Remove" deletes a picture, "Remove dispute" deletes a dispute with its pictures and files, and removing the extension deletes everything.
+- **Where it is kept:** on the computer of the merchant. "Remove" deletes a picture, a picture never saved is deleted after 30 days, "Remove dispute" deletes a dispute with its pictures and files, and removing the extension deletes everything.
 - **Who receives it:** no one, until the merchant adds files to a dispute in Foxhound.
 - **Not sold, not used for anything but the dispute, not used for credit decisions.**
 - **Policy URL:** https://foxhoundapp.com/privacy.

@@ -52,7 +52,7 @@ export interface DescriptorResult {
 }
 
 function hasLetter(value: string): boolean {
-  return /[A-Za-z]/.test(value);
+  return /\p{L}/u.test(value);
 }
 
 function disallowedIn(value: string): string[] {
@@ -118,6 +118,7 @@ function latinCheck(value: string, id: string, name: string): DescriptorCheck {
 
 function charCheck(value: string, id: string, name: string): DescriptorCheck {
   const found = disallowedIn(value);
+  if (/\p{Cc}/u.test(value)) found.push("control characters (such as a tab)");
   const pass = found.length === 0;
   return {
     id,
@@ -231,8 +232,10 @@ export function checkStatementDescriptor(input: DescriptorInput): DescriptorResu
   const cardPrefixPass = prefix
     ? prefix.length >= PREFIX_MIN && prefix.length <= PREFIX_MAX
     : descriptor.length >= PREFIX_MIN && descriptor.length <= PREFIX_MAX;
+  // A longer descriptor with no shortened prefix is allowed: Stripe cuts it, so that is a warning, not a failure.
+  const cut = !prefix && descriptor.length > PREFIX_MAX;
   checks.push(
-    rule({
+    (cut ? warn : rule)({
       id: "card-prefix",
       label: "Room for a card prefix",
       pass: cardPrefixPass,

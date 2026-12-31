@@ -1,5 +1,5 @@
 import { parseMoneyInput } from "@dustinedwards/site-runtime/money";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, exists, gt } from "drizzle-orm";
 import { ALERT_DIRECTIONS } from "~/lib/constants";
 import type { Db } from "~/db";
 import { alerts } from "~/db";
@@ -31,6 +31,7 @@ const ALERT_CHANNELS = ["email", "slack"] as const;
 const ALERT_METRIC_ERROR = "Choose a metric Foxhound tracks.";
 const ALERT_DIRECTION_ERROR = "Choose a direction: above or below.";
 const ALERT_THRESHOLD_ERROR = "Enter a threshold of zero or more.";
+const ALERT_CHANNEL_ERROR = "Choose a channel: email or Slack.";
 const ALERT_NOT_FOUND_ERROR = "Select an alert.";
 /** Each enabled alert is evaluated on every run, and an agent can create them in a loop. */
 export const MAX_ALERTS = 50;
@@ -70,9 +71,10 @@ export async function applyAlertCreate(
   if (thresholdValue === null) return { ok: false, error: ALERT_THRESHOLD_ERROR };
   const label = asLabel(input.label, "the label");
   if (!label.ok) return label;
-  const channel = (ALERT_CHANNELS as readonly unknown[]).includes(input.channel)
-    ? String(input.channel)
-    : "email";
+  const channel = String(input.channel || "email");
+  if (!(ALERT_CHANNELS as readonly string[]).includes(channel)) {
+    return { ok: false, error: ALERT_CHANNEL_ERROR };
+  }
 
   if ((await db.$count(alerts, eq(alerts.accountId, accountId))) >= MAX_ALERTS) {
     return { ok: false, error: ALERT_LIMIT_ERROR };
@@ -102,6 +104,7 @@ export async function applyAlertCreate(
     fields,
     [buildAlertInsert(db, accountId, state, now), overLimit],
     trace,
+    exists(db.select({ id: alerts.id }).from(alerts).where(eq(alerts.id, state.id))),
   );
   if ((await db.$count(alerts, eq(alerts.id, state.id))) === 0) {
     return { ok: false, error: ALERT_LIMIT_ERROR };

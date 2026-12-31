@@ -10,7 +10,7 @@
   "description": "See your failed Stripe payments and disputes without leaving EmDash.",
   "keywords": ["stripe", "payments", "subscriptions", "disputes", "chargebacks"],
   "sections": {
-    "description": "When a customer's card fails, Foxhound works to get the payment back. When a customer disputes a charge, Foxhound helps you answer it.\n\nThis plugin puts both in your EmDash admin. You can see which payments failed and which ones were recovered. You can also see when each open dispute needs a response. Each row has an Open link that takes you to it in Foxhound.\n\nThe plugin can't change anything in your Foxhound account. It can't see your content, media, or users either.\n\nStripe did not make Foxhound and does not endorse it.",
+    "description": "When a customer's card fails, Foxhound works to get the payment back. When a customer disputes a charge, Foxhound helps you answer it.\n\nThis plugin puts both in your EmDash admin. You can see which payments failed and which ones were recovered. You can also see your recent disputes and when each open one needs a response. Each row has an Open link that takes you to it in Foxhound.\n\nThe plugin can't change anything in your Foxhound account. It can't see your content, media, or users either.\n\nStripe did not make Foxhound and does not endorse it.",
     "installation": "1. Sign up at [foxhoundapp.com](https://foxhoundapp.com/?via=emdash) and connect your Stripe account.\n2. In Foxhound, open Settings, then Integrations. Name a new key and choose Create key. Copy it right away because Foxhound shows it only once.\n3. In EmDash, open Foxhound in the Plugins menu. Paste your key and choose Connect.",
   },
   "capabilities": ["network:request"],

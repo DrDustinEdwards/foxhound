@@ -1,19 +1,16 @@
 const { api } = require("./api");
 
-const OPEN_DISPUTE = ["draft", "pending_review", "approved", "submitted"];
-
 /** One customer, or nothing when Foxhound has never seen them fail a payment, open a dispute, or hold an expiring card. */
-const summarize = (email, { payments, disputes, expiringCard }) => {
+const summarize = (email, { payments, disputes, expiringCard, counts }) => {
   if (payments.length === 0 && disputes.length === 0 && !expiringCard) return [];
   const [latest] = payments;
   return [
     {
       id: email.toLowerCase(),
       email,
-      // By label: a payment Foxhound is holding back is active too, and reads "Waiting".
-      recovering_payments: payments.filter((p) => p.statusLabel === "Active").length,
+      recovering_payments: counts.recoveringPayments,
       recent_failed_payments: payments.length,
-      open_disputes: disputes.filter((d) => OPEN_DISPUTE.includes(d.state)).length,
+      open_disputes: counts.openDisputes,
       recent_disputes: disputes.length,
       latest_payment_status: latest ? latest.statusLabel : null,
       latest_payment_failed_at: latest ? latest.detectedAt : null,

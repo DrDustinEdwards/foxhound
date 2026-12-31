@@ -174,7 +174,12 @@ function reasonParagraph(input: LetterInput, reason: RebuttalReason): string {
     case "product_not_received":
       return `The cardholder says the product was not received. ${deliveryLine(input)}`;
     case "product_unacceptable":
-      return `The cardholder says the product was unacceptable. What was supplied: ${token(input.detail, "what the customer received")}. ${refundLine({ ...input, detail: "" })}`;
+      return `The cardholder says the product was unacceptable. What was supplied: ${token(input.detail, "what the customer received")}. ${
+        // This reason has no refund date box.
+        input.refundState === "issued"
+          ? "The credit was issued."
+          : refundLine({ ...input, detail: "" })
+      }`;
     case "duplicate":
       return `The cardholder says this charge duplicates another. The other charge id is ${token(input.otherCharge, "other charge id")}. ${token(input.detail, "the difference between the two charges, or the refund already issued")}.`;
     case "credit_not_processed":

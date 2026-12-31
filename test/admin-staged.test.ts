@@ -126,6 +126,20 @@ describe("/admin/staged", () => {
     expect((await run({ intent: "reject", id })).data.ok).toBe(true);
   });
 
+  it("a retried request is answered with the change already waiting", async () => {
+    const { db, id } = await seedPausedMerchant();
+    const again = () =>
+      stageChange(db, {
+        kind: "resume_account",
+        accountId: "acct_a",
+        requestedBy: REQUESTER,
+        requestedVia: "admin-api",
+        now: new Date(),
+      });
+    expect(await again()).toMatchObject({ ok: true, value: { id } });
+    expect(await db.$count(schema.stagedChanges)).toBe(1);
+  });
+
   it("a change is applying, not confirmed, until it has applied", async () => {
     const { db } = createInMemoryDb();
     harness.db = db;

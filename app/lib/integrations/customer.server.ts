@@ -10,7 +10,7 @@ import {
   RETENTION_DISPUTE_FILES_DAYS,
 } from "~/lib/constants";
 import { humanizeDisputeReason, isDisputeResolved } from "~/lib/disputes/labels";
-import { emailPanel } from "~/lib/stripe-app/objects.server";
+import { emailCounts, emailPanel } from "~/lib/stripe-app/objects.server";
 import type { PanelDispute, PanelRecovery } from "~/lib/stripe-app/panel-types";
 
 import { paymentProgress, type PaymentProgress } from "./payment-progress.server";
@@ -30,9 +30,17 @@ export async function customerByEmail(
 ) {
   const address = email.trim().toLowerCase();
   if (!address.includes("@"))
-    return { payments: [], disputes: [], expiringCard: null, mayHaveOlder: false, lines: [] };
-  const [{ recoveries, disputes }, [card]] = await Promise.all([
+    return {
+      payments: [],
+      disputes: [],
+      expiringCard: null,
+      mayHaveOlder: false,
+      lines: [],
+      counts: { recoveringPayments: 0, openDisputes: 0 },
+    };
+  const [{ recoveries, disputes }, counts, [card]] = await Promise.all([
     emailPanel(db, accountId, address),
+    emailCounts(db, accountId, address),
     db
       .select({
         brand: expiringCardAlerts.cardBrand,
@@ -61,6 +69,8 @@ export async function customerByEmail(
     payments: recoveries.map(({ path, ...payment }) => ({ ...payment, url: `${origin}${path}` })),
     disputes: disputes.map(({ path, ...dispute }) => ({ ...dispute, url: `${origin}${path}` })),
     expiringCard: card ?? null,
+    /** Of all of them, not only the newest listed. */
+    counts,
     mayHaveOlder: recoveries.length === PANEL_ROWS || disputes.length === PANEL_ROWS,
   };
   // The newest payment still being recovered is shown with its steps.

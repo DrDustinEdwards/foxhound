@@ -1,7 +1,7 @@
 /// <reference types="chrome" />
 import { CAPTURE_PORT, type PageMessage } from "~/lib/disputes/capture-link";
 import { showDaysLeft } from "./days-left";
-import { onChange, read, setState, update } from "./store";
+import { list, onChange, read, remove, setState, update } from "./store";
 
 const NO_PICTURE = "Your browser does not allow a picture of this page.";
 const NOT_DRAWN = "This page is still loading. Once you can see it, click the Foxhound icon again.";
@@ -17,6 +17,16 @@ async function openPanel(where: { windowId: number } | { tabId: number }) {
 
 /** The open dispute pages, by dispute. A page opens a new port whenever Chrome stops this worker. */
 const pages = new Map<string, chrome.runtime.Port>();
+
+/** A picture the merchant never saved is kept this long. */
+const UNSAVED_MS = 30 * 24 * 60 * 60 * 1000;
+
+async function dropOldPictures() {
+  const old = Date.now() - UNSAVED_MS;
+  for (const picture of await list("captures"))
+    if (picture.kind === null && picture.takenAt < old) await remove("captures", picture.id);
+}
+void dropOldPictures();
 
 // Chrome drops the days on the icon when it closes, and they change overnight.
 void showDaysLeft();

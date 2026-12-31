@@ -1,7 +1,7 @@
 import { errorMessage, logEvent } from "@dustinedwards/site-runtime/log";
-import { and, eq, gt, isNotNull, isNull, ne, or } from "drizzle-orm";
+import { and, asc, eq, gt, isNotNull, isNull, like, ne, or } from "drizzle-orm";
 
-import { accounts, type Db, getDb, stripeConnections } from "~/db";
+import { accounts, type Db, emailSends, getDb, stripeConnections } from "~/db";
 import { appOrigin } from "~/lib/app-origin";
 import { DAY_MS } from "~/lib/constants";
 import { lookupTxt } from "~/lib/dns";
@@ -189,24 +189,24 @@ async function takeDomain(db: Db, claim: Claim): Promise<boolean> {
       ),
     )
     .limit(1);
-  if (holder) {
-    const keeps =
-      holder.status === "verified" &&
-      !holder.disconnectedAt &&
-      holder.accountId !== claim.accountId;
-    if (keeps) return false;
-    await db
-      .update(stripeConnections)
-      .set(NO_SENDER_DOMAIN)
-      .where(and(heldBy(holder), eq(stripeConnections.senderDomainStatus, holder.status!)));
-  }
-  // The unique index decides a race.
+  const keeps =
+    holder?.status === "verified" && !holder.disconnectedAt && holder.accountId !== claim.accountId;
+  if (keeps) return false;
+  const take = db
+    .update(stripeConnections)
+    .set({ senderDomainStatus: "proven" })
+    .where(and(heldBy(claim), eq(stripeConnections.senderDomainStatus, "pending")))
+    .returning({ id: stripeConnections.id });
+  // The unique index decides a race. One batch, so the former holder is cleared only if the domain is taken.
   try {
-    const taken = await db
-      .update(stripeConnections)
-      .set({ senderDomainStatus: "proven" })
-      .where(and(heldBy(claim), eq(stripeConnections.senderDomainStatus, "pending")))
-      .returning({ id: stripeConnections.id });
+    if (!holder) return (await take).length > 0;
+    const [, taken] = await db.batch([
+      db
+        .update(stripeConnections)
+        .set(NO_SENDER_DOMAIN)
+        .where(and(heldBy(holder), eq(stripeConnections.senderDomainStatus, holder.status!))),
+      take,
+    ]);
     return taken.length > 0;
   } catch (err) {
     if (isUniqueConstraintError(err)) return false;
@@ -240,13 +240,18 @@ async function refresh(
   }
   if (found === "unknown") return known;
   const status = found === "verified" ? "verified" : known === "proven" ? "proven" : "lost";
-  if (status === known) return status;
+  if (status === known) {
+    if (status === "lost") await retryNotice(env, claim);
+    return status;
+  }
   const changed = await db
     .update(stripeConnections)
     .set({ senderDomainStatus: status, senderDkimPrivateKey: null })
     .where(and(heldBy(claim), eq(stripeConnections.senderDomainStatus, known)))
     .returning({ id: stripeConnections.id });
-  if (status === "lost" && changed.length > 0) await notifyLost(env, claim, now);
+  if (status === "lost" && changed.length > 0) {
+    await notifyLost(env, claim, `${LOST_TEMPLATE}:${claim.selector}:${now.getTime()}`);
+  }
   return status;
 }
 
@@ -273,9 +278,25 @@ export async function removeSenderDomain(env: Env, accountId: string): Promise<S
   const db = getDb(env);
   const claim = claimOf(await primaryConnection(db, accountId));
   if (claim) {
-    await db.update(stripeConnections).set(NO_SENDER_DOMAIN).where(heldBy(claim));
+    const cleared = await db
+      .update(stripeConnections)
+      .set(NO_SENDER_DOMAIN)
+      .where(heldBy(claim))
+      .returning({ id: stripeConnections.id });
     // Only a proven claim has an SES identity; a pending one has none, and another account may.
-    if (claim.status !== "pending") await dropIdentities(env, [claim.domain]);
+    if (cleared.length > 0 && claim.status !== "pending") {
+      const [newer] = await db
+        .select({ id: stripeConnections.id })
+        .from(stripeConnections)
+        .where(
+          and(
+            eq(stripeConnections.senderDomain, claim.domain),
+            ne(stripeConnections.senderDomainStatus, "pending"),
+          ),
+        )
+        .limit(1);
+      if (!newer) await dropIdentities(env, [claim.domain]);
+    }
   }
   return { ok: true, status: null };
 }
@@ -293,7 +314,24 @@ export async function dropIdentities(env: Env, domains: readonly string[]): Prom
   }
 }
 
-async function notifyLost(env: Env, claim: Claim, now: Date): Promise<void> {
+/** A "domain lost" email the provider refused is sent again, under its own key, while the domain stays lost. */
+async function retryNotice(env: Env, claim: Claim): Promise<void> {
+  const [refused] = await getDb(env)
+    .select({ key: emailSends.idempotencyKey })
+    .from(emailSends)
+    .where(
+      and(
+        eq(emailSends.accountId, claim.accountId),
+        like(emailSends.idempotencyKey, `${LOST_TEMPLATE}:${claim.selector}:%`),
+        eq(emailSends.status, "pending"),
+        isNotNull(emailSends.error),
+      ),
+    )
+    .limit(1);
+  if (refused?.key) await notifyLost(env, claim, refused.key);
+}
+
+async function notifyLost(env: Env, claim: Claim, idempotencyKey: string): Promise<void> {
   const [account] = await getDb(env)
     .select({ to: accounts.notificationEmail })
     .from(accounts)
@@ -317,11 +355,14 @@ async function notifyLost(env: Env, claim: Claim, now: Date): Promise<void> {
     audience: "merchant",
     unsubscribeToken: "",
     physicalAddress: "",
-    idempotencyKey: `${LOST_TEMPLATE}:${claim.selector}:${now.getTime()}`,
+    idempotencyKey,
   });
 }
 
-/** Daily: every claim but old pending ones. */
+/** The most claims one daily run looks up; past it, each day takes the next ones in turn. */
+const CHECKS_PER_RUN = 200;
+
+/** Daily: every claim but old pending ones, up to the limit. */
 export async function checkSenderDomains(
   env: Env,
   now: Date,
@@ -341,8 +382,13 @@ export async function checkSenderDomains(
           gt(stripeConnections.senderDomainClaimedAt, new Date(now.getTime() - PENDING_CLAIM_MS)),
         ),
       ),
-    );
-  for (const row of rows) {
+    )
+    .orderBy(asc(stripeConnections.id));
+  const from = rows.length
+    ? (Math.floor(now.getTime() / DAY_MS) * CHECKS_PER_RUN) % rows.length
+    : 0;
+  const todays = [...rows.slice(from), ...rows.slice(0, from)].slice(0, CHECKS_PER_RUN);
+  for (const row of todays) {
     const claim = claimOf(row);
     if (!claim) continue;
     result.checked += 1;

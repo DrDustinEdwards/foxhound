@@ -42,11 +42,7 @@ export async function startRecovery(
     expiringCardNotificationsEnabled: account?.expiringCardNotificationsEnabled ?? true,
     liveSendsEnabled: true,
   });
-  if (
-    alertEmail.value &&
-    account?.platformStripeCustomerId &&
-    alertEmail.value !== account.notificationEmail
-  ) {
+  if (alertEmail.value && account?.platformStripeCustomerId) {
     await syncPlatformCustomerEmail(env, {
       customerId: account.platformStripeCustomerId,
       email: alertEmail.value,
