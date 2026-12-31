@@ -24,6 +24,8 @@ import {
 import { RECOVERY_SEQUENCE_DAYS } from "~/lib/marketing/decline-categories";
 import { getVisibleCronStatus, type CronDisplayStatus } from "~/lib/help/platform-status.server";
 
+import { LISTED } from "~/lib/integrations/listed";
+
 import { ConsolePage } from "~/components/console-page";
 import type { Route } from "./+types/help";
 import { noindexMeta } from "~/lib/seo/noindex";
@@ -71,6 +73,8 @@ const GUIDES = [
   { href: "/docs/recovery", title: "Recovery" },
   { href: "/docs/disputes", title: "Disputes" },
   { href: "/docs/intelligence", title: "Intelligence" },
+  { href: "/docs/integrations", title: "Integrations and Webhooks" },
+  ...(LISTED.slack ? [{ href: "/docs/slack", title: "Slack" }] : []),
 ];
 
 /** One endpoint: workers/app.ts matches only `/mcp`. The note never names an AI vendor. */

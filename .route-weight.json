@@ -152,7 +152,7 @@
       "reason": "the free audit hydrates React for its consent and results"
     },
     "routes/auth/connect": {
-      "budget_bytes": 197600,
+      "budget_bytes": 197900,
       "reason": "hydrates React to connect Stripe or accept an invite"
     },
     "routes/auth/email-confirm": {

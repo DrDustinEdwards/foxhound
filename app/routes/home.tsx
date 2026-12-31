@@ -44,6 +44,7 @@ import {
   H2,
   HomeBlogStrip,
   HomeDisputes,
+  HomeIntegrations,
   Closing,
   Questions,
 } from "~/components/home-parts";
@@ -111,7 +112,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                 Foxhound retries the card and emails your customer based on why the payment failed.
                 It drafts your chargeback responses too. You pay{" "}
                 <span className="fh-mono fh-text">{RECOVERY_FEE}</span> of what it recovers or wins.
-                If nothing comes back, you pay Foxhound nothing.
+                You owe nothing if nothing comes back.
               </>
             }
             actions={
@@ -212,6 +213,8 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           </div>
         </div>
       </section>
+
+      <HomeIntegrations />
 
       <section className="fh-home-band-2">
         <div className="fh-mk-wrap">

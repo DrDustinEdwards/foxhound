@@ -15,7 +15,7 @@ const MATURITY_DAYS = RECOVERY_MATURITY_DAYS;
 export const HOME_TITLE = "Foxhound: Recover Failed Stripe Payments and Chargebacks";
 
 /** Dispute evidence is drafted and the merchant signs it; nothing is billed until a recovery has matured. */
-export const HOME_META_DESCRIPTION = `Foxhound is a Stripe app that recovers failed payments and drafts chargeback evidence. You pay ${RECOVERY_FEE} of what it recovers, after ${MATURITY_DAYS} days.`;
+export const HOME_META_DESCRIPTION = `Foxhound is a Stripe app that recovers failed payments and drafts chargeback evidence. You pay ${RECOVERY_FEE} of a recovery once it has held for ${MATURITY_DAYS} days.`;
 
 export const DISPUTE_FEE_CAP = DISPUTE_FEE_CAP_LABEL;
 
@@ -41,17 +41,17 @@ export const FAQS: HomeFaq[] = [
   {
     question: "What Counts as a Recovery?",
     answer:
-      "A payment counts when the work Foxhound did came before it: a retry it scheduled went through, the customer clicked a link in an email, or the customer updated their card on a Foxhound page. An email that was only opened does not count. A payment Stripe recovers on its own is shown to you and never billed. So is one the customer makes on their own.",
+      "A payment counts when the work Foxhound did came before it. That work is a retry that went through or an email link your customer clicked. A card your customer updated on a Foxhound page counts too. An email that was only opened does not count. A payment Stripe recovers on its own is shown to you and never billed. So is one the customer makes on their own.",
   },
   {
     question: BILLING_FAQ_QUESTION,
-    answer: `Recovery is ${RECOVERY_FEE} of each recovery you have held for ${MATURITY_DAYS} or more days. Foxhound bills once a month. Disputes are ${DISPUTE_FEE} of wins only, capped at ${DISPUTE_FEE_CAP_LABEL} per dispute. Intelligence and Audit are always free. You owe nothing for sequences that do not recover.`,
+    answer: `Recovery is ${RECOVERY_FEE} of each recovery you have held for ${MATURITY_DAYS} or more days. Foxhound bills once a month. Disputes are ${DISPUTE_FEE} of wins only. The fee is capped at ${DISPUTE_FEE_CAP_LABEL} per dispute. Intelligence and Audit are always free. You owe nothing for sequences that do not recover.`,
   },
   // Until a reply-to is saved, a reply goes to the From line (email/send.ts), as /docs/platform says.
   {
     question: "What If a Customer Replies to an Email?",
     answer:
-      "The reply goes to the reply-to address you set in Settings under Email. Until you set one, replies go to the address in the From line.",
+      "The reply goes to the reply-to address you set in Settings under Email. Replies go to the address in the From line until you set one.",
   },
   {
     question: "Can I Read an Email Before It Goes Out?",
@@ -69,7 +69,7 @@ export const BILLING_FAQ_PARTS: (string | { to: string; label: string })[] = [
   { to: "/product/recovery", label: "Recovery" },
   ` is ${RECOVERY_FEE} of each recovery you have held for ${MATURITY_DAYS} or more days. Foxhound bills once a month. `,
   { to: "/product/disputes", label: "Disputes" },
-  ` are ${DISPUTE_FEE} of wins only, capped at ${DISPUTE_FEE_CAP_LABEL} per dispute. `,
+  ` are ${DISPUTE_FEE} of wins only. The fee is capped at ${DISPUTE_FEE_CAP_LABEL} per dispute. `,
   { to: "/product/intelligence", label: "Intelligence" },
   " and ",
   { to: "/audit", label: "Audit" },
@@ -79,9 +79,7 @@ export const BILLING_FAQ_PARTS: (string | { to: string; label: string })[] = [
 /** Each fact is stated in full elsewhere on the site. */
 export const HERO_FACTS: { text: string; to?: string }[] = [
   { text: "On the Stripe App Marketplace", to: STRIPE_APP_LISTING_URL },
-  { text: "No monthly fee", to: "/pricing" },
   { text: "Cancel any time" },
   { text: "Card numbers stay on Stripe", to: "/security#card-data" },
-  { text: "AES-256 encryption", to: "/security#encryption" },
   { text: "Based in Texas, US", to: "/about" },
 ];

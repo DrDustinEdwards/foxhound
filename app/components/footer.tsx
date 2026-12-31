@@ -2,7 +2,7 @@ import { copyright } from "capsomer/behavior/family-footer";
 import { useLocation } from "react-router";
 import { Link } from "capsomer/react/link";
 
-import { SOCIAL_LINKS, STRIPE_APP_LISTING_URL } from "~/lib/constants";
+import { SOCIAL_LINKS } from "~/lib/constants";
 import { Wordmark } from "./wordmark";
 
 export const COLUMNS: {
@@ -10,15 +10,12 @@ export const COLUMNS: {
   links: { to: string; label: string }[];
 }[] = [
   {
-    heading: "Product",
+    heading: "Products",
     links: [
       { to: "/audit", label: "Audit" },
       { to: "/product/recovery", label: "Recovery" },
       { to: "/product/disputes", label: "Disputes" },
       { to: "/product/intelligence", label: "Intelligence" },
-      { to: STRIPE_APP_LISTING_URL, label: "Stripe App" },
-      { to: "/tools/dispute-evidence-extension", label: "Chrome extension" },
-      { to: "/tools/grok-bot", label: "Grok Bot" },
     ],
   },
   {
@@ -27,7 +24,7 @@ export const COLUMNS: {
       { to: "/pricing", label: "Pricing" },
       { to: "/demos", label: "Demos" },
       { to: "/features", label: "Features" },
-      { to: "/tools", label: "Free tools" },
+      { to: "/integrations", label: "Integrations" },
     ],
   },
   {
@@ -36,15 +33,14 @@ export const COLUMNS: {
       { to: "/docs", label: "Docs" },
       { to: "/blog", label: "Blog" },
       { to: "/decline-codes", label: "Decline codes" },
-      { to: "/about", label: "About" },
-      { to: "/contact", label: "Contact" },
+      { to: "/tools", label: "Free tools" },
     ],
   },
   {
-    heading: "Legal",
+    heading: "Company",
     links: [
-      { to: "/privacy", label: "Privacy" },
-      { to: "/terms", label: "Terms" },
+      { to: "/about", label: "About" },
+      { to: "/contact", label: "Contact" },
       { to: "/security", label: "Security" },
       { to: "/accessibility", label: "Accessibility" },
     ],
@@ -63,8 +59,8 @@ function LinkColumn({
 }) {
   return (
     <div className="cap-stack" data-gap="4">
-      <h2 className="cap-label fh-mono">{heading}</h2>
-      <ul className="cap-stack" data-gap="3">
+      <p className="cap-label fh-mono">{heading}</p>
+      <ul className="cap-stack" data-gap="3" aria-label={heading}>
         {links.map((link) => (
           <li key={link.to}>
             <Link to={link.to} aria-current={pathname === link.to ? "page" : undefined}>
@@ -129,6 +125,16 @@ export function Footer({ variant = "marketing" }: { variant?: FooterVariant } = 
           <span className="cap-site-footer-note fh-mono fh-tiny">
             {copyright("Foxhound")}, part of Foxing LLC.
           </span>
+          {variant === "marketing" ? (
+            <nav
+              aria-label="Legal"
+              className="cap-site-footer-links fh-mono fh-tiny fh-footer-legal"
+              data-links="quiet"
+            >
+              <Link to="/privacy">Privacy</Link>
+              <Link to="/terms">Terms</Link>
+            </nav>
+          ) : null}
           {bottomLinks ? (
             <nav
               aria-label={bottomLinks.label}

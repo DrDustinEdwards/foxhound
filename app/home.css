@@ -166,6 +166,39 @@
   .fh-home-note {
     margin: var(--space-6) 0 0;
   }
+  .fh-home-how > .fh-home-panel {
+    max-width: none;
+  }
+  /* A Slack message drawn as a panel: the app's icon and words, then the payment's line. */
+  .fh-home-message .fh-home-panel-body {
+    padding: var(--space-5);
+  }
+  .fh-home-message-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-3);
+    align-items: start;
+  }
+  .fh-home-message-icon {
+    display: grid;
+    place-items: center;
+    inline-size: 2.25rem;
+    block-size: 2.25rem;
+    border-radius: var(--radius-s-5);
+    background: var(--header-brand);
+    color: var(--header-brand-fg);
+    & > svg {
+      block-size: 1.25rem;
+    }
+  }
+  .fh-home-message-line {
+    display: grid;
+    gap: var(--space-2);
+    /* Under the words, clear of the icon, as Slack sets a message's blocks. */
+    @media (width >= 40rem) {
+      padding-inline-start: calc(2.25rem + var(--space-3));
+    }
+  }
   .fh-home-posts {
     margin: 0;
     border-top: var(--line-w) solid var(--line-strong);

@@ -57,7 +57,7 @@ export function HeroPanel() {
   return (
     <div ref={panel} className="fh-hero-panel" data-island="hero-panel">
       <StripePanel
-        caption="Sample data"
+        caption=""
         below={
           <ul role="list" className="fh-hero-payments fh-small">
             {HERO_PAYMENTS.map((payment, i) => (

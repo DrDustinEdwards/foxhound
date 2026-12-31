@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 
 import { formatMoney } from "@dustinedwards/site-runtime/money";
 
-import { DISPUTE_FEE_PERCENT, RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
+import { RECOVERY_FEE_PERCENT } from "~/lib/billing/page";
 import type { DeclineCategory } from "~/lib/constants";
 import { DECLINE_CATEGORY_LABELS } from "~/lib/recovery/labels";
 import { showStop } from "~/lib/marketing/route-stop";
@@ -157,19 +157,17 @@ interface LineRow {
   won?: boolean;
 }
 
-/** One sample followed down its line to the step that got the money back, then the money split three ways. */
+/** One sample followed down its line to the step that got the money back. With a fee, the money split three ways follows. */
 function SampleLine({
   rows,
-  cents,
-  feePercent,
+  split,
   dispute,
 }: {
   rows: LineRow[];
-  cents: number;
-  feePercent: number;
+  split?: { cents: number; feePercent: number };
   dispute?: boolean;
 }) {
-  const fee = Math.round((cents * feePercent) / 100);
+  const fee = split ? Math.round((split.cents * split.feePercent) / 100) : 0;
   return (
     <div
       className="fh-route fh-route-pay"
@@ -190,20 +188,22 @@ function SampleLine({
           </li>
         ))}
       </ol>
-      <dl className="fh-route-totals">
-        <div>
-          <dt>{dispute ? "Won back" : "Recovered"}</dt>
-          <dd>{usd(cents)}</dd>
-        </div>
-        <div>
-          <dt>Foxhound fee ({feePercent}%)</dt>
-          <dd>{usd(fee)}</dd>
-        </div>
-        <div>
-          <dt>You keep</dt>
-          <dd className="fh-success">{usd(cents - fee)}</dd>
-        </div>
-      </dl>
+      {split ? (
+        <dl className="fh-route-totals">
+          <div>
+            <dt>Recovered</dt>
+            <dd>{usd(split.cents)}</dd>
+          </div>
+          <div>
+            <dt>Foxhound fee ({split.feePercent}%)</dt>
+            <dd>{usd(fee)}</dd>
+          </div>
+          <div>
+            <dt>You keep</dt>
+            <dd className="fh-success">{usd(split.cents - fee)}</dd>
+          </div>
+        </dl>
+      ) : null}
     </div>
   );
 }
@@ -212,8 +212,7 @@ export function PaymentLine() {
   const ran = SAMPLE_STEPS.filter((s) => s.offsetHours <= SAMPLE_WON.offsetHours);
   return (
     <SampleLine
-      cents={SAMPLE_CENTS}
-      feePercent={RECOVERY_FEE_PERCENT}
+      split={{ cents: SAMPLE_CENTS, feePercent: RECOVERY_FEE_PERCENT }}
       rows={[
         {
           step: "retry",
@@ -236,6 +235,41 @@ export function PaymentLine() {
   );
 }
 
+/** The sample payment's line as the Slack message draws it: one row from the failure to the step that got it paid. */
+export function MessageLine() {
+  const ran = SAMPLE_STEPS.filter((s) => s.offsetHours <= SAMPLE_WON.offsetHours);
+  const stops = [
+    { label: "Failed", step: "retry", won: false },
+    ...ran.map((s) => ({
+      label: tick(s.offsetHours),
+      step: isRetryStep(s.stepType) ? "retry" : "email",
+      won: s === SAMPLE_WON,
+    })),
+  ];
+  const seg = (i: number) => (i === 0 ? "start" : i === stops.length - 1 ? "end" : "thru");
+  return (
+    <div className="fh-route fh-route-message" data-decline={SAMPLE_CATEGORY} aria-hidden="true">
+      <span className="fh-route-track">
+        {stops.map((stop, i) => (
+          <span key={i} data-seg={seg(i)} data-won={stop.won ? "" : undefined}>
+            <i data-step={stop.step} />
+          </span>
+        ))}
+      </span>
+      <span className="fh-route-track fh-mono fh-caption fh-soft">
+        {stops.map((stop, i) => (
+          <span key={i} className={stop.won ? "fh-semibold fh-text" : undefined}>
+            {stop.label}
+          </span>
+        ))}
+      </span>
+    </div>
+  );
+}
+
+/** What MessageLine draws, in words. */
+export const MESSAGE_LINE_PAID = `Paid by the card retry on ${spoken(SAMPLE_WON.offsetHours)}`;
+
 // The sample one-time payment: a Checkout payment paid from its second email. No card retry: a one-time payment gets emails only.
 const ONE_TIME_CENTS = 7_900;
 
@@ -243,8 +277,6 @@ export function OneTimeLine() {
   const ran = ONE_TIME_SCHEDULE.slice(0, 2);
   return (
     <SampleLine
-      cents={ONE_TIME_CENTS}
-      feePercent={RECOVERY_FEE_PERCENT}
       rows={[
         {
           step: "retry",
@@ -273,15 +305,17 @@ export function DisputeLine() {
   return (
     <SampleLine
       dispute
-      cents={DISPUTE_CENTS}
-      feePercent={DISPUTE_FEE_PERCENT}
       rows={[
         {
           step: "retry",
           what: `A customer disputes a ${usd(DISPUTE_CENTS)} charge`,
           result: "Product not received",
         },
-        { step: "email", what: "Foxhound drafts the response", result: "Pending review" },
+        {
+          step: "email",
+          what: "Foxhound drafts the response",
+          result: "Pending review",
+        },
         { step: "retry", what: "You approve it", result: "Submitted" },
         { step: "retry", what: "The bank decides", result: "Won", won: true },
       ]}

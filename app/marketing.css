@@ -290,4 +290,51 @@
       font-weight: 500;
     }
   }
+  /* The public footer: link columns, social marks, and the legal row. Its frame is in app-parts.css. */
+  .fh-footer-bar nav[aria-label="Social"] {
+    margin-inline-start: auto;
+  }
+  .fh-social-mark {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    fill: currentColor;
+  }
+  .fh-footer-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-7-5) var(--space-6);
+    padding-block: var(--space-8);
+    & > :first-child {
+      grid-column: 1 / -1;
+    }
+  }
+  @media (width >= 64rem) {
+    .fh-footer-columns {
+      /* The last column ends on the same edge as the bottom row. */
+      grid-template-columns: minmax(0, 20rem) repeat(4, auto);
+      justify-content: space-between;
+      & > :first-child {
+        grid-column: auto;
+      }
+    }
+  }
+  /* Muted headings over bright links, so the lists scan. */
+  .fh-footer .fh-footer-columns a {
+    font-size: var(--fs-detail);
+    font-weight: var(--weight-regular);
+  }
+  /* Privacy and Terms read as the copyright line does, until pointed at. */
+  .fh-footer .cap-site-footer-links.fh-footer-legal a {
+    font-weight: var(--weight-regular);
+    &:hover,
+    &[aria-current="page"] {
+      color: var(--header-brand);
+    }
+  }
+  /* A phone wraps the bar: the mark and copyright line, then Privacy, Terms, and the icons. */
+  @media (width < 40rem) {
+    .fh-footer-bar > .cap-site-footer-note {
+      inline-size: calc(100% - 1.75rem - var(--space-5));
+    }
+  }
 }

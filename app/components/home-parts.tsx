@@ -3,8 +3,9 @@ import { titleCase } from "@drdustinedwards/site-helpers/text";
 import { Icon, iconArrowRight } from "capsomer/react/icons";
 import { ButtonLink, Link } from "capsomer/react/link";
 import { HoundMark } from "~/components/hound-mark";
-import { DisputeLine } from "~/components/route-lines";
+import { DisputeLine, MESSAGE_LINE_PAID, MessageLine } from "~/components/route-lines";
 import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
+import { INTEGRATIONS_PATH } from "~/lib/integrations/directory";
 
 import "~/home-shared.css";
 import {
@@ -254,6 +255,82 @@ export function HomeDisputes() {
           Capture proof from your own pages with the{" "}
           <Link to="/tools/dispute-evidence-extension">Foxhound Chrome extension</Link>.
         </p>
+      </div>
+    </section>
+  );
+}
+
+// Only tools a merchant can use today. The Chrome extension is linked under Chargebacks, where it is used.
+const WORK_PLACES = [
+  {
+    name: "Slack",
+    to: "/docs/slack",
+    text: "A failed payment posts to your channel. Its line fills in as retries and emails run.",
+  },
+  {
+    name: "Claude and Other AI Apps",
+    to: "/docs/platform#connecting-an-agent",
+    text: "Ask about failed payments and disputes from any app that supports MCP.",
+  },
+  {
+    name: "Grok Bot",
+    to: "/tools/grok-bot",
+    text: "Paste a dispute or a declined payment. The bot says what to do.",
+  },
+];
+
+/** Foxhound's message in Slack, drawn with sample data as the Stripe panels are: who posted, what happened, the payment's line, where it stands (lib/integrations/slack-message.ts words the real one). */
+function SlackMessage() {
+  return (
+    <figure className="fh-home-panel fh-home-message">
+      <div className="fh-home-panel-box">
+        <div className="fh-home-panel-body">
+          <div className="fh-home-message-head">
+            <span className="fh-home-message-icon">
+              <HoundMark />
+            </span>
+            <div>
+              <p className="fh-small fh-semibold fh-text">Foxhound</p>
+              <p className="fh-body fh-medium fh-text">$79.00 recovered</p>
+              <p className="fh-small fh-soft">Sam Rivera, Team plan</p>
+            </div>
+          </div>
+          <div className="fh-home-message-line">
+            <p className="fh-small fh-soft">Soft decline: insufficient funds</p>
+            <MessageLine />
+            <p className="cap-sr-only">{MESSAGE_LINE_PAID}</p>
+          </div>
+        </div>
+      </div>
+    </figure>
+  );
+}
+
+export function HomeIntegrations() {
+  return (
+    <section className="fh-mk-band-short">
+      <div className="fh-mk-wrap">
+        <div className="fh-home-how">
+          <div>
+            <h2 className={`fh-mb-7 ${H2}`}>Where You Already Work</h2>
+            <ul role="list" className="fh-home-how-steps">
+              {WORK_PLACES.map((place) => (
+                <li key={place.name}>
+                  <div className="fh-mb-2 fh-body fh-medium fh-text">
+                    <Link to={place.to}>{place.name}</Link>
+                  </div>
+                  <p className="fh-home-text-3 fh-copy fh-soft">{place.text}</p>
+                </li>
+              ))}
+            </ul>
+            <p className="fh-home-note">
+              <Link to={INTEGRATIONS_PATH} className="fh-hover-group fh-body fh-brand">
+                All integrations <Arrow />
+              </Link>
+            </p>
+          </div>
+          <SlackMessage />
+        </div>
       </div>
     </section>
   );
