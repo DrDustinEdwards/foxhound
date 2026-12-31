@@ -3,7 +3,7 @@ import { titleCase } from "@drdustinedwards/site-helpers/text";
 import { Icon, iconArrowRight } from "capsomer/react/icons";
 import { ButtonLink, Link } from "capsomer/react/link";
 import { HoundMark } from "~/components/hound-mark";
-import { DisputeLine } from "~/components/route-lines";
+import { DisputeLine, MESSAGE_LINE_PAID, MessageLine } from "~/components/route-lines";
 import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
 import { INTEGRATIONS_PATH } from "~/lib/integrations/directory";
 
@@ -233,6 +233,23 @@ const DISPUTE_STEPS: { title: string; body: React.ReactNode }[] = [
   },
 ];
 
+// Beside the sample response. The Chrome extension is linked here and nowhere else on the page.
+const SAMPLE_NOTES: { title: string; body: React.ReactNode }[] = [
+  {
+    title: "A Sample Response",
+    body: "It is short, and it says only what your records show. You read it before it goes.",
+  },
+  {
+    title: "Proof From Your Own Pages",
+    body: (
+      <>
+        The <Link to="/tools/dispute-evidence-extension">Foxhound Chrome extension</Link> captures
+        the pages that support a dispute and puts them in one PDF.
+      </>
+    ),
+  },
+];
+
 export function HomeDisputes() {
   return (
     <section className="fh-mk-band-short">
@@ -251,18 +268,9 @@ export function HomeDisputes() {
             </ol>
           </div>
         </div>
-        <div className="fh-home-how fh-home-sample">
-          <div>
-            <h3 className="fh-mb-3 fh-body fh-semibold fh-text">A Sample Response</h3>
-            <p className="fh-copy fh-soft">
-              It is short, and it says only what your records show. You read it before it goes.
-            </p>
-            <p className="fh-home-note fh-copy fh-soft">
-              Capture proof from your own pages with the{" "}
-              <Link to="/tools/dispute-evidence-extension">Foxhound Chrome extension</Link>.
-            </p>
-          </div>
-          <StripePanel title="Foxhound Disputes" caption="Sample data">
+        {/* The same columns as the row above: the picture under the line, the words under the steps. */}
+        <div className="fh-home-how fh-home-how-flip fh-home-sample">
+          <StripePanel title="Foxhound Disputes" caption="A sample response">
             <div>
               <p className="fh-small fh-medium fh-text">$129.00 disputed (product not received)</p>
               <p className="fh-small fh-soft">Product: Pro plan. Service date: Aug 14, 2026</p>
@@ -274,6 +282,14 @@ export function HomeDisputes() {
               Secure authentication succeeded.
             </p>
           </StripePanel>
+          <ul role="list" className="fh-home-how-steps">
+            {SAMPLE_NOTES.map((s) => (
+              <li key={s.title}>
+                <h3 className="fh-mb-2 fh-body fh-medium fh-text">{s.title}</h3>
+                <p className="fh-home-text-3 fh-copy fh-soft">{s.body}</p>
+              </li>
+            ))}
+          </ul>
         </div>
       </div>
     </section>
@@ -299,13 +315,47 @@ const WORK_PLACES = [
   },
 ];
 
+/** Foxhound's message in a Slack channel, drawn with sample data as the Stripe panels are: who posted, what happened, the payment's line, where it stands (lib/integrations/slack-message.ts words the real one). */
+function SlackMessage() {
+  return (
+    <figure className="fh-home-panel fh-home-message">
+      <div className="fh-home-panel-box">
+        <div className="fh-home-message-bar fh-small fh-medium fh-soft"># payments</div>
+        <div className="fh-home-panel-body">
+          <div className="fh-home-message-head">
+            <span className="fh-home-message-icon">
+              <HoundMark />
+            </span>
+            <div>
+              <p className="fh-small">
+                <span className="fh-semibold fh-text">Foxhound</span>{" "}
+                <span className="fh-home-message-app fh-tiny fh-medium fh-soft">APP</span>{" "}
+                <span className="fh-caption fh-quiet">9:41 AM</span>
+              </p>
+              <p className="fh-body fh-medium fh-text">$79.00 recovered</p>
+              <p className="fh-small fh-soft">Sam Rivera, Team plan</p>
+            </div>
+            <span className="fh-home-panel-button fh-small fh-medium">Open in Foxhound</span>
+          </div>
+          <div className="fh-home-message-line">
+            <p className="fh-small fh-soft">Soft decline: insufficient funds</p>
+            <MessageLine />
+            <p className="fh-small fh-soft">{MESSAGE_LINE_PAID}</p>
+          </div>
+        </div>
+      </div>
+      <figcaption className="fh-caption fh-quiet">In your Slack channel</figcaption>
+    </figure>
+  );
+}
+
 export function HomeIntegrations() {
   return (
     <section className="fh-mk-band-short">
       <div className="fh-mk-wrap">
         <div className="fh-home-how">
           <div>
-            <h2 className={`fh-mb-7 ${H2}`}>Use Foxhound Where You Already Work</h2>
+            <h2 className={`fh-mb-7 ${H2}`}>Where You Already Work</h2>
             <ul role="list" className="fh-home-how-steps">
               {WORK_PLACES.map((place) => (
                 <li key={place.name}>
@@ -316,18 +366,13 @@ export function HomeIntegrations() {
                 </li>
               ))}
             </ul>
-            <p className="fh-home-note fh-copy">
-              <Link to={INTEGRATIONS_PATH}>All integrations</Link>
+            <p className="fh-home-note">
+              <Link to={INTEGRATIONS_PATH} className="fh-hover-group fh-body fh-brand">
+                All integrations <Arrow />
+              </Link>
             </p>
           </div>
-          <img
-            className="fh-home-shot"
-            src="/slack-message.webp"
-            alt="Foxhound's message in Slack for a recovered $79 payment: its line runs from Failed through a card retry and an email to a green check on day 2."
-            width={1326}
-            height={790}
-            loading="lazy"
-          />
+          <SlackMessage />
         </div>
       </div>
     </section>
