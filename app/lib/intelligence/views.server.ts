@@ -1,6 +1,5 @@
 import { and, desc, eq, isNull } from "drizzle-orm";
 import {
-  accounts,
   alertHistory,
   alerts,
   customerContext,
@@ -13,10 +12,14 @@ import {
   recoveredPayments,
   type Db,
 } from "~/db";
-import { accountCurrencyOf, byCurrencyCode, groupSumByCurrency } from "~/lib/money/totals";
+import { byCurrencyCode, groupSumByCurrency } from "~/lib/money/totals";
 import { DAY_MS, FAILED_PAYMENT_STATUS_ACTIVE } from "~/lib/constants";
 import { accountMoneyCurrency } from "./directory.server";
-import { accountEngagementEvents, ENGAGEMENT_WINDOW_DAYS } from "./recommendations.server";
+import {
+  accountEngagementEvents,
+  customerCurrency,
+  ENGAGEMENT_WINDOW_DAYS,
+} from "./recommendations.server";
 import type { CustomerActivity } from "./customer-detail";
 import { healthScoreBand } from "./health-band";
 import { narrativeWithCustomerIds } from "./narrative";
@@ -58,6 +61,7 @@ export async function getIntelligenceOverview(
         customerName: customerContext.customerName,
         healthScore: customerContext.healthScore,
         mrrContributionCents: customerContext.mrrContributionCents,
+        currency: customerCurrency,
       })
       .from(customerContext)
       .where(eq(customerContext.accountId, accountId)),
@@ -73,10 +77,10 @@ export async function getIntelligenceOverview(
   ]);
 
   const scored = customers.filter(
-    (c): c is OverviewCustomerRow & { healthScore: number } => c.healthScore !== null,
+    (c): c is typeof c & { healthScore: number } => c.healthScore !== null,
   );
   // Bands count paying customers only, as the churn view's do (trends.server.ts).
-  const paying = scored.filter((c) => (c.mrrContributionCents ?? 0) > 0);
+  const paying = scored.filter((c) => (c.mrrContributionCents ?? 0) > 0 && c.currency === currency);
   const distribution = { healthy: 0, watch: 0, atRisk: 0 };
   let mrrAtRiskCents = 0;
   for (const c of paying) {
@@ -169,7 +173,7 @@ export async function getCustomerHealthDetail(
       currentPlanTier: customerContext.currentPlanTier,
       mrrContributionCents: customerContext.mrrContributionCents,
       ltvCents: customerContext.ltvCents,
-      currency: accounts.currency,
+      currency: customerCurrency,
       scheduledChangeKind: customerContext.scheduledChangeKind,
       scheduledChangeAt: customerContext.scheduledChangeAt,
       healthScore: customerContext.healthScore,
@@ -179,7 +183,6 @@ export async function getCustomerHealthDetail(
       aiAssessmentGeneratedAt: customerContext.aiAssessmentGeneratedAt,
     })
     .from(customerContext)
-    .innerJoin(accounts, eq(accounts.id, customerContext.accountId))
     .where(
       and(
         eq(customerContext.accountId, accountId),
@@ -228,7 +231,7 @@ export async function getCustomerHealthDetail(
     currentPlanTier: row.currentPlanTier,
     mrrContributionCents: row.mrrContributionCents,
     ltvCents: row.ltvCents,
-    currency: accountCurrencyOf(row.currency),
+    currency: row.currency,
     scheduledChangeKind: row.scheduledChangeKind,
     scheduledChangeAt: row.scheduledChangeAt,
     healthScore: row.healthScore,

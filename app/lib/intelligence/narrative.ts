@@ -1,7 +1,7 @@
 import { capitalize, plural } from "@drdustinedwards/site-helpers/text";
 import { HEALTH_SCORE_AT_RISK_THRESHOLD, INTELLIGENCE_NARRATIVE_TOP_N } from "~/lib/constants";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
-import { MRR_INCOMPLETE_SENTENCE } from "./dashboard";
+import { MRR_INCOMPLETE_SENTENCE, otherCurrencySentence } from "./dashboard";
 
 // Written from a template, no model call: Intelligence is free (AI stays on the paths that earn a fee), and the
 // text cannot say anything the computed facts do not.
@@ -19,6 +19,8 @@ export interface NarrativeFacts {
   currency: string;
   /** The last nightly run did not reach every customer, so its MRR is unknown (trends.server.ts isMrrIncomplete). */
   mrrIncomplete: boolean;
+  /** Left out of every figure here (trends.server.ts countOtherCurrencySubscriptions). */
+  otherCurrencySubscriptions: number;
   totalMrrCents: number;
   newMrrCents: number;
   expansionMrrCents: number;
@@ -98,6 +100,8 @@ export interface NarrativeCustomer {
   stripeCustomerId: string;
   customerName: string | null;
   mrrContributionCents: number;
+  /** What mrrContributionCents is in. */
+  currency: string;
   score: number;
   factors: readonly { detail: string }[];
 }
@@ -106,6 +110,7 @@ export interface NarrativeCustomer {
 export function narrativeFactsFor(input: {
   currency: string;
   mrrIncomplete: boolean;
+  otherCurrencySubscriptions: number;
   mrrLatest: {
     totalMrrCents: number;
     newMrrCents: number;
@@ -119,7 +124,12 @@ export function narrativeFactsFor(input: {
   const { currency, mrrLatest, scored } = input;
   // At risk means paying today: a canceled customer keeps a low score with no MRR to lose (as in trends.server.ts).
   const atRisk = scored
-    .filter((c) => c.score < HEALTH_SCORE_AT_RISK_THRESHOLD && c.mrrContributionCents > 0)
+    .filter(
+      (c) =>
+        c.score < HEALTH_SCORE_AT_RISK_THRESHOLD &&
+        c.mrrContributionCents > 0 &&
+        c.currency === currency,
+    )
     .sort((a, b) => a.score - b.score);
   const topAtRiskCustomers: AtRiskCustomerFact[] = atRisk
     .slice(0, INTELLIGENCE_NARRATIVE_TOP_N)
@@ -134,6 +144,7 @@ export function narrativeFactsFor(input: {
   return {
     currency,
     mrrIncomplete: input.mrrIncomplete,
+    otherCurrencySubscriptions: input.otherCurrencySubscriptions,
     totalMrrCents: mrrLatest?.totalMrrCents ?? 0,
     newMrrCents: mrrLatest?.newMrrCents ?? 0,
     expansionMrrCents: mrrLatest?.expansionMrrCents ?? 0,
@@ -156,7 +167,8 @@ export function writeIntelligenceNarrative(facts: NarrativeFacts): NarrativeResu
         `Total MRR is ${formatMoney(facts.totalMrrCents, facts.currency)}.`,
         movementSentence(facts),
       ];
-  const narrative = [...mrr, riskSentence(facts)].join(" ");
+  const leftOut = otherCurrencySentence(facts.otherCurrencySubscriptions, facts.currency);
+  const narrative = [...mrr, ...(leftOut ? [leftOut] : []), riskSentence(facts)].join(" ");
   return {
     narrative,
     customerAssessments: facts.topAtRiskCustomers.map((c) => ({

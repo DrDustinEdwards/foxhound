@@ -83,6 +83,8 @@ export function buildCustomerContextUpsert(
     customerSince: Date;
     now: Date;
     fields: CustomerContextFields;
+    /** What its live subscriptions bill in; null with none. */
+    currency: string | null;
     scheduledChange: ScheduledChange | null;
   },
 ): BatchItem<"sqlite"> {
@@ -93,6 +95,7 @@ export function buildCustomerContextUpsert(
     customerSince: input.customerSince,
     lastSeenAt: input.now,
     mrrContributionCents: fields.mrrContributionCents,
+    currency: input.currency,
     activeSubscriptionsCount: fields.activeSubscriptionsCount,
     currentPlanName: fields.currentPlanName,
     recoverySignals: fields.recoverySignals,
@@ -109,8 +112,8 @@ export function buildCustomerContextUpsert(
     scheduledChangeAt: input.scheduledChange ? new Date(input.scheduledChange.atMs) : null,
     updatedAt: input.now,
   };
-  // `set` omits the score and ai* columns and currentPlanTier so a re-run never clobbers the AI half; currency
-  // and ltvCents have no source.
+  // `set` omits the score and ai* columns and currentPlanTier so a re-run never clobbers the AI half; ltvCents
+  // has no source.
   return db
     .insert(customerContext)
     .values({

@@ -10,6 +10,7 @@ import { accountMoneyCurrency } from "./directory.server";
 import type { GenerateReportError } from "./dashboard";
 import { monthKey } from "@dustinedwards/site-runtime/time";
 import { narrativeFactsFor, writeIntelligenceNarrative, type NarrativeCustomer } from "./narrative";
+import { customerCurrency } from "./recommendations.server";
 import type { HealthFactor } from "./risk";
 
 // The dashboard's "Generate report" button: the nightly run's facts and writer (ai-run.server.ts) over the stored
@@ -53,6 +54,7 @@ export async function generateMonthlyReport(
         stripeCustomerId: customerContext.stripeCustomerId,
         customerName: customerContext.customerName,
         mrrContributionCents: customerContext.mrrContributionCents,
+        currency: customerCurrency,
         healthScore: customerContext.healthScore,
         healthFactors: customerContext.healthFactors,
       })
@@ -66,12 +68,14 @@ export async function generateMonthlyReport(
     stripeCustomerId: r.stripeCustomerId,
     customerName: r.customerName,
     mrrContributionCents: r.mrrContributionCents ?? 0,
+    currency: r.currency,
     score: r.healthScore ?? 0,
     factors: (r.healthFactors as HealthFactor[] | null) ?? [],
   }));
   const facts = narrativeFactsFor({
     currency,
     mrrIncomplete: mrr.incomplete,
+    otherCurrencySubscriptions: mrr.otherCurrencySubscriptions,
     mrrLatest: mrr.latest,
     scored,
   });

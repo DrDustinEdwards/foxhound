@@ -25,8 +25,13 @@ import {
 
 export const ENGAGEMENT_WINDOW_DAYS = 30;
 
-/** The sync leaves customer_context.currency null and reports MRR in the account's currency (signals.ts), so fall back to it, then USD. */
-export const customerCurrency = sql<string>`coalesce(${customerContext.currency}, (select ${accounts.currency} from ${accounts} where ${accounts.id} = ${customerContext.accountId}), 'usd')`;
+const ownAccountCurrency = sql`(select ${accounts.currency} from ${accounts} where ${accounts.id} = ${customerContext.accountId})`;
+
+/** What a customer's MRR is in. Null on a customer with no live subscription, so fall back to the account's, then USD. */
+export const customerCurrency = sql<string>`lower(coalesce(${customerContext.currency}, ${ownAccountCurrency}, 'usd'))`;
+
+/** An MRR sum counts these customers only: amounts are never added across currencies. */
+export const inAccountCurrency = sql`${customerCurrency} = lower(coalesce(${ownAccountCurrency}, 'usd'))`;
 
 /** Joins engagement_events through their step to the failed payment (and so its customer). The account is checked on both the event and the payment. */
 export function accountEngagementEvents<T extends SQLiteSelect>(

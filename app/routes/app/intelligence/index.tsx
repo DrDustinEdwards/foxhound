@@ -22,6 +22,7 @@ import {
   monthLabel,
   narrativeErrorMessage,
   newMrrMonthToDateCents,
+  otherCurrencySentence,
   planBreakdownRows,
   sampleEveryNth,
   shiftMonth,
@@ -44,6 +45,7 @@ import {
 } from "~/lib/intelligence/report-generate.server";
 import { getIntelligenceOverview, getReportsArchive } from "~/lib/intelligence/views.server";
 import {
+  countOtherCurrencySubscriptions,
   getHealthDistribution,
   getMrrSnapshotSeries,
   isMrrIncomplete,
@@ -64,18 +66,21 @@ export async function loader({ context }: Route.LoaderArgs) {
   const { auth, db, accountId } = accountScope(context);
 
   const nowMs = Date.now();
-  const [overview, healthDistribution, mrrSeries, archive, mrrIncomplete] = await Promise.all([
-    getIntelligenceOverview(db, accountId),
-    getHealthDistribution(db, accountId, nowMs),
-    getMrrSnapshotSeries(db, accountId, nowMs),
-    getReportsArchive(db, accountId),
-    isMrrIncomplete(db, accountId),
-  ]);
+  const [overview, healthDistribution, mrrSeries, archive, mrrIncomplete, otherCurrency] =
+    await Promise.all([
+      getIntelligenceOverview(db, accountId),
+      getHealthDistribution(db, accountId, nowMs),
+      getMrrSnapshotSeries(db, accountId, nowMs),
+      getReportsArchive(db, accountId),
+      isMrrIncomplete(db, accountId),
+      countOtherCurrencySubscriptions(db, accountId),
+    ]);
   return {
     overview,
     healthDistribution,
     mrrSeries,
     mrrIncomplete,
+    otherCurrency,
     reports: archive.map((r) => ({ month: monthKey(r.reportMonth), narrative: r.narrative })),
     currentMonth: monthKey(new Date(nowMs)),
     nowMs,
@@ -121,6 +126,7 @@ export default function IntelligenceDashboardPage({ loaderData }: Route.Componen
     healthDistribution,
     mrrSeries,
     mrrIncomplete,
+    otherCurrency,
     reports,
     currentMonth,
     nowMs,
@@ -145,6 +151,11 @@ export default function IntelligenceDashboardPage({ loaderData }: Route.Componen
       ) : (
         <div className="fh-intel-stack">
           {mrrIncomplete ? <p className="fh-small fh-quiet">{MRR_INCOMPLETE_SENTENCE}</p> : null}
+          {otherCurrency > 0 ? (
+            <p className="fh-small fh-quiet">
+              {otherCurrencySentence(otherCurrency, latest.currency)}
+            </p>
+          ) : null}
           <StatCards series={mrrSeries} latest={latest} nowMs={nowMs} />
           <MrrTrend series={mrrSeries} currency={latest.currency} />
           <NrrCard series={mrrSeries} />

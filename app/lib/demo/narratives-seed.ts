@@ -31,6 +31,7 @@ export function buildNarrativeSeed(input: {
       stripeCustomerId: c.stripeCustomerId,
       customerName: c.customerName ?? null,
       mrrContributionCents: c.mrrContributionCents ?? 0,
+      currency: "usd",
       score: c.healthScore!,
       factors: (c.healthFactors as HealthFactor[] | null | undefined) ?? [],
     }));
@@ -38,6 +39,7 @@ export function buildNarrativeSeed(input: {
     narrativeFactsFor({
       currency: "usd",
       mrrIncomplete: false,
+      otherCurrencySubscriptions: 0,
       // buildSnapshots sets every column.
       mrrLatest: rollUpByMonth(mrrSnapshots as readonly DailyMrrRow[]).at(-1) ?? null,
       scored,

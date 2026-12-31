@@ -1,4 +1,5 @@
 import { likeContains } from "@dustinedwards/site-runtime/d1";
+import type Stripe from "stripe";
 import { and, asc, desc, eq, gte, inArray, isNull, lt, max, or, sql } from "drizzle-orm";
 import {
   accounts,
@@ -10,7 +11,12 @@ import {
   type Db,
 } from "~/db";
 import { accountCurrencyOf } from "~/lib/money/totals";
-import { accountEngagementEvents, customerCurrency } from "./recommendations.server";
+import { ACTIVE_SUBSCRIPTION_STATUSES } from "./sync-narrow.server";
+import {
+  accountEngagementEvents,
+  customerCurrency,
+  inAccountCurrency,
+} from "./recommendations.server";
 import { FAILED_PAYMENT_STATUS_ACTIVE, HEALTH_SCORE_AT_RISK_THRESHOLD } from "~/lib/constants";
 import { WATCH_CEILING, type HealthScoreBand } from "./health-band";
 
@@ -42,7 +48,7 @@ interface CustomerDirectoryRow {
   scheduledChangeAt: Date | null;
 }
 
-/** The sync stores every customer's MRR in the account's currency (signals.ts), so a sum is in the account's, then USD. */
+/** What an MRR sum is in, over the customers inAccountCurrency keeps: the account's (the sync sets it), then USD. */
 export async function accountMoneyCurrency(db: Db, accountId: string): Promise<string> {
   const [row] = await db
     .select({ currency: accounts.currency })
@@ -50,6 +56,35 @@ export async function accountMoneyCurrency(db: Db, accountId: string): Promise<s
     .where(eq(accounts.id, accountId))
     .limit(1);
   return accountCurrencyOf(row?.currency);
+}
+
+/**
+ * The currency MRR is counted in, recorded on the account. Read from the newest subscriptions and not the Stripe account's
+ * default_currency, which the app's tokens cannot read (connected_account_read, not in stripe-app.json) and which a
+ * merchant need not sell in. The recorded one stands while any of them uses it, so a near-even mix does not flip nightly.
+ */
+export async function resolveAccountCurrency(
+  db: Db,
+  stripe: Stripe,
+  accountId: string,
+): Promise<string> {
+  const [[account], newest] = await Promise.all([
+    db.select({ currency: accounts.currency }).from(accounts).where(eq(accounts.id, accountId)),
+    stripe.subscriptions.list({ limit: 100 }),
+  ]);
+  const uses = new Map<string, number>();
+  for (const sub of newest.data) {
+    if (ACTIVE_SUBSCRIPTION_STATUSES.has(sub.status))
+      uses.set(sub.currency, (uses.get(sub.currency) ?? 0) + 1);
+  }
+  const stored = account?.currency?.toLowerCase();
+  if (uses.size === 0 || (stored && uses.has(stored))) return accountCurrencyOf(stored);
+  const [[currency]] = [...uses].sort(([, a], [, b]) => b - a);
+  await db
+    .update(accounts)
+    .set({ currency })
+    .where(and(eq(accounts.id, accountId), isNull(accounts.deletedAt)));
+  return currency;
 }
 
 export interface CustomerDirectoryResult {
@@ -99,7 +134,7 @@ export async function listCustomerDirectory(
     db
       .select({
         count: sql<number>`count(*)`,
-        mrrCents: sql<number>`coalesce(sum(${customerContext.mrrContributionCents}), 0)`,
+        mrrCents: sql<number>`coalesce(sum(case when ${inAccountCurrency} then ${customerContext.mrrContributionCents} end), 0)`,
       })
       .from(customerContext)
       .where(where),

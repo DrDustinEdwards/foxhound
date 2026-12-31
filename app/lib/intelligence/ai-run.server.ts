@@ -22,7 +22,7 @@ import {
 } from "./narrative";
 import { gradeDuePredictions } from "./predictions";
 import type { CustomerRecommendation } from "./recommend";
-import { recommendForAccount } from "./recommendations.server";
+import { customerCurrency, recommendForAccount } from "./recommendations.server";
 import { computeHealthScore, type HealthFactor } from "./risk";
 import { healthScoreInput, loadScoreExtras, scoreColumns } from "./score-inputs.server";
 import { accountMoneyCurrency } from "./directory.server";
@@ -38,6 +38,7 @@ interface ScoredCustomer {
   stripeCustomerId: string;
   customerName: string | null;
   mrrContributionCents: number;
+  currency: string;
   score: number;
   factors: HealthFactor[];
   recommendation: CustomerRecommendation;
@@ -55,6 +56,7 @@ async function scoreAccountCustomers(
         stripeCustomerId: customerContext.stripeCustomerId,
         customerName: customerContext.customerName,
         mrrContributionCents: customerContext.mrrContributionCents,
+        currency: customerCurrency,
         ...scoreColumns,
       })
       .from(customerContext)
@@ -82,6 +84,7 @@ async function scoreAccountCustomers(
       stripeCustomerId: row.stripeCustomerId,
       customerName: row.customerName,
       mrrContributionCents: row.mrrContributionCents ?? 0,
+      currency: row.currency,
       score,
       factors,
       recommendation: recommendations.get(row.stripeCustomerId)!,
@@ -164,7 +167,13 @@ export async function runIntelligenceAiForAccount(
   const mrr = await getMrrAnalytics(db, accountId, nowMs);
 
   const result = writeIntelligenceNarrative(
-    narrativeFactsFor({ currency, mrrIncomplete: mrr.incomplete, mrrLatest: mrr.latest, scored }),
+    narrativeFactsFor({
+      currency,
+      mrrIncomplete: mrr.incomplete,
+      otherCurrencySubscriptions: mrr.otherCurrencySubscriptions,
+      mrrLatest: mrr.latest,
+      scored,
+    }),
   );
   await writeNarrativeReport(db, { accountId, now, result, scored });
 
