@@ -65,7 +65,7 @@ The same zip. The listing text, permissions and privacy answers above apply. The
 Not submitted. It needs a Mozilla account for Foxing LLC, and signing in to submit needs two-step authentication.
 
 - **File:** zip the contents of `extension/dist-firefox` after `npm run build:extension -- --firefox`. It takes the same `version` rule.
-- **Source code:** Mozilla asks for it, because the build is bundled. Upload `git archive --format=zip HEAD`, and paste the build steps: "Node (the version in .nvmrc) and npm on Linux or macOS. Run `npm ci`, then `npm run build:extension -- --firefox`. The result is in extension/dist-firefox."
+- **Source code:** Mozilla asks for it, because the build is bundled. Upload `git archive --format=zip HEAD`, and paste the build steps: "Node (the version in .nvmrc) and npm on Linux or macOS. Run `npm ci --allow-git=all` (six of our own packages come from our public GitHub repositories), then `npm run build:extension -- --firefox`. The result is in extension/dist-firefox."
 - **Name, summary, description, and privacy policy:** as above.
 - **Categories:** Other. **Website:** `https://foxhoundapp.com/?via=firefox-store`. **Support email:** support@foxhoundapp.com.
 - **Data in the install prompt:** website content, browsing activity, and personal communications: the pictures a merchant adds to a dispute in Foxhound, the addresses of those pages, and the emails and chats in them.
