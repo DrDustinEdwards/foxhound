@@ -23,7 +23,7 @@ const { createIntegrationKey } = await import("~/lib/integrations/keys.server");
 const APP = "https://1.apps.zdusercontent.test/";
 const SDK = `window.ZAFClient = { init: () => ({
   on: (name, run) => (window.changed = run),
-  invoke: () => {},
+  invoke: (_name, size) => (window.asked = size.height),
   get: async () => ({ "ticket.requester": { email: window.requester } }),
   request: async (options) => {
     const { status, body } = await window.proxy(options.url, options.headers.Authorization, options.secure);
@@ -93,6 +93,13 @@ it("shows the requester's payments with a link to each, and follows a change of 
   expect(await card().locator("img").getAttribute("src")).toContain("/line/soft/PFailed-r4h");
   expect(await card().innerText()).toContain("Next: card retry");
   expect(await card().locator("a").getAttribute("href")).toMatch(/^https:\/\//);
+  // A narrower panel wraps the words, and the frame has to follow.
+  await page.setViewportSize({ width: 160, height: 600 });
+  await expect
+    .poll(() =>
+      page.evaluate(`window.asked === document.getElementById("card").offsetHeight + "px"`),
+    )
+    .toBe(true);
   await page.evaluate(`window.requester = "new@example.com"; window.changed()`);
   await expect.poll(() => card().innerText()).toContain("No failed payment");
   await page.evaluate(`window.requester = null; window.changed()`);
