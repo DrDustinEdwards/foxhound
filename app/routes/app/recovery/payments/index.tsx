@@ -1,3 +1,4 @@
+import { formatCount } from "@drdustinedwards/site-helpers/text";
 import { formatDate } from "capsomer/behavior/time";
 import { pageEnvelope, statusText } from "capsomer/behavior/pagination";
 import { useState } from "react";
@@ -131,7 +132,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
     };
   });
 
-  const pillCounts = tallyStatusCounts(summaryRows.map((r) => r.status));
+  const pillCounts = tallyStatusCounts(summaryRows);
   const globalRecoveryRatePct =
     globalCounts.all > 0 ? percent(globalCounts.recovered, globalCounts.all) : null;
 
@@ -194,7 +195,11 @@ export default function RecoveryPayments({ loaderData, actionData }: Route.Compo
   }));
   const rows = result.payments;
   const shown = pageEnvelope(result.page, result.pageSize, result.totalCount);
-  const showing = statusText(shown.page, shown.perPage, shown.total, "payments");
+  // "All" reads a capped number of rows, so say when that is not all of them.
+  const showing =
+    result.pageSize === "all" && rows.length < result.totalCount
+      ? `Showing the first ${formatCount(rows.length)} of ${formatCount(result.totalCount)} payments. Narrow the filters to see or export the rest.`
+      : statusText(shown.page, shown.perPage, shown.total, "payments");
 
   // When a response lands, the selection becomes exactly the failed ids until edited. Dismissal and confirmation are tagged with their response, so each new one starts fresh with no effect.
   const navigation = useNavigation();

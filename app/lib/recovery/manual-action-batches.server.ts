@@ -2,9 +2,9 @@
 // (manual-actions.server.ts): note, resend, mark recovered and stop recovery.
 // Pure builders; the dispatcher commits each through the money-write DO.
 
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql, gte, lt } from "drizzle-orm";
 import type { MoneyWriteBatch } from "~/db/money-write";
-import { type Db, failedPayments, recoverySteps } from "~/db";
+import { type Db, failedPayments, recoverySteps, moneyWriteKeys } from "~/db";
 import {
   FAILED_PAYMENT_STATUS_ACTIVE,
   FAILED_PAYMENT_STATUS_CANCELLED,
@@ -21,7 +21,18 @@ export interface SaveNoteInput {
 }
 
 export function buildSaveNoteBatch(db: Db, input: SaveNoteInput): MoneyWriteBatch {
+  // A note's key is new on every save and never replayed, so it is not kept: saving a note twice is harmless.
+  const ownKeys = `manual:note:${input.failedPaymentId}:`;
   return [
+    db
+      .delete(moneyWriteKeys)
+      .where(
+        and(
+          eq(moneyWriteKeys.scope, input.accountId),
+          gte(moneyWriteKeys.key, ownKeys),
+          lt(moneyWriteKeys.key, `${ownKeys}\uffff`),
+        ),
+      ),
     db
       .update(failedPayments)
       .set({ notes: input.note || null })

@@ -58,6 +58,27 @@ describe("listExecutedEmailSteps", () => {
   });
 });
 
+describe("the sequences page's rows", () => {
+  it("carry one stored body per card, the newest step's", async () => {
+    const db = await seededDb();
+    await db.update(recoverySteps).set({ aiSubject: "S", aiBodyHtml: "<p>B</p>" });
+    const rows = await listExecutedRecoverySteps(db, DEMO_ACCOUNT_ID);
+    const cards = new Map<string, typeof rows>();
+    for (const row of rows) {
+      const key = `${row.declineCategory} ${row.stepType}`;
+      cards.set(key, [...(cards.get(key) ?? []), row]);
+    }
+    expect(rows.length).toBeGreaterThan(cards.size);
+    for (const card of cards.values()) {
+      const withBody = card.filter((r) => r.aiBodyHtml !== null);
+      expect(withBody).toHaveLength(1);
+      expect(withBody[0].executedAt.getTime()).toBe(
+        Math.max(...card.map((r) => r.executedAt.getTime())),
+      );
+    }
+  });
+});
+
 describe("the click rates count human clicks only", () => {
   it("a click marked suspect reads as no click, in the dashboard's and the sequences page's rows", async () => {
     const db = await seededDb();

@@ -7,7 +7,7 @@ import { countStepsForFailedPayments } from "~/lib/recovery/step-queries.server"
 
 import type { Route } from "./+types/export";
 
-// Re-runs the list's own filters, sort and page, server side and scoped to the account. A page size of "All" exports every match.
+// Re-runs the list's own filters, sort and page, server side and scoped to the account. A page size of "All" exports what the list shows, up to its cap.
 
 export async function loader({ context, request }: Route.LoaderArgs) {
   const { db, accountId } = accountScope(context);

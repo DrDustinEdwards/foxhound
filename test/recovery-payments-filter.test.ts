@@ -121,6 +121,6 @@ describe("listPaymentSummaryRows", () => {
     });
     const all = await listAll(db);
     const manualCount = all.filter((p) => p.declineCategory === "expired").length;
-    expect(rows).toHaveLength(manualCount);
+    expect(rows.reduce((total, r) => total + r.n, 0)).toBe(manualCount);
   });
 });
