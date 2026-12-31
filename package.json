@@ -35,7 +35,7 @@
     "@drdustinedwards/site-helpers": "github:DrDustinEdwards/prelum#v1.2.3",
     "@dustinedwards/d1-dump": "github:DrDustinEdwards/d1-dump#v1.2.0",
     "@dustinedwards/site-api": "github:DrDustinEdwards/site-api#v1.1.2",
-    "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v1.6.2",
+    "@dustinedwards/site-runtime": "github:DrDustinEdwards/site-runtime#v1.7.0",
     "@modelcontextprotocol/server": "2.5.0",
     "aws4fetch": "1.0.20",
     "better-auth": "1.7.32",
