@@ -18,10 +18,9 @@ import "capsomer/table.css";
 import { DemoForm } from "~/lib/demo/use-demo-guard";
 import { NewApiKey } from "~/components/new-api-key";
 import type { Db } from "~/db";
-import { isOwner } from "~/lib/auth";
-import { isCanceled } from "~/lib/auth/account";
-import { CANCELED_ACCOUNT } from "~/lib/integrations/tool-names";
+import { isCanceled, isOwner } from "~/lib/auth";
 import { accountPost, accountScope } from "~/lib/auth/context";
+import { CANCELED_ACCOUNT } from "~/lib/integrations/tool-names";
 import {
   createAccountApiKey,
   listAccountApiKeys,
@@ -362,10 +361,7 @@ function CallLogPanel({ log }: { log: Exclude<CallLog, { state: "owner-only" }> 
               {log.calls.map((call) => (
                 <tr key={call.id}>
                   <th scope="row">
-                    {formatDate(new Date(call.createdAt), {
-                      style: "medium",
-                      time: true,
-                    }) ?? ""}
+                    {formatDate(new Date(call.createdAt), { style: "medium", time: true }) ?? ""}
                   </th>
                   <td data-label="Tool" className="fh-mono">
                     {call.tool}

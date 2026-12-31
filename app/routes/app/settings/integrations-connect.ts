@@ -1,8 +1,7 @@
 import { data, redirect } from "react-router";
 
 import { appOrigin } from "~/lib/app-origin";
-import { isOwner } from "~/lib/auth";
-import { isCanceled } from "~/lib/auth/account";
+import { isCanceled, isOwner } from "~/lib/auth";
 import { accountScope } from "~/lib/auth/context";
 import {
   authorizeAddress,

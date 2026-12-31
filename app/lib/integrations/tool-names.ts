@@ -23,10 +23,7 @@ export const OUTCOMES: Record<string, (tool: string) => string> = {
   closed: () => CANCELED_ACCOUNT,
 };
 
-export const KIND_LABELS: Record<string, string> = {
-  webhook: "Webhook",
-  ...TOOL_NAMES,
-};
+export const KIND_LABELS: Record<string, string> = { webhook: "Webhook", ...TOOL_NAMES };
 
 /** For a tool that would not let Foxhound remove itself. */
 export const removedHere = (kind: string) =>

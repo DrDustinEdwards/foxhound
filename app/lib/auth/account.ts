@@ -268,11 +268,7 @@ export async function removeMember(
   memberId: string,
 ): Promise<RemoveMemberResult> {
   const rows = await db
-    .select({
-      id: accountMembers.id,
-      role: accountMembers.role,
-      userId: accountMembers.userId,
-    })
+    .select({ id: accountMembers.id, role: accountMembers.role, userId: accountMembers.userId })
     .from(accountMembers)
     .where(and(eq(accountMembers.id, memberId), eq(accountMembers.accountId, accountId)))
     .limit(1);

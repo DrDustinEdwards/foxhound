@@ -81,25 +81,15 @@ describe("the owner", () => {
     const data = await load();
     expect(JSON.stringify(data)).not.toContain(made.secret);
     expect(JSON.stringify(data)).not.toContain("secret-path");
-    const html = render(data, {
-      action: "add_webhook",
-      ok: true,
-      secret: made.secret,
-    });
+    const html = render(data, { action: "add_webhook", ok: true, secret: made.secret });
     expect(html.split(made.secret!).length - 1).toBe(1);
     expect(html).toContain("hooks.example.com");
     expect(html).toContain("Payment failed");
   });
 
   it("is told when the address or the events will not do", async () => {
-    expect(await add("http://example.com")).toMatchObject({
-      status: 400,
-      ok: false,
-    });
-    expect(await add("https://example.com", [])).toMatchObject({
-      status: 400,
-      ok: false,
-    });
+    expect(await add("http://example.com")).toMatchObject({ status: 400, ok: false });
+    expect(await add("https://example.com", [])).toMatchObject({ status: 400, ok: false });
     const data = await load();
     const html = render(data, { action: "add_webhook", ok: false, error: "Nope." }, "?new=webhook");
     expect(html).toContain("Nope.");
@@ -117,9 +107,7 @@ describe("the owner", () => {
         ["id", "int_1"],
       ]),
     ).toMatchObject({ ok: true });
-    expect(JSON.parse(String(fetched.mock.calls[0]![1].body))).toMatchObject({
-      type: "test",
-    });
+    expect(JSON.parse(String(fetched.mock.calls[0]![1].body))).toMatchObject({ type: "test" });
     fetched.mockResolvedValueOnce(new Response(null, { status: 403 }));
     expect(
       await post([
@@ -156,9 +144,7 @@ it("a canceled account gets no key and no webhook, since neither would work", as
   expect(key).toMatchObject({ status: 409, ok: false });
   expect(key.secret).toBeUndefined();
   expect((await add("https://example.com")).status).toBe(409);
-  expect(sqlite.prepare("SELECT count(*) AS n FROM api_keys").get()).toEqual({
-    n: 0,
-  });
+  expect(sqlite.prepare("SELECT count(*) AS n FROM api_keys").get()).toEqual({ n: 0 });
 });
 
 it("a member who is not the owner reads and changes nothing", async () => {
