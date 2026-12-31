@@ -278,7 +278,8 @@ export function HomeDisputes() {
             <p className="fh-copy fh-relaxed fh-text">
               The disputed charge of $129.00 for the Pro plan was made on November 14, 2026. The
               customer made 3 earlier successful payments. They total $387.00. The subscription is
-              active and started on August 14, 2026. The card security code check passed. 3D Secure authentication succeeded.
+              active and started on August 14, 2026. The card security code check passed. 3D Secure
+              authentication succeeded.
             </p>
           </StripePanel>
           <ul role="list" className="fh-home-how-steps">
