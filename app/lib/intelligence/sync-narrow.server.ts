@@ -20,6 +20,8 @@ interface NarrowSubscriptionItem {
   discounts: RawDiscount[];
 }
 
+export const ACTIVE_SUBSCRIPTION_STATUSES = new Set(["active", "trialing", "past_due"]);
+
 /** Cut down as each page arrives, so expanded subscriptions are never held whole (the Worker's 128 MB). */
 interface NarrowSubscription {
   status: Stripe.Subscription.Status;

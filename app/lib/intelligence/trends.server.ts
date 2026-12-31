@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, isNotNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, isNotNull, not, sql } from "drizzle-orm";
 import {
   accounts,
   customerContext,
@@ -9,11 +9,13 @@ import {
 } from "~/db";
 import { DAY_MS, HEALTH_SCORE_AT_RISK_THRESHOLD } from "~/lib/constants";
 import { dayKey } from "@dustinedwards/site-runtime/time";
+import { inLatestCurrency } from "./mrr";
 import type { ChurnRatePointLike } from "./churn";
 import { sampleEveryNth, type HealthDay } from "./dashboard";
 import { healthScoreBand, WATCH_CEILING, type HealthScoreBand } from "./health-band";
 import { accountProcessingEligibleCondition } from "~/lib/cron/due-steps";
 import { accountMoneyCurrency, healthBandCondition } from "./directory.server";
+import { inAccountCurrency } from "./recommendations.server";
 
 /** Every daily snapshot; the NRR card samples it and the movement card sums it by week. */
 const MRR_CHART_DAYS = 90;
@@ -58,7 +60,7 @@ export async function getMrrSnapshotSeries(
     .where(and(eq(mrrSnapshots.accountId, accountId), gte(mrrSnapshots.snapshotDate, cutoff)))
     .orderBy(asc(mrrSnapshots.snapshotDate));
 
-  return rows.map((r) => ({
+  return inLatestCurrency(rows).map((r) => ({
     at: r.snapshotDate,
     totalMrrCents: r.totalMrrCents,
     activeCustomersCount: r.activeCustomersCount,
@@ -84,6 +86,17 @@ export async function isMrrIncomplete(db: Db, accountId: string): Promise<boolea
     .innerJoin(accounts, eq(accounts.id, customerContext.accountId))
     .where(and(eq(customerContext.accountId, accountId), accountProcessingEligibleCondition()));
   return Boolean(row?.incomplete);
+}
+
+/** Live subscriptions that no MRR figure counts, being in another currency than the account's. */
+export async function countOtherCurrencySubscriptions(db: Db, accountId: string): Promise<number> {
+  const [row] = await db
+    .select({
+      count: sql<number>`coalesce(sum(${customerContext.activeSubscriptionsCount}), 0)`,
+    })
+    .from(customerContext)
+    .where(and(eq(customerContext.accountId, accountId), not(inAccountCurrency)));
+  return Number(row?.count ?? 0);
 }
 
 const HEALTH_DISTRIBUTION_DAYS = 90;
@@ -178,10 +191,14 @@ async function getPredictionOutcomes(db: Db, accountId: string): Promise<Predict
   return rows.map((r) => ({ band: r.band, graded: Number(r.graded), churned: Number(r.churned) }));
 }
 
-/** Customers who pay today, as the dashboard counts active: a canceled one keeps a score with no MRR to lose and
+/** Customers who pay today in the account's currency, as the dashboard counts active: a canceled one keeps a score with no MRR to lose and
  *  would make the bands exceed the active count. */
 const payingCustomer = (accountId: string) =>
-  and(eq(customerContext.accountId, accountId), gt(customerContext.mrrContributionCents, 0));
+  and(
+    eq(customerContext.accountId, accountId),
+    gt(customerContext.mrrContributionCents, 0),
+    inAccountCurrency,
+  );
 
 async function getChurnBands(db: Db, accountId: string): Promise<ChurnBand[]> {
   const bands: HealthScoreBand[] = ["at_risk", "watch", "healthy"];

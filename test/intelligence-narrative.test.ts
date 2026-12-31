@@ -10,6 +10,7 @@ import {
 const EMPTY_FACTS: NarrativeFacts = {
   currency: "usd",
   mrrIncomplete: false,
+  otherCurrencySubscriptions: 0,
   totalMrrCents: 0,
   newMrrCents: 0,
   expansionMrrCents: 0,
@@ -75,11 +76,13 @@ describe("narrativeFactsFor", () => {
       customerName: id,
       score,
       mrrContributionCents,
+      currency: "usd",
       factors: [],
     });
     const facts = narrativeFactsFor({
       currency: "usd",
       mrrIncomplete: false,
+      otherCurrencySubscriptions: 0,
       mrrLatest: null,
       scored: [customer("paying", 20, 5000), customer("canceled", 10, 0)],
     });

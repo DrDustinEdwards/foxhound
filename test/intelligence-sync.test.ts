@@ -13,6 +13,8 @@ const harness = vi.hoisted(() => ({
   db: null as unknown,
   /** Customer id to the prices of its active subscription. */
   customers: new Map<string, unknown[]>(),
+  /** Customer id to what it pays in, when not dollars. */
+  currencies: new Map<string, string>(),
   onCustomer: (_id: string) => {},
 }));
 
@@ -34,18 +36,22 @@ vi.mock("~/lib/stripe/connection-client", async (orig) => {
         },
       },
       subscriptions: {
-        list: ({ customer }: { customer: string }) =>
-          list(
-            harness.customers.get(customer)!.map((price) => ({
-              status: "active",
-              created: 1_700_000_000,
-              currency: "usd",
-              cancel_at: null,
-              discounts: [],
-              schedule: null,
-              items: { data: [{ price, quantity: 15, discounts: [] }] },
-            })),
-          ),
+        list: ({ customer }: { customer?: string }) => {
+          const data = [...harness.customers]
+            .filter(([id]) => !customer || id === customer)
+            .flatMap(([id, prices]) =>
+              prices.map((price) => ({
+                status: "active",
+                created: 1_700_000_000,
+                currency: harness.currencies.get(id) ?? "usd",
+                cancel_at: null,
+                discounts: [],
+                schedule: null,
+                items: { data: [{ price, quantity: 15, discounts: [] }] },
+              })),
+            );
+          return Object.assign(list(data), { data });
+        },
       },
       invoices: { list: () => list([]) },
       charges: { list: () => list([]) },
@@ -68,6 +74,11 @@ vi.mock("~/lib/stripe/connection-client", async (orig) => {
 
 const { runIntelligenceSyncForAllAccounts } = await import("~/lib/intelligence/sync.server");
 const { getMrrAnalytics } = await import("~/lib/dashboard/stats.server");
+const { listCustomerDirectory } = await import("~/lib/intelligence/directory.server");
+const { getIntelligenceOverview } = await import("~/lib/intelligence/views.server");
+const { runIntelligenceAiForAccount } = await import("~/lib/intelligence/ai-run.server");
+const { countOtherCurrencySubscriptions, getChurnView, getMrrSnapshotSeries } =
+  await import("~/lib/intelligence/trends.server");
 const { tieredCents } = await import("~/lib/intelligence/subscription-terms");
 const schema = await import("~/db/schema");
 
@@ -91,6 +102,7 @@ beforeEach(() => {
     ["cus_a", [price("100")]],
     ["cus_b", [price("200")]],
   ]);
+  harness.currencies = new Map();
   harness.onCustomer = () => {};
   addAccount(made.sqlite, { id: "acct_1" });
   addConnection(made.sqlite, { accountId: "acct_1" });
@@ -140,6 +152,90 @@ describe("the nightly sync's MRR movements", () => {
       netRevenueRetentionBps: 3333,
       currency: "usd",
     });
+  });
+});
+
+describe("subscriptions in more than one currency", () => {
+  const account = async () => (await db.select().from(schema.accounts))[0];
+
+  it("counts MRR in the currency most subscriptions use, and says how many others it left out", async () => {
+    harness.customers.set("cus_c", [price("300")]);
+    harness.currencies = new Map([
+      ["cus_a", "eur"],
+      ["cus_b", "eur"],
+    ]);
+    await run(NIGHT);
+    expect(await account()).toMatchObject({ currency: "eur", mrrEstimateCents: 4500 });
+    expect(await snapshots()).toMatchObject([
+      { currency: "eur", totalMrrCents: 4500, activeCustomersCount: 2 },
+    ]);
+    const customers = await listCustomerDirectory(db, "acct_1", {
+      search: null,
+      tier: null,
+      healthBand: null,
+      sort: "mrr_desc",
+      page: 1,
+    });
+    expect(customers).toMatchObject({ currency: "eur", totalMrrCents: 4500, totalCount: 3 });
+    expect(customers.customers[0]).toMatchObject({ currency: "usd", mrrContributionCents: 4500 });
+
+    await db.update(schema.customerContext).set({ healthScore: 10 });
+    expect(await getChurnView(db, "acct_1", NIGHT)).toMatchObject({
+      scoredMrrCents: 4500,
+      scoredCustomerCount: 2,
+    });
+    expect(await getIntelligenceOverview(db, "acct_1")).toMatchObject({
+      mrrAtRiskCents: 4500,
+      atRiskCustomerCount: 2,
+    });
+
+    await runIntelligenceAiForAccount({} as Env, "acct_1", NIGHT);
+    const [report] = await db.select().from(schema.intelligenceReports);
+    expect(report.narrative).toContain(
+      "Total MRR is \u20ac45.00. No MRR has moved this month. MRR counts EUR subscriptions only: 1 subscription in other currencies is left out.",
+    );
+  });
+
+  it("keeps the recorded currency while a subscription uses it, and churns no one it leaves out", async () => {
+    await run(NIGHT);
+    // As a night before this rule stored them: no currency, the euros counted as dollars.
+    await db.update(schema.customerContext).set({ currency: null });
+    await db.update(schema.accounts).set({ currency: "usd" });
+    harness.customers.set("cus_c", [price("10")]);
+    harness.currencies = new Map([
+      ["cus_b", "eur"],
+      ["cus_c", "eur"],
+    ]);
+    await run(NIGHT + DAY_MS);
+    expect((await account()).currency).toBe("usd");
+    expect((await snapshots())[1]).toMatchObject({
+      currency: "usd",
+      totalMrrCents: 1500,
+      newMrrCents: 0,
+      churnMrrCents: 0,
+      churnedCustomersCount: 0,
+    });
+    expect(await countOtherCurrencySubscriptions(db, "acct_1")).toBe(2);
+  });
+
+  it("starts the history again when the currency changes, rather than comparing across it", async () => {
+    await run(NIGHT);
+    harness.currencies = new Map([
+      ["cus_a", "jpy"],
+      ["cus_b", "jpy"],
+    ]);
+    harness.customers.set("cus_a", [price("5000")]);
+    await run(NIGHT + DAY_MS);
+    const { trend, latest } = await getMrrAnalytics(db, "acct_1", NIGHT + DAY_MS);
+    expect(trend).toHaveLength(1);
+    expect(latest).toMatchObject({
+      currency: "jpy",
+      totalMrrCents: 78000,
+      expansionMrrCents: 0,
+      netRevenueRetentionBps: null,
+    });
+    const series = await getMrrSnapshotSeries(db, "acct_1", NIGHT + DAY_MS);
+    expect(series.map((s) => s.currency)).toEqual(["jpy"]);
   });
 });
 

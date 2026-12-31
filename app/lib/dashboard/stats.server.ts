@@ -7,8 +7,8 @@ import type { Db } from "~/db";
 import { failedPayments, mrrSnapshots, recoveredPayments } from "~/db";
 import { recoveryFeeCents, unrefundedCents } from "~/lib/billing/fees";
 import { DAY_MS } from "~/lib/constants";
-import { rollUpByMonth } from "~/lib/intelligence/mrr";
-import { isMrrIncomplete } from "~/lib/intelligence/trends.server";
+import { inLatestCurrency, rollUpByMonth } from "~/lib/intelligence/mrr";
+import { countOtherCurrencySubscriptions, isMrrIncomplete } from "~/lib/intelligence/trends.server";
 import { percent } from "capsomer/behavior/meter";
 
 // Account-scoped, read-only. "Fee owed" reuses the billing run's billable predicate and fee function, never re-derives them.
@@ -80,6 +80,8 @@ export interface MrrAnalytics {
   /** One per month, oldest first. */
   trend: MrrSnapshotRow[];
   incomplete: boolean;
+  /** Live subscriptions in another currency, which these figures leave out. */
+  otherCurrencySubscriptions: number;
 }
 
 const MRR_TREND_MONTHS = 12;
@@ -94,7 +96,7 @@ export async function getMrrAnalytics(
   const from = new Date(
     Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (MRR_TREND_MONTHS - 1), 1),
   );
-  const [rows, incomplete] = await Promise.all([
+  const [rows, incomplete, otherCurrencySubscriptions] = await Promise.all([
     db
       .select()
       .from(mrrSnapshots)
@@ -106,8 +108,14 @@ export async function getMrrAnalytics(
       )
       .orderBy(asc(mrrSnapshots.snapshotDate)),
     isMrrIncomplete(db, accountId),
+    countOtherCurrencySubscriptions(db, accountId),
   ]);
 
-  const months = rollUpByMonth(rows).filter((m) => m.snapshotDate >= from);
-  return { latest: months[months.length - 1] ?? null, trend: months, incomplete };
+  const months = rollUpByMonth(inLatestCurrency(rows)).filter((m) => m.snapshotDate >= from);
+  return {
+    latest: months[months.length - 1] ?? null,
+    trend: months,
+    incomplete,
+    otherCurrencySubscriptions,
+  };
 }

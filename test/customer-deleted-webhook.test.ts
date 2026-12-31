@@ -307,6 +307,7 @@ describe("customer.deleted", () => {
         customerSince: PAST,
         now: NOW,
         fields: {} as never,
+        currency: null,
         scheduledChange: null,
       });
     await db.batch([

@@ -25,7 +25,6 @@ import {
   type InvoicePaymentObservation,
   type RawBillingLineObservation,
 } from "./signals";
-import { accountMoneyCurrency } from "./directory.server";
 import {
   addToSameDay,
   buildMrrSnapshotFields,
@@ -44,7 +43,8 @@ import { chunked } from "@dustinedwards/site-runtime/d1";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 import { stripeMs } from "~/lib/stripe/time";
 import { cached, resolveDiscounts, type StripeObjectCaches } from "./sync-stripe-cache.server";
-import { narrowSubscriptionForSync } from "./sync-narrow.server";
+import { resolveAccountCurrency } from "./directory.server";
+import { ACTIVE_SUBSCRIPTION_STATUSES, narrowSubscriptionForSync } from "./sync-narrow.server";
 import {
   accountDeleted,
   buildCustomerContextUpsert,
@@ -55,8 +55,6 @@ import {
 // The live Stripe and D1 seam: one enumeration per account per run feeds customer_context and mrr_snapshots, so
 // Stripe is read once. These writes are operational, not money, so no money Durable Object.
 
-const ACTIVE_SUBSCRIPTION_STATUSES = new Set(["active", "trialing", "past_due"]);
-
 interface CustomerStripeSnapshot {
   activeSubscriptions: ActiveSubscriptionSnapshot[];
   billingHistory: RawBillingLineObservation[];
@@ -64,6 +62,9 @@ interface CustomerStripeSnapshot {
   refundCount: number;
   disputeCount: number;
   churnReason: ChurnReason;
+  /** What every live subscription bills in, null with none: a customer "can't have two active subscriptions in different
+   *  currencies" (docs.stripe.com/billing/customer). */
+  currency: string | null;
   /** The earliest planned change or cancellation across the customer's live subscriptions; null when none. */
   scheduledChange: ScheduledChange | null;
 }
@@ -79,6 +80,7 @@ async function fetchCustomerStripeSnapshot(
   // Simultaneous lines are pushed on purpose; buildCustomerContextFields collapses them.
   const billingHistory: RawBillingLineObservation[] = [];
   let churnReason: ChurnReason = null;
+  let currency: string | null = null;
   const scheduled: (ScheduledChange | null)[] = [];
 
   // Discounts and the schedule are expanded so MRR is after coupons, within Stripe's four-level limit.
@@ -158,6 +160,7 @@ async function fetchCustomerStripeSnapshot(
     });
     if (sub.churnReason) churnReason = sub.churnReason;
     if (active) {
+      currency = sub.currency;
       if (sub.schedule) scheduled.push(nextScheduledChange(sub.schedule, nowMs));
       if (sub.cancelAtMs !== null && sub.cancelAtMs > nowMs)
         scheduled.push({ kind: "cancel", atMs: sub.cancelAtMs });
@@ -213,6 +216,7 @@ async function fetchCustomerStripeSnapshot(
     refundCount,
     disputeCount,
     churnReason,
+    currency,
     scheduledChange: earliestScheduledChange(scheduled),
   };
 }
@@ -260,9 +264,8 @@ async function runIntelligenceSyncForAccount(
     return noSyncResult(accountId);
   }
 
-  const currency = await accountMoneyCurrency(db, accountId);
-
   const stripe = await reachConnection(env, connection);
+  const currency = await resolveAccountCurrency(db, stripe, accountId);
 
   const [priorSnapshotRows, priorContextRows, history] = await Promise.all([
     db
@@ -275,15 +278,21 @@ async function runIntelligenceSyncForAccount(
       .select({
         stripeCustomerId: customerContext.stripeCustomerId,
         mrrContributionCents: customerContext.mrrContributionCents,
+        currency: customerContext.currency,
       })
       .from(customerContext)
       .where(eq(customerContext.accountId, accountId)),
     fetchFoxhoundHistoryByCustomer(db, accountId),
   ]);
-  const priorSnapshot = priorSnapshotRows[0];
+  // One in another currency is not comparable: this run starts the account again.
+  const priorSnapshot = priorSnapshotRows.find((s) => s.currency === currency);
   const hasPriorSnapshot = priorSnapshot !== undefined;
   const priorByCustomer = hasPriorSnapshot
-    ? new Map(priorContextRows.map((r) => [r.stripeCustomerId, r.mrrContributionCents ?? 0]))
+    ? new Map(
+        priorContextRows
+          .filter((r) => (r.currency ?? currency) === currency)
+          .map((r) => [r.stripeCustomerId, r.mrrContributionCents ?? 0]),
+      )
     : null;
 
   const now = new Date(nowMs);
@@ -322,13 +331,18 @@ async function runIntelligenceSyncForAccount(
       engagementRows: history.engagement.get(customer.id) ?? [],
     });
 
-    currentPoints.push({
-      stripeCustomerId: customer.id,
-      mrrCents: fields.mrrContributionCents,
-      planName: fields.currentPlanName,
-      cohortKey: monthKey(new Date(customerSinceMs)),
-      churnReason: snapshot.churnReason,
-    });
+    if ((snapshot.currency ?? currency) === currency) {
+      currentPoints.push({
+        stripeCustomerId: customer.id,
+        mrrCents: fields.mrrContributionCents,
+        planName: fields.currentPlanName,
+        cohortKey: monthKey(new Date(customerSinceMs)),
+        churnReason: snapshot.churnReason,
+      });
+    } else {
+      // Left out of MRR, not churned from it.
+      priorByCustomer?.delete(customer.id);
+    }
 
     upserts.push(
       buildCustomerContextUpsert(db, {
@@ -339,6 +353,7 @@ async function runIntelligenceSyncForAccount(
         customerSince: new Date(customerSinceMs),
         now,
         fields,
+        currency: snapshot.currency,
         scheduledChange: snapshot.scheduledChange,
       }),
     );
@@ -357,7 +372,7 @@ async function runIntelligenceSyncForAccount(
   if (truncated) {
     return {
       accountId,
-      customersProcessed: currentPoints.length,
+      customersProcessed: upserts.length,
       snapshotWritten: false,
       truncated,
       error: null,
@@ -430,7 +445,7 @@ async function runIntelligenceSyncForAccount(
 
   return {
     accountId,
-    customersProcessed: currentPoints.length,
+    customersProcessed: upserts.length,
     snapshotWritten: true,
     truncated,
     error: null,

@@ -240,7 +240,7 @@ export interface CustomerContextFields {
   engagementSignals: EngagementSignals;
 }
 
-/** Leaves the score and ai* columns to the AI half, and currentPlanTier, currency and ltvCents NULL: no source
+/** Leaves the score and ai* columns to the AI half, and currentPlanTier and ltvCents NULL: no source
  *  exists, so unknown beats a guess. */
 export function buildCustomerContextFields(input: CustomerContextInput): CustomerContextFields {
   const { mrrContributionCents, activeSubscriptionsCount, currentPlanName } =

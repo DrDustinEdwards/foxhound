@@ -1,5 +1,6 @@
 import { describeSeries } from "capsomer/behavior/chart-frame";
 import { formatDate } from "capsomer/behavior/time";
+import { plural } from "@drdustinedwards/site-helpers/text";
 import { DAY_MS } from "~/lib/constants";
 import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
 import { monthKey } from "@dustinedwards/site-runtime/time";
@@ -22,6 +23,13 @@ export const FIRST_SNAPSHOT_SENTENCE = "The first snapshot runs tonight. Check b
 /** Shown wherever MRR is, when the latest nightly run did not reach every customer (trends.server.ts isMrrIncomplete). */
 export const MRR_INCOMPLETE_SENTENCE =
   "The last nightly update could not read every Stripe customer on this account, so total MRR is not up to date. Health scores cover only the customers it read.";
+
+/** Shown wherever MRR is; null when nothing is left out. */
+export function otherCurrencySentence(subscriptions: number, currency: string): string | null {
+  if (subscriptions === 0) return null;
+  const left = `${plural(subscriptions, "subscription")} in other currencies ${subscriptions === 1 ? "is" : "are"}`;
+  return `MRR counts ${currency.toUpperCase()} subscriptions only: ${left} left out.`;
+}
 
 /** Every `stride`th item plus the last, keeping the newest day. */
 export function sampleEveryNth<T>(items: readonly T[], stride = 7): T[] {

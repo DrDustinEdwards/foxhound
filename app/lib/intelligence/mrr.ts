@@ -287,6 +287,11 @@ export function addToSameDay<T extends DailyMrrRow>(earlier: DailyMrrRow, later:
   return { ...later, ...day };
 }
 
+/** Drops the days before the account's currency last changed, so no chart or sum crosses currencies. */
+export function inLatestCurrency<T extends { currency: string }>(rowsAsc: readonly T[]): T[] {
+  return rowsAsc.filter((r) => r.currency === rowsAsc[rowsAsc.length - 1].currency);
+}
+
 /** One row per UTC month: its days merged. */
 export function rollUpByMonth<T extends DailyMrrRow>(rowsAsc: readonly T[]): T[] {
   const monthOf = (d: Date) => `${d.getUTCFullYear()}-${d.getUTCMonth()}`;
