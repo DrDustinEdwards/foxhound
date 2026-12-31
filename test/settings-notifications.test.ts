@@ -87,6 +87,8 @@ describe("notification settings", () => {
     expect((await post({ slackWebhookUrl: webhook }, as("owner"))).status).toBe(200);
     expect(await shown("owner")).toBe(webhook);
     expect(await shown("member")).toBe("");
+    const viewed = merchantContext({ accountId: ACCOUNT, env, viewingAs: true });
+    expect((await route.loader({ context: viewed, params: {} } as never)).slackWebhookUrl).toBe("");
 
     expect((await post({ slackWebhookUrl: "" }, as("member"))).status).toBe(403);
     // The member's own form leaves the field out, which keeps the stored webhook.
@@ -110,7 +112,7 @@ describe("notification settings", () => {
     ).toEqual({ notificationEmail: "new@acme.test", digestEmail: "digest@acme.test" });
   });
 
-  it("pushes a changed notification email to the billing customer, and only a changed one", async () => {
+  it("pushes the notification email to the billing customer on every save that has one", async () => {
     sqlite
       .prepare(
         "UPDATE accounts SET notification_email = ?, platform_stripe_customer_id = ? WHERE id = ?",
@@ -123,10 +125,10 @@ describe("notification settings", () => {
       email: "new@acme.test",
     });
 
-    // Unchanged, and cleared: neither is pushed.
+    // Saved again, so a push that failed is made again. Cleared: nothing to push.
     await post({ notificationEmail: "new@acme.test" });
     await post({ notificationEmail: "" });
-    expect(harness.customerUpdate).toHaveBeenCalledTimes(1);
+    expect(harness.customerUpdate).toHaveBeenCalledTimes(2);
   });
 
   it("saves the settings when the Stripe push fails, and keeps the email out of the log", async () => {

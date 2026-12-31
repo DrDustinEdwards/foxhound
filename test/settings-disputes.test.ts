@@ -99,6 +99,30 @@ describe("dispute settings: the writer", () => {
     expect(optIn("a1")).toEqual({ u: null, e: null, t: null });
   });
 
+  it("two saves at once that turn auto-submit off and on again still record an approver", async () => {
+    await applyDisputeSettings(
+      db,
+      "a1",
+      { productDescription: "x", shipsPhysical: false, autoSubmit: true },
+      ACTOR,
+    );
+    const batch = db.batch.bind(db);
+    // An opt-out lands between this save's read and its write.
+    vi.spyOn(db, "batch").mockImplementationOnce(async (statements) => {
+      sqlite.exec(
+        "UPDATE accounts SET dispute_auto_submit = 0, dispute_auto_submit_by_user_id = NULL, dispute_auto_submit_by_email = NULL, dispute_auto_submit_at = NULL WHERE id = 'a1'",
+      );
+      return batch(statements);
+    });
+    await applyDisputeSettings(
+      db,
+      "a1",
+      { productDescription: "x", shipsPhysical: false, autoSubmit: true },
+      ACTOR,
+    );
+    expect(optIn("a1")).toEqual({ u: "u1", e: ACTOR.email, t: 5000 });
+  });
+
   it("a member's save, which names no auto-submit, leaves it and its approver as they are", async () => {
     await applyDisputeSettings(
       db,

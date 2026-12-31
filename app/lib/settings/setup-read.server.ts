@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, isNotNull, isNull, min } from "drizzle-orm";
+import { and, asc, eq, gte, isNotNull, isNull, sql } from "drizzle-orm";
 
 import { type Db, disputes, failedPayments, recoverySteps } from "~/db";
 import { listAuditRuns } from "~/lib/audit/persist.server";
@@ -46,12 +46,18 @@ export async function nextEvidenceDeadline(db: Db, accountId: string, now: Date)
   return next?.at ?? null;
 }
 
+/** A step's soonest run: a backoff's time when it has one, as stepDueCondition reads it. */
+const runsAt =
+  sql`min(coalesce(${recoverySteps.nextRetryAt}, ${recoverySteps.scheduledAt}))`.mapWith(
+    recoverySteps.scheduledAt,
+  );
+
 /** A time already past runs within minutes. */
 export async function nextRuns(db: Db, accountId: string) {
   const [active, pending] = await Promise.all([
     listActiveFailedPayments(db, accountId),
     db
-      .select({ stepType: recoverySteps.stepType, at: min(recoverySteps.scheduledAt) })
+      .select({ stepType: recoverySteps.stepType, at: runsAt })
       .from(recoverySteps)
       .innerJoin(failedPayments, eq(failedPayments.id, recoverySteps.failedPaymentId))
       .where(
@@ -63,7 +69,7 @@ export async function nextRuns(db: Db, accountId: string) {
         ),
       )
       .groupBy(recoverySteps.stepType)
-      .orderBy(asc(min(recoverySteps.scheduledAt))),
+      .orderBy(asc(runsAt)),
   ]);
   const first = (matches: (stepType: string) => boolean) =>
     pending.find((s) => matches(s.stepType))?.at ?? null;
