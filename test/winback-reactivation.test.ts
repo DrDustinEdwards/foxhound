@@ -131,6 +131,14 @@ describe("the classifier reads the sequence id off the session", () => {
 });
 
 describe("checkout.session.completed reactivates", () => {
+  it("waits for the money when the session completes unpaid", () => {
+    const event = checkoutEvent({ win_back_sequence_id: "wb_1" }) as unknown as {
+      data: { object: { payment_status?: string } };
+    };
+    event.data.object.payment_status = "unpaid";
+    expect(classifyStripeEvent(event as never).kind).toBe("ignore");
+  });
+
   it("flips the sequence and records the outcome", async () => {
     seedSequence();
 

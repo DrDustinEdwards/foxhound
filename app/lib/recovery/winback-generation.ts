@@ -11,8 +11,8 @@ import { voiceSampleLines } from "./voice-samples";
 
 const STEP_DESCRIPTIONS: Record<number, { which: string; tone: string }> = {
   1: { which: "first", tone: "warm, empathetic, not pushy" },
-  2: { which: "second", tone: "share value, mention improvements" },
-  3: { which: "final", tone: "last chance, no pressure" },
+  2: { which: "second", tone: "a short, friendly reminder" },
+  3: { which: "final", tone: "a last note, no pressure" },
 };
 
 function describeWinbackDelay(offsetHours: number): string {
@@ -64,6 +64,7 @@ export function buildWinbackPrompt(input: WinbackPromptInput): string {
     `- Brand voice: ${input.brandVoice ? untrusted("brand_voice", input.brandVoice) : WINBACK_VOICE_FALLBACK}`,
     ...voiceSampleLines(input.voiceSamples ?? []),
     "- Keep it under 120 words",
+    "- State no fact about the business, product, or account that is not given above",
     `- Include a reactivation button linking to: ${input.resubscribeUrl}`,
     `- Sender name: ${untrusted("sender_name", input.senderName)}`,
     "- Do NOT be desperate or salesy, be genuine",

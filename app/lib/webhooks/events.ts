@@ -267,6 +267,8 @@ export function classifyStripeEvent(event: Stripe.Event): WebhookIntent {
       const session = event.data.object as Stripe.Checkout.Session;
       const sequenceId = readWinbackSequenceId(session.metadata);
       if (!sequenceId) return { kind: "ignore", reason: "not_a_winback_checkout" };
+      // A bank debit completes unpaid; invoice.payment_succeeded reactivates it when the money arrives.
+      if (session.payment_status === "unpaid") return { kind: "ignore", reason: "checkout_unpaid" };
       return { kind: "winback_reactivate", sequenceId };
     }
     case "customer.deleted": {

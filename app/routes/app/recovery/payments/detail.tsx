@@ -183,6 +183,19 @@ export async function action({ context, params, request }: Route.ActionArgs) {
       );
     case "no_email_to_resend":
       return data({ error: "No email to resend" }, { status: 400 });
+    case "link_expired":
+      return data(
+        {
+          error:
+            "That email is more than 30 days old, so its link no longer works. Nothing was sent.",
+        },
+        { status: 409 },
+      );
+    case "retry_skipped":
+      return data(
+        { error: "The retry was skipped, so nothing was charged. The timeline shows why." },
+        { status: 409 },
+      );
     case "unknown_step_type":
       return data({ error: "Unknown step type" }, { status: 400 });
     case "processing_paused":

@@ -49,7 +49,12 @@ vi.mock("~/lib/stripe/client", () => {
         if (!harness.subscription) throw new Error("no such subscription");
         return harness.subscription;
       },
-      list: async () => ({ data: harness.current }),
+      // As Stripe does: a status filters, and none lists all that are not canceled.
+      list: async function* ({ status }: { status?: string }) {
+        for (const s of harness.current as { status: string }[]) {
+          if (!status || s.status === status) yield s;
+        }
+      },
     },
     invoicePayments: {
       list: async function* () {
@@ -105,6 +110,10 @@ beforeEach(() => {
   harness.lastCharge = { id: "ch_last", refunded: false, disputed: false };
   seedAccount(ACCOUNT);
 });
+
+function held(status: string, priceId: string) {
+  return { id: "sub_new", status, items: { data: [{ price: { id: priceId } }] } };
+}
 
 function seedAccount(accountId: string, connectionId = "c1"): void {
   addAccount(sqlite, { id: accountId });
@@ -323,7 +332,29 @@ describe("what changed since the email was sent stops the sale", () => {
     [
       "the customer already has the plan again",
       () => {
-        harness.current = [{ id: "sub_new" }];
+        harness.current = [held("trialing", livePrice().id)];
+      },
+      "already have this subscription",
+    ],
+    [
+      "the customer has the old plan's second price again",
+      () => {
+        harness.subscription = canceledSubscription({
+          items: {
+            data: [
+              { price: livePrice(), quantity: 1 },
+              { price: livePrice({ id: "price_addon" }), quantity: 1 },
+            ],
+          },
+        });
+        harness.current = [held("active", "price_addon")];
+      },
+      "already have this subscription",
+    ],
+    [
+      "the customer has it again, past due",
+      () => {
+        harness.current = [held("past_due", livePrice().id)];
       },
       "already have this subscription",
     ],

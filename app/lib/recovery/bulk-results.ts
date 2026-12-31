@@ -24,6 +24,9 @@ export type BulkFailureReason =
   | "customer_unsubscribed"
   | "send_retrying"
   | "step_failed"
+  | "step_changed"
+  | "retry_skipped"
+  | "live_sends_disabled"
   /** Its own value: an unexpected outcome is a finding, not a silent success. */
   | "unexpected";
 
@@ -72,6 +75,9 @@ export function toItemResult(id: string, outcome: ManualActionOutcome): BulkItem
     case "processing_paused":
     case "customer_unsubscribed":
     case "send_retrying":
+    case "step_changed":
+    case "retry_skipped":
+    case "live_sends_disabled":
       return { id, ok: false, reason: outcome.reason, detail: null };
     case "unknown_step_type":
       return { id, ok: false, reason: "unknown_step_type", detail: outcome.stepType };

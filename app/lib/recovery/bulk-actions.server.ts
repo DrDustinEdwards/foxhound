@@ -10,7 +10,7 @@ import {
   type BulkActionResult,
   type BulkItemResult,
 } from "./bulk-results";
-import { logEvent } from "@dustinedwards/site-runtime/log";
+import { errorMessage, logEvent, scrubText } from "@dustinedwards/site-runtime/log";
 
 // Fan-out and aggregation only: each id is an independent dispatchManualAction, so one failure rolls back no other.
 
@@ -38,6 +38,8 @@ export interface RunBulkActionInput {
   accountId: string;
   intent: string;
   ids: readonly string[];
+  /** The step each row showed, so a repeated trigger does not run the one after it. */
+  stepOf?: (id: string) => unknown;
   commit: ManualActionCommit;
   trigger: TriggerDeps;
   resend: ResendDeps;
@@ -77,6 +79,7 @@ export async function runBulkAction(
       accountId: input.accountId,
       failedPaymentId: id,
       intent: input.intent,
+      step: input.stepOf?.(id),
       commit: input.commit,
       trigger: input.trigger,
       resend: input.resend,
@@ -84,7 +87,11 @@ export async function runBulkAction(
     }).then(
       (outcome) => toItemResult(id, outcome),
       (error: unknown): BulkItemResult => {
-        logEvent("bulk_action_threw", { intent: input.intent, id, error }, { level: "error" });
+        logEvent(
+          "bulk_action_threw",
+          { intent: input.intent, id, error: scrubText(errorMessage(error)) },
+          { level: "error" },
+        );
         return { id, ok: false, reason: "unexpected", detail: null };
       },
     ),
