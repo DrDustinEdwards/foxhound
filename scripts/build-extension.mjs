@@ -76,6 +76,8 @@ function forFirefox(manifest) {
   delete manifest.minimum_chrome_version;
   manifest.permissions = manifest.permissions.filter((name) => name !== "sidePanel");
   manifest.action.default_area = "navbar";
+  // Captures are kept on the computer, and Mozilla allows nothing from a private window to be stored.
+  manifest.incognito = "not_allowed";
   manifest.background = { scripts: ["service-worker.js"], type: "module" };
   manifest.sidebar_action = {
     default_title: "Foxhound",
