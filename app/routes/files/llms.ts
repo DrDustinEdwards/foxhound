@@ -81,7 +81,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
             title: "Free Stripe tools",
             url: `${url}/tools`,
             description:
-              "No signup. A statement descriptor checker, a chargeback rebuttal letter template, a dunning email sequence template, decline code search, a Chrome extension for dispute evidence, and a dispute bot for Grok.",
+              "No signup. A statement descriptor checker, a chargeback rebuttal letter template, a dunning email sequence template, decline code search, a Chrome extension for dispute evidence, and a dispute bot for Grok Bot.",
           },
           {
             title: "Stripe Statement Descriptor Checker",
@@ -102,10 +102,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
               "Captures web pages as dispute evidence, builds one PDF for Stripe or adds the files to a dispute in Foxhound, and looks up decline codes.",
           },
           {
-            title: "Stripe Dispute and Decline Bot for Grok",
+            title: "Free Grok Bot for Stripe Disputes and Declined Cards",
             url: `${url}/tools/grok-bot`,
             description:
-              "A free bot for the Grok Bot app. Says whether to fight a Stripe dispute, finds proof in Gmail or Google Drive, writes the response, and explains declined cards.",
+              "A free bot for the Grok Bot app. Says whether to fight a Stripe dispute, finds proof in Gmail, writes the response, and explains declined cards.",
           },
           {
             title: "Dunning Email Sequence Generator",

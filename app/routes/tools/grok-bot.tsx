@@ -21,14 +21,14 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return toolPageMeta(loaderData, {
     title: TOOL.title,
     description:
-      "A free Grok bot for Stripe disputes and declined cards. It says whether to fight, finds your proof, and writes the response.",
+      "A free bot for Grok Bot users. It says whether to fight a Stripe dispute, finds your proof, and writes the response.",
     path: PATH,
   });
 }
 
 export const loader = siteUrlLoader;
 
-// Everything the bot does. It must match integrations/grok-bot/skill.md.
+// Everything a new copy does (integrations/grok-bot/skill.md). The daily check of a Foxhound account joins it once the Foxhound plugin is in Grok Bot's store.
 const SECTIONS: { title: string; items: { title: string; text: string }[] }[] = [
   {
     title: "Answer a Dispute",
@@ -39,7 +39,7 @@ const SECTIONS: { title: string; items: { title: string; text: string }[] }[] = 
       },
       {
         title: "Your Deadline",
-        text: "It gives you a day to send your response by. It can remind you before that day and before the real deadline.",
+        text: "It gives you a day to send your response by. It can remind you the day before that and the day before the real deadline.",
       },
       {
         title: "A Written Response",
@@ -47,7 +47,19 @@ const SECTIONS: { title: string; items: { title: string; text: string }[] }[] = 
       },
       {
         title: "Your Risks",
-        text: "It tells you the strongest reason you could still lose. It also tells you what the dispute could cost.",
+        text: "It tells you the strongest reason you could still lose. On a small dispute, it adds up the Stripe fees and what you could lose.",
+      },
+      {
+        title: "What to Do Today",
+        text: "It tells you what else protects you now. That can mean stopping the subscription, holding another order, or filing a claim with the carrier.",
+      },
+      {
+        title: "Inquiries",
+        text: "An inquiry is not yet a dispute. It helps you answer one fast, before it turns into a dispute.",
+      },
+      {
+        title: "Only the Truth",
+        text: "It points out a date, an amount, or a tracking number that looks wrong. It refuses to write anything untrue to the bank.",
       },
     ],
   },
@@ -56,11 +68,11 @@ const SECTIONS: { title: string; items: { title: string; text: string }[] }[] = 
     items: [
       {
         title: "Search Your Email",
-        text: "Connect Gmail or Google Drive to Grok. The bot looks for delivery notices, receipts, and messages from that customer.",
+        text: "Connect Gmail to Grok Bot. The bot looks for delivery notices, receipts, and messages from that customer.",
       },
       {
         title: "Build the File",
-        text: "It puts your real screenshots and emails in a PDF for Stripe. It never makes up a record.",
+        text: "It puts your real screenshots and emails into one PDF for each kind of proof Stripe asks for. It never makes up a record.",
       },
       {
         title: "Know What Is Missing",
@@ -81,7 +93,7 @@ const SECTIONS: { title: string; items: { title: string; text: string }[] }[] = 
       },
       {
         title: "Stolen Card Tests",
-        text: "It warns you when many small declines look like someone testing stolen cards.",
+        text: "It warns you when many small declines look like someone testing stolen cards. It says how to stop them.",
       },
     ],
   },
@@ -90,41 +102,28 @@ const SECTIONS: { title: string; items: { title: string; text: string }[] }[] = 
     items: [
       {
         title: "A Monday Email Check",
-        text: "It looks for customers waiting on a refund, a cancellation, or an answer. It writes to you only when someone needs you.",
+        text: "Say yes and it looks through your Gmail every Monday for customers waiting on a refund, a cancellation, or an answer. After the first check, it writes only when someone needs you.",
       },
       {
         title: "A Reply Ready to Send",
-        text: "It writes the first reply for you. It never sends, moves, or deletes your email.",
-      },
-    ],
-  },
-  {
-    title: "Use It With Foxhound",
-    items: [
-      {
-        title: "A Daily Check",
-        text: "Connect your Foxhound account. The bot checks your disputes and failed payments every morning and stays quiet when nothing needs you.",
-      },
-      {
-        title: "What Came Back",
-        text: "On Mondays it tells you what Foxhound has recovered so far that month.",
+        text: "It writes the reply in your chat. It never sends, archives, labels, or deletes your email.",
       },
     ],
   },
   {
     title: "What to Say",
     items: [
-      { title: "“I just got a dispute. Should I fight it?”", text: "Starts a case." },
+      { title: "“I just got a dispute. Should I fight it?”", text: "It starts a case." },
       {
         title: "“A customer’s card was declined. What do I tell them?”",
-        text: "Explains the decline and writes the note.",
+        text: "It explains the decline and writes the note.",
       },
       {
         title: "“Look through my email for customers who might dispute a charge.”",
-        text: "Runs the email check now.",
+        text: "It runs the email check now.",
       },
-      { title: "“What can you do?”", text: "Lists everything the bot does." },
-      { title: "“Update yourself.”", text: "Loads the newest version into your copy." },
+      { title: "“What can you do?”", text: "It lists everything it does." },
+      { title: "“Update yourself.”", text: "It loads the newest version into your copy." },
     ],
   },
 ];
@@ -136,7 +135,7 @@ const FAQS = [
   },
   {
     question: "Do I Need a Foxhound Account?",
-    answer: "No. You need one only for the daily check of your Foxhound disputes and payments.",
+    answer: "No. The bot works without one.",
   },
   {
     question: "Can It Change Anything in Stripe?",
@@ -146,7 +145,7 @@ const FAQS = [
   {
     question: "Who Can See What I Tell It?",
     answer:
-      "Your copy runs in your own Grok account. Foxhound does not receive your chats, your email, or your files. What Grok does with them is covered by its own privacy policy.",
+      "Your copy runs in your own Grok Bot account. Foxhound does not receive your chats, your email, or your files. Grok Bot’s own privacy policy covers what it does with them.",
   },
   {
     question: "Can It Be Wrong?",
@@ -165,7 +164,7 @@ const FAQS = [
 
 const ADD_TO_GROK = (
   <ButtonLink href={GROK_BOT_URL} away variant="primary" size="lg">
-    Add to Grok
+    Add to Grok Bot
   </ButtonLink>
 );
 
@@ -190,8 +189,7 @@ function Example() {
         <p>The tracking number and delivery date are the blanks that matter most.</p>
       </div>
       <figcaption className="fh-small fh-quiet">
-        Part of the bot’s answer in a test. The order and the customer are made up. It found the
-        customer’s email in Gmail.
+        From a test with a made-up order and customer. The bot found the customer’s email in Gmail.
       </figcaption>
     </figure>
   );
@@ -203,7 +201,14 @@ export default function GrokBotPage() {
       <MarketingPageHeader
         trail={[{ label: "Tools", href: TOOLS_PATH }, { label: TOOL.heading }]}
         title={TOOL.title}
-        subtext="Paste a dispute or a declined payment. The bot tells you what to do and writes it for you. It is free."
+        subtext={
+          <>
+            Paste a dispute or a declined payment into Grok Bot. The bot tells you what to do and
+            writes the response. It is free for Grok Bot users. If you do not have Grok Bot, write
+            your response with the free{" "}
+            <Link to="/tools/chargeback-rebuttal-letter">rebuttal letter tool</Link>.
+          </>
+        }
         aside={ADD_TO_GROK}
       />
       <section className="fh-product-band-2">
@@ -228,8 +233,8 @@ export default function GrokBotPage() {
       ))}
       <ProductFAQ name="grok-bot-faq" faqs={FAQS} />
       <Closing
-        title="Add the Bot to Grok"
-        text="Foxhound is not made by Stripe or xAI. Grok is a trademark of xAI."
+        title="Add It to Grok Bot"
+        text="Foxhound is not made by Stripe or xAI."
         actions={ADD_TO_GROK}
       />
     </div>

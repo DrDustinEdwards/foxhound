@@ -35,8 +35,8 @@ export const PUBLIC_TOOLS: PublicTool[] = [
   },
   {
     path: "/tools/grok-bot",
-    title: "Stripe Dispute and Decline Bot for Grok",
-    heading: "Dispute and Decline Bot for Grok",
+    title: "Free Grok Bot for Stripe Disputes and Declined Cards",
+    heading: "Dispute Bot for Grok Bot",
     description:
       "Paste a dispute or a declined payment. The bot says what to do, finds your proof, and writes the response.",
   },
