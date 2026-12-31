@@ -156,7 +156,7 @@ export interface PlannedRecoveryStep {
 
 /** Days after failure at which an email's words say it goes out. */
 const STATED_AGE_DAYS: Record<string, number> = { email_day1: 1, email_day7: 7, email_day14: 14 };
-/** How far past that age an email can go and its words still be true. */
+/** How far from that age an email can go and its words still be true. */
 const STATED_AGE_SLACK_DAYS = 3;
 
 /** The date to name when an email's own words ("it has been a week") no longer fit the payment's age, else null. */
@@ -164,7 +164,7 @@ export function unpaidSince(stepType: string, failedAt: Date, now: Date): Date |
   const stated = STATED_AGE_DAYS[stepType];
   if (stated === undefined) return null;
   const ageDays = (now.getTime() - failedAt.getTime()) / DAY_MS;
-  return ageDays > stated + STATED_AGE_SLACK_DAYS ? failedAt : null;
+  return Math.abs(ageDays - stated) > STATED_AGE_SLACK_DAYS ? failedAt : null;
 }
 
 export function planRecoverySteps(input: PlanRecoveryInput): PlannedRecoveryStep[] {

@@ -26,9 +26,10 @@ interface WinbackTemplate {
   signOff: string;
 }
 
+// Each says only what Foxhound knows: the customer canceled, and the button opens Stripe Checkout.
 const WINBACK_TEMPLATES: Record<number, WinbackTemplate> = {
   1: {
-    subject: "We're sorry to see you go. Here's what you're missing.",
+    subject: "We're sorry to see you go",
     cta: "Reactivate My Account",
     paragraphs: [
       "We noticed you recently canceled {{plan}}. We're sorry to see you go.",
@@ -37,22 +38,22 @@ const WINBACK_TEMPLATES: Record<number, WinbackTemplate> = {
     signOff: "Thanks for being a customer,",
   },
   2: {
-    subject: "A quick update since you left",
+    subject: "If you'd like to come back",
     cta: "Come Back",
     paragraphs: [
-      "It's been a few days since you canceled, and we wanted to share what's new.",
-      "We've been working hard on improvements and would love to have you back. Your account can be reactivated instantly.",
+      "You canceled {{plan}} a little while ago.",
+      "If you would like it again, you can restart it with the button below.",
     ],
     signOff: "Thanks,",
   },
   3: {
-    subject: "Last chance to reactivate your account",
+    subject: "One last note from us",
     cta: "Reactivate Now",
     paragraphs: [
       "This is our last check-in. If you've decided to move on, we completely understand and wish you the best.",
-      "But if you've been on the fence, now's a great time to come back. Your data is still here waiting for you.",
+      "If you would like to come back, the button below restarts {{plan}}.",
     ],
-    signOff: "Thanks for giving us a shot,",
+    signOff: "Thanks for giving us a try,",
   },
 };
 

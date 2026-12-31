@@ -129,7 +129,7 @@ describe("a send claims the step and records one outcome", () => {
     expect(job.to).toBe("buyer@acme.test");
     expect(job.fromName).toBe("Teamflow");
     expect(job.template).toBe("winback");
-    expect(job.subject).toBe("A quick update since you left");
+    expect(job.subject).toBe("If you'd like to come back");
     expect(job.idempotencyKey).toBe("winback-step:st_1");
     expect(job.unsubscribeToken).toBeTruthy();
     expect(job.physicalAddress).toBe(BUSINESS_ADDRESS);

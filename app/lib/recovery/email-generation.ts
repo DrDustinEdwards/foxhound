@@ -416,7 +416,9 @@ export function buildUserPrompt(input: GenerateEmailInput): string {
       ? `It failed on ${failureDate(input.unpaidSince)}. Name that date, and do not call the payment recent.`
       : "",
     guidance ?? `Write a brief note asking them to fix it using this link: ${input.updateUrl}`,
-    guidance ? `The link to add a new payment method is: ${input.updateUrl}` : "",
+    guidance
+      ? `The link ${input.declineCategory === "revoked" ? "to add a new payment method " : ""}is: ${input.updateUrl}`
+      : "",
     "Return a subject line and an HTML body.",
   ]
     .filter((line) => line !== "")

@@ -76,8 +76,9 @@ function seed(
   const step = sqlite.prepare(
     "INSERT INTO recovery_steps (id, account_id, failed_payment_id, step_type, step_number, scheduled_at, executed_at, result, ai_subject, ai_body_html, attempt_count) VALUES (?, ?, ?, ?, ?, 1000, ?, 'email_sent', ?, ?, 1)",
   );
-  step.run("step_d1", ACCOUNT, FP, "email_day1", 1, 2000, "Older subject", "<p>Older body.</p>");
-  step.run("step_d3", ACCOUNT, FP, "email_day3", 2, 3000, SUBJECT, BODY);
+  const sentAt = NOW.getTime() - 2 * 86_400_000;
+  step.run("step_d1", ACCOUNT, FP, "email_day1", 1, sentAt, "Older subject", "<p>Older body.</p>");
+  step.run("step_d3", ACCOUNT, FP, "email_day3", 2, sentAt + 1000, SUBJECT, BODY);
 }
 
 const commit: ManualActionCommit = async (_accountId, _key, build) => {
@@ -180,6 +181,15 @@ describe("the manual resend", () => {
     await resend();
     expect(only().from.name).toBe("Acme");
     expect(only().replyTo).toBeUndefined();
+  });
+
+  it("refuses an email whose card-update link has expired, counting from its first send", async () => {
+    seed();
+    expect(await resend()).toMatchObject({ ok: true });
+    // The resend's own row is newer, but carries the same link.
+    const later = new Date(NOW.getTime() + 29 * 86_400_000);
+    expect(await resend({ now: later })).toEqual({ ok: false, reason: "link_expired" });
+    expect(harness.sent).toHaveLength(1);
   });
 
   it("mails nobody while the account is paused", async () => {

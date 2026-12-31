@@ -12,7 +12,10 @@ export const BULK_REASON_LABELS: Record<BulkFailureReason, string> = {
   customer_unsubscribed: "The customer is unsubscribed, so nothing was sent",
   send_retrying: "The send did not go through, and will be retried",
   step_failed: "The step ran and did not complete",
-  unexpected: "Unexpected response, nothing changed",
+  step_changed: "That step had already run, so nothing more was done",
+  retry_skipped: "The retry was skipped, so nothing was charged",
+  live_sends_disabled: "Recovery is off in Settings, so nothing was sent or charged",
+  unexpected: "Could not confirm. Check the payment before trying again",
 };
 
 export const BULK_INTENTS = {

@@ -260,9 +260,7 @@ describe("every failure falls back to the template", () => {
 
     expect(result.sent).toBe(1);
     expect(harness.requests).toEqual([]);
-    expect(harness.emailJobs[0].subject).toBe(
-      "We're sorry to see you go. Here's what you're missing.",
-    );
+    expect(harness.emailJobs[0].subject).toBe("We're sorry to see you go");
     expect(stepRow().result).toBe("email_sent_fallback");
     expect(logged.mock.calls.map(([line]) => String(line))).not.toContainEqual(
       expect.stringContaining("winback generation failed"),
@@ -278,9 +276,7 @@ describe("every failure falls back to the template", () => {
 
     expect(result.sent).toBe(1);
     expect(harness.requests.length).toBeGreaterThanOrEqual(1);
-    expect(harness.emailJobs[0].subject).toBe(
-      "We're sorry to see you go. Here's what you're missing.",
-    );
+    expect(harness.emailJobs[0].subject).toBe("We're sorry to see you go");
     expect(stepRow().result).toBe("email_sent_fallback");
     expect(stepRow().aiSubject).toBeNull();
   });
@@ -311,9 +307,7 @@ describe("no win-back email leaves without its resubscribe link", () => {
       const result = await runWinbackSends(env, NOW);
 
       expect(result.sent).toBe(1);
-      expect(harness.emailJobs[0].subject).toBe(
-        "We're sorry to see you go. Here's what you're missing.",
-      );
+      expect(harness.emailJobs[0].subject).toBe("We're sorry to see you go");
       const minted = mintedLink();
       expect(minted).toMatch(/^https:\/\/foxhoundapp\.test\/p\//);
       expect(jobLinks(harness.emailJobs[0])).toContain(minted);

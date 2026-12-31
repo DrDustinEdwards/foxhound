@@ -338,6 +338,31 @@ describe("trigger", () => {
     expect(await press("step_pending")).toMatchObject({ reason: "unknown_step_type" });
   });
 
+  it("a skipped retry is not reported as a success", async () => {
+    const { sqlite, db } = seed({ steps: [{ id: "step_pending", stepType: "retry_4hr" }] });
+    const out = await dispatchManualAction(
+      triggerReq(db, sqlite, {
+        loadStep: async () => stepRow({ stepType: "retry_4hr" }),
+        runRetry: async () => {
+          runStatement(
+            sqlite,
+            db
+              .update(recoverySteps)
+              .set({ executedAt: now, result: "retry_skipped_hand_paid" })
+              .where(eq(recoverySteps.id, "step_pending")),
+          );
+          return {
+            action: "retry",
+            executed: false,
+            recovered: false,
+            retryResult: "retry_skipped_hand_paid",
+          };
+        },
+      }),
+    );
+    expect(out).toEqual({ ok: false, reason: "retry_skipped" });
+  });
+
   it("a declined retry is still a 200", async () => {
     const { sqlite, db } = seed({ steps: [{ id: "step_pending", stepType: "retry_4hr" }] });
     const out = await dispatchManualAction(

@@ -9,7 +9,11 @@ import {
 } from "~/lib/cron/due-steps";
 import type { EmailJobResult } from "~/lib/email/dispatch";
 import { stepAction } from "~/lib/engine/step-runner";
-import { FAILED_PAYMENT_STATUS_ACTIVE, FAILED_PAYMENT_STATUS_CANCELLED } from "~/lib/constants";
+import {
+  CARD_UPDATE_TOKEN_MAX_AGE_MS,
+  FAILED_PAYMENT_STATUS_ACTIVE,
+  FAILED_PAYMENT_STATUS_CANCELLED,
+} from "~/lib/constants";
 import { executeMoneyWrite } from "~/lib/money/execute";
 import { isUniqueConstraintError } from "~/lib/money/serializer";
 import { getFailedPaymentDetail } from "./queries.server";
@@ -61,6 +65,10 @@ export type ManualActionOutcome =
   /** The step the merchant was offered has run since; the next one is not what they pressed. */
   | { ok: false; reason: "step_changed" }
   | { ok: false; reason: "no_email_to_resend" }
+  /** The stored email is older than its card-update link lasts. */
+  | { ok: false; reason: "link_expired" }
+  /** The retry ran no charge: the stored result says why. */
+  | { ok: false; reason: "retry_skipped" }
   | { ok: false; reason: "unknown_step_type"; stepType: string }
   | { ok: false; reason: "processing_paused" }
   | { ok: true; intent: "resend"; subject: string }
@@ -116,7 +124,7 @@ export interface ManualActionRequest {
   intent: unknown;
   /** Untrusted form value. */
   note?: unknown;
-  /** Untrusted form value: the step the Trigger button named. Absent from a bulk action, which runs whatever is next. */
+  /** Untrusted form value: the step the Trigger button, or a bulk row, named. */
   step?: unknown;
   /** Untrusted form value: the time the page was loaded, the Resend button's token, so one page's press mails once however often it is submitted. */
   token?: unknown;
@@ -152,6 +160,15 @@ export async function dispatchManualAction(req: ManualActionRequest): Promise<Ma
   if (intent === "resend") {
     const last = lastResendableEmailStep(detail.steps);
     if (last === null) return { ok: false, reason: "no_email_to_resend" };
+    // A resend's own row copies the body, so the link dates from the first row that carried it.
+    const mintedAt = Math.min(
+      ...detail.steps
+        .filter((s) => s.executedAt !== null && s.aiBodyHtml === last.aiBodyHtml)
+        .map((s) => s.executedAt!.getTime()),
+    );
+    if ((req.now ?? new Date()).getTime() - mintedAt > CARD_UPDATE_TOKEN_MAX_AGE_MS) {
+      return { ok: false, reason: "link_expired" };
+    }
     return resendLastEmail(req, last, detail.failedPayment.customerEmail);
   }
 
@@ -240,7 +257,7 @@ async function resendLastEmail(
       press: typeof req.token === "string" && PAGE_TOKEN.test(req.token) ? req.token : null,
     });
   } catch (err) {
-    console.error("manual action resend: send failed", err);
+    console.error("manual action resend: send failed", scrubText(errorMessage(err)));
     return { ok: false, reason: "resend_failed", detail: null };
   }
 
@@ -276,7 +293,10 @@ async function resendLastEmail(
         }),
     );
   } catch (err) {
-    console.error("manual action resend: timeline row failed after the send", err);
+    console.error(
+      "manual action resend: timeline row failed after the send",
+      scrubText(errorMessage(err)),
+    );
     // The mail is already gone; do not report a failure the customer's inbox contradicts.
     return { ok: false, reason: "resend_logged_failed" };
   }
@@ -310,7 +330,7 @@ async function triggerNextStep(
       await req.trigger.runEmail(toEmailContext(row));
     }
   } catch (err) {
-    console.error("manual action trigger: executor failed", err);
+    console.error("manual action trigger: executor failed", scrubText(errorMessage(err)));
     return { ok: false, reason: "step_failed", result: null };
   }
 
@@ -335,6 +355,7 @@ async function triggerNextStep(
   if (stored === "retry_no_connection") {
     return { ok: false, reason: "step_failed", result: stored };
   }
+  if (stored.startsWith("retry_skipped")) return { ok: false, reason: "retry_skipped" };
   if (stored.startsWith("email_sent") || stored.startsWith("retry_")) {
     return {
       ok: true,

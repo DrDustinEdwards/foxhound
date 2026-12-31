@@ -220,7 +220,7 @@ describe("the action result", () => {
   });
 });
 
-describe("the dispatcher logs the whole error on a failed resend", () => {
+describe("the dispatcher logs the error on a failed resend", () => {
   const manual = () => import("~/lib/recovery/manual-actions.server");
   const throwingCommit = (err: Error) => async () => {
     throw err;
@@ -257,7 +257,7 @@ describe("the dispatcher logs the whole error on a failed resend", () => {
       } as never,
     });
     expect(a).toEqual({ ok: false, reason: "resend_failed", detail: null });
-    expect(spy).toHaveBeenCalledWith(expect.any(String), sendErr);
+    expect(spy).toHaveBeenCalledWith(expect.any(String), "send threw");
     const rowErr = new Error("row threw");
     const b = await dispatchManualAction({
       db,
@@ -269,7 +269,7 @@ describe("the dispatcher logs the whole error on a failed resend", () => {
       resend: { send: async () => ({ status: "sent", providerMessageId: "m" }) } as never,
     });
     expect(b).toEqual({ ok: false, reason: "resend_logged_failed" });
-    expect(spy).toHaveBeenCalledWith(expect.any(String), rowErr);
+    expect(spy).toHaveBeenCalledWith(expect.any(String), "row threw");
   });
 });
 

@@ -82,13 +82,20 @@ export async function readWinbackOffer(
     return { ok: false, refusal: "customer_deleted" };
   }
   const items = sub.items.data;
-  const current = await stripe.subscriptions.list({
+  // With no status, Stripe lists every subscription not canceled (docs.stripe.com/api/subscriptions/list): a
+  // trialing, past due, unpaid, or paused one is still theirs. Any of the old prices counts.
+  const prices = new Set(items.map(({ price }) => price.id));
+  const held = await stripe.subscriptions.list({
     customer: asId(sub.customer) ?? undefined,
-    price: items[0].price.id,
-    status: "active",
-    limit: 1,
+    limit: 100,
   });
-  if (current.data.length > 0) return { ok: false, refusal: "already_back" };
+  const back = held.data.some(
+    (other) =>
+      other.status !== "incomplete" &&
+      other.status !== "incomplete_expired" &&
+      other.items.data.some(({ price }) => prices.has(price.id)),
+  );
+  if (back) return { ok: false, refusal: "already_back" };
   const invoiceId = asId(sub.latest_invoice);
   const charge = invoiceId ? (await latestInvoiceCharge(stripe, invoiceId))?.charge : null;
   if (charge?.refunded || charge?.disputed) return { ok: false, refusal: "refunded" };

@@ -223,6 +223,24 @@ describe("bulk actions: a mixed selection is answered payment by payment", () =>
 });
 
 describe("bulk trigger: every executor status keeps its own name", () => {
+  it("runs nothing when the step the row showed has already run", async () => {
+    const { sqlite, db } = seed([ACTIVE_WITH_EMAIL]);
+    const out = results(
+      await runBulkAction({
+        db,
+        accountId: "acc_1",
+        intent: "trigger",
+        ids: ["fp_step"],
+        stepOf: () => "st_already_run",
+        commit: inMemoryCommit(sqlite, db, []),
+        trigger: loudTriggerDeps(),
+        resend: loudResendDeps(),
+        now,
+      }),
+    );
+    expect(out).toEqual([{ id: "fp_step", ok: false, reason: "step_changed", detail: null }]);
+  });
+
   it("runs what can run and names each refusal distinctly, with no folding", async () => {
     const { sqlite, db } = seed([ACTIVE_WITH_EMAIL, ACTIVE_NO_STEP, RECOVERED, THEIRS]);
     const out = await run(

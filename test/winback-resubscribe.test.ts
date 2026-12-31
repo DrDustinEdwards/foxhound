@@ -106,6 +106,10 @@ beforeEach(() => {
   seedAccount(ACCOUNT);
 });
 
+function held(status: string, priceId: string) {
+  return { id: "sub_new", status, items: { data: [{ price: { id: priceId } }] } };
+}
+
 function seedAccount(accountId: string, connectionId = "c1"): void {
   addAccount(sqlite, { id: accountId });
   addConnection(sqlite, { id: connectionId, accountId });
@@ -323,7 +327,14 @@ describe("what changed since the email was sent stops the sale", () => {
     [
       "the customer already has the plan again",
       () => {
-        harness.current = [{ id: "sub_new" }];
+        harness.current = [held("trialing", livePrice().id)];
+      },
+      "already have this subscription",
+    ],
+    [
+      "the customer has it again, past due",
+      () => {
+        harness.current = [held("past_due", livePrice().id)];
       },
       "already have this subscription",
     ],

@@ -5,6 +5,7 @@ import {
   isEmailStep,
   isRetryStep,
   planRecoverySteps,
+  unpaidSince,
 } from "~/lib/recovery/schedule";
 import type { DeclineCategory } from "~/lib/constants";
 
@@ -88,5 +89,16 @@ describe("a sequence ends before the subscription's next invoice", () => {
   it("annual, or no known period, keeps the full schedule", () => {
     expect(days(365, 365)).toEqual(days(null));
     expect(days(null).at(-1)).toEqual(["email_day30", 30]);
+  });
+});
+
+describe("unpaidSince", () => {
+  const failed = new Date("2026-07-01T00:00:00.000Z");
+  const after = (days: number) => new Date(failed.getTime() + days * 86_400_000);
+
+  it("names the date when an email goes well before or after the age its words state", () => {
+    expect(unpaidSince("email_day14", failed, after(1))).toEqual(failed);
+    expect(unpaidSince("email_day7", failed, after(20))).toEqual(failed);
+    expect(unpaidSince("email_day7", failed, after(7))).toBeNull();
   });
 });

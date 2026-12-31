@@ -55,6 +55,7 @@ import { BULK_ACTION_CONFIRM_THRESHOLD, BULK_ACTION_MAX_PER_SUBMISSION } from "~
 import { priorFailureCount } from "~/lib/recovery/prior-failures";
 import { customerLine, kindLine } from "~/lib/recovery/payment-kind";
 import { heldReason } from "~/lib/recovery/held-reason.server";
+import { nextPendingStep } from "~/lib/recovery/step-state";
 import { readRecoverySwitch } from "~/lib/settings/queries.server";
 
 import { ConsolePage } from "~/components/console-page";
@@ -122,6 +123,7 @@ export async function loader({ context, request }: Route.LoaderArgs) {
       hasNote: Boolean(p.notes?.trim()),
       outreach: outreach.has(p.stripeCustomerId),
       priorFailures: priorFailureCount(previousFailureCounts[p.stripeCustomerId]),
+      nextStepId: nextPendingStep(stepsOf)?.id ?? null,
       steps: paymentStepSummary(stepsOf, (stepType) =>
         paymentStepLabel(p.declineCategory, stepType),
       ),
@@ -169,6 +171,7 @@ export async function action({ context, request }: Route.ActionArgs) {
     accountId,
     intent,
     ids,
+    stepOf: (id) => form.get(`step:${id}`),
     commit: moneyWriteCommit(env),
     trigger: triggerDepsFor(env, db),
     resend: resendDepsFor(env),
@@ -235,7 +238,10 @@ export default function RecoveryPayments({ loaderData, actionData }: Route.Compo
 
   async function performConfirmed(intent: BulkActionIntent) {
     const form = new FormData();
-    for (const id of actionable) form.append("ids", id);
+    for (const id of actionable) {
+      form.append("ids", id);
+      form.append(`step:${id}`, rows.find((r) => r.id === id)?.nextStepId ?? "");
+    }
     form.append("intent", intent);
     await submit(form, { method: "post" });
   }
