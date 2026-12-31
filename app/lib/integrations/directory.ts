@@ -57,7 +57,8 @@ export const INTEGRATION_GROUPS: { heading: string; items: Integration[] }[] = [
       {
         name: "Slack",
         to: LISTED.slack ? "/docs/slack" : undefined,
-        description: "Failed payments and disputes in a channel, and lookups with /foxhound.",
+        description:
+          "Post failed payments and disputes to a channel, and look up a customer with /foxhound.",
       },
       {
         name: "Webhooks and API",
@@ -81,12 +82,12 @@ export const INTEGRATION_GROUPS: { heading: string; items: Integration[] }[] = [
       {
         name: "Zendesk",
         to: LISTED.zendesk ? "/docs/helpdesks" : undefined,
-        description: "See the failed payments and disputes of a customer beside their ticket.",
+        description: "See failed payments and disputes for a customer next to the ticket.",
       },
       {
         name: "Intercom",
         to: LISTED.intercom ? "/docs/helpdesks" : undefined,
-        description: "See the failed payments and disputes of a customer in the inbox.",
+        description: "See failed payments and disputes for a customer in the Intercom inbox.",
       },
     ],
   },

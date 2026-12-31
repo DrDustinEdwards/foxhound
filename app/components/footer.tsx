@@ -10,7 +10,7 @@ export const COLUMNS: {
   links: { to: string; label: string }[];
 }[] = [
   {
-    heading: "Product",
+    heading: "Products",
     links: [
       { to: "/audit", label: "Audit" },
       { to: "/product/recovery", label: "Recovery" },
@@ -21,10 +21,10 @@ export const COLUMNS: {
   {
     heading: "Explore",
     links: [
-      { to: "/features", label: "Features" },
-      { to: "/integrations", label: "Integrations" },
       { to: "/pricing", label: "Pricing" },
       { to: "/demos", label: "Demos" },
+      { to: "/features", label: "Features" },
+      { to: "/integrations", label: "Integrations" },
     ],
   },
   {
@@ -59,8 +59,8 @@ function LinkColumn({
 }) {
   return (
     <div className="cap-stack" data-gap="4">
-      <h2 className="cap-label fh-mono">{heading}</h2>
-      <ul className="cap-stack" data-gap="3">
+      <p className="cap-label fh-mono">{heading}</p>
+      <ul className="cap-stack" data-gap="3" aria-label={heading}>
         {links.map((link) => (
           <li key={link.to}>
             <Link to={link.to} aria-current={pathname === link.to ? "page" : undefined}>
@@ -121,7 +121,7 @@ export function Footer({ variant = "marketing" }: { variant?: FooterVariant } = 
           data-gap="5"
           data-ruled={variant === "marketing" ? "" : undefined}
         >
-          <span className="fh-footer-mark" aria-hidden />
+          {variant === "marketing" ? null : <span className="fh-footer-mark" aria-hidden />}
           <span className="cap-site-footer-note fh-mono fh-tiny">
             {copyright("Foxhound")}, part of Foxing LLC.
           </span>

@@ -260,16 +260,21 @@
   }
   @media (width >= 64rem) {
     .fh-footer-columns {
-      grid-template-columns: 2fr repeat(4, minmax(0, 1fr));
+      /* The last column ends on the same edge as the bottom row. */
+      grid-template-columns: minmax(0, 20rem) repeat(4, auto);
+      justify-content: space-between;
       & > :first-child {
         grid-column: auto;
       }
     }
   }
-  /* Column links are quieter than their headings, so three lists read as one block. */
+  /* Muted headings over bright links, so the lists scan. */
   .fh-footer .fh-footer-columns a {
-    color: var(--muted);
     font-size: var(--fs-detail);
+    font-weight: var(--weight-regular);
+  }
+  /* Privacy and Terms read as the copyright line does, until pointed at. */
+  .fh-footer .cap-site-footer-links.fh-footer-legal a {
     font-weight: var(--weight-regular);
     &:hover,
     &[aria-current="page"] {
@@ -281,6 +286,15 @@
   }
   .fh-footer-bar nav.fh-footer-legal + nav[aria-label="Social"] {
     margin-inline-start: 0;
+  }
+  /* A phone wraps the bar: Privacy and Terms at the left of the second line, the icons at its right. */
+  @media (width < 40rem) {
+    .fh-footer-bar nav.fh-footer-legal {
+      margin-inline-start: 0;
+    }
+    .fh-footer-bar nav.fh-footer-legal + nav[aria-label="Social"] {
+      margin-inline-start: auto;
+    }
   }
   .fh-footer-mark {
     flex: none;
