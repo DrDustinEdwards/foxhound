@@ -17,11 +17,13 @@ import "capsomer/table.css";
 
 import { NewApiKey } from "~/components/new-api-key";
 import { isOwner } from "~/lib/auth";
+import { isCanceled } from "~/lib/auth/account";
 import { accountPost, accountScope } from "~/lib/auth/context";
 import { DemoForm } from "~/lib/demo/use-demo-guard";
 import { sendEvent } from "~/lib/integrations/deliver.server";
 import { ENDPOINT_ERROR, ENDPOINT_MAX_LENGTH, readEndpoint } from "~/lib/integrations/endpoint";
 import {
+  CANCELED_ACCOUNT,
   CONNECT_LINKS,
   isSignInTool,
   KIND_LABELS,
@@ -68,7 +70,13 @@ export async function loader({ context }: Route.LoaderArgs) {
     listIntegrationKeys(db, accountId),
     recentDeliveries(db, accountId),
   ]);
-  return { owner: true as const, connected, keys, deliveries, tools: offeredTools(env) };
+  return {
+    owner: true as const,
+    connected,
+    keys,
+    deliveries,
+    tools: offeredTools(env),
+  };
 }
 
 interface ActionResult {
@@ -90,6 +98,9 @@ export async function action({ request, context }: Route.ActionArgs) {
 
   if (!isOwner(auth.membership)) return refuse(403, OWNER_ONLY);
   const id = String(form.get("id") ?? "");
+
+  if ((intent === "add_webhook" || intent === "create_key") && (await isCanceled(db, accountId)))
+    return refuse(409, CANCELED_ACCOUNT);
 
   if (intent === "add_webhook") {
     const url = readEndpoint(form.get("url"));

@@ -226,6 +226,15 @@ export async function findActiveMembership(
   return rows[0] ?? null;
 }
 
+export async function isCanceled(db: Db, accountId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ cancelledAt: accounts.cancelledAt })
+    .from(accounts)
+    .where(eq(accounts.id, accountId))
+    .limit(1);
+  return Boolean(row?.cancelledAt);
+}
+
 export async function listAccountMembers(db: Db, accountId: string) {
   return db
     .select({
@@ -259,7 +268,11 @@ export async function removeMember(
   memberId: string,
 ): Promise<RemoveMemberResult> {
   const rows = await db
-    .select({ id: accountMembers.id, role: accountMembers.role, userId: accountMembers.userId })
+    .select({
+      id: accountMembers.id,
+      role: accountMembers.role,
+      userId: accountMembers.userId,
+    })
     .from(accountMembers)
     .where(and(eq(accountMembers.id, memberId), eq(accountMembers.accountId, accountId)))
     .limit(1);

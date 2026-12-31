@@ -211,6 +211,11 @@ describe("approving Foxhound in a tool", () => {
     expect(rows()).toEqual([]);
   });
 
+  it("does not start for a canceled account", async () => {
+    sqlite.prepare("UPDATE accounts SET cancelled_at = 1 WHERE id = 'acct_1'").run();
+    expect((await visit("intercom")).outcome).toBe("closed");
+  });
+
   it("is the owner's to do, and only for a tool this deployment has secrets for", async () => {
     expect((await visit("slack", { role: "member" })).outcome).toBe("owner");
     (env as { SLACK_SIGNING_SECRET?: string }).SLACK_SIGNING_SECRET = undefined;

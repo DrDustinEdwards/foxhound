@@ -19,6 +19,8 @@ import { DemoForm } from "~/lib/demo/use-demo-guard";
 import { NewApiKey } from "~/components/new-api-key";
 import type { Db } from "~/db";
 import { isOwner } from "~/lib/auth";
+import { isCanceled } from "~/lib/auth/account";
+import { CANCELED_ACCOUNT } from "~/lib/integrations/tool-names";
 import { accountPost, accountScope } from "~/lib/auth/context";
 import {
   createAccountApiKey,
@@ -98,6 +100,11 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
 
   if (intent === "create") {
+    if (await isCanceled(db, accountId))
+      return data<ActionResult>(
+        { action: intent, ok: false, error: CANCELED_ACCOUNT },
+        { status: 409 },
+      );
     const label = String(form.get("label") ?? "").trim();
     if (!label) {
       return data<ActionResult>(
@@ -355,7 +362,10 @@ function CallLogPanel({ log }: { log: Exclude<CallLog, { state: "owner-only" }> 
               {log.calls.map((call) => (
                 <tr key={call.id}>
                   <th scope="row">
-                    {formatDate(new Date(call.createdAt), { style: "medium", time: true }) ?? ""}
+                    {formatDate(new Date(call.createdAt), {
+                      style: "medium",
+                      time: true,
+                    }) ?? ""}
                   </th>
                   <td data-label="Tool" className="fh-mono">
                     {call.tool}

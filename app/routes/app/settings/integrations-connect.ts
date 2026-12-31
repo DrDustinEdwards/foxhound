@@ -2,6 +2,7 @@ import { data, redirect } from "react-router";
 
 import { appOrigin } from "~/lib/app-origin";
 import { isOwner } from "~/lib/auth";
+import { isCanceled } from "~/lib/auth/account";
 import { accountScope } from "~/lib/auth/context";
 import {
   authorizeAddress,
@@ -34,6 +35,7 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
     });
   // These are reads by method, so the demo's and an admin's view's refusal of writes does not cover them.
   if (auth.isDemo || auth.viewingAs || !isOwner(auth.membership)) return back("owner");
+  if (await isCanceled(db, accountId)) return back("closed");
 
   const origin = appOrigin(env);
   const query = new URL(request.url).searchParams;

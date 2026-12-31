@@ -6,6 +6,10 @@ export const isSignInTool = (value: string | null): value is keyof typeof TOOL_N
 
 export const OWNER_ONLY = "Only the account owner can manage integrations.";
 
+/** A canceled account's keys, webhooks and connections do nothing, so none is made for it. */
+export const CANCELED_ACCOUNT =
+  "This account is canceled. Switch to an open account at the top of the page and try again.";
+
 /** What coming back from a tool says. */
 export const OUTCOMES: Record<string, (tool: string) => string> = {
   connected: (tool) => `${tool} is connected.`,
@@ -16,9 +20,13 @@ export const OUTCOMES: Record<string, (tool: string) => string> = {
   taken: (tool) => `That ${tool} connection belongs to another Foxhound account.`,
   full: () => "This account has as many connections as it can. Remove one first.",
   owner: () => OWNER_ONLY,
+  closed: () => CANCELED_ACCOUNT,
 };
 
-export const KIND_LABELS: Record<string, string> = { webhook: "Webhook", ...TOOL_NAMES };
+export const KIND_LABELS: Record<string, string> = {
+  webhook: "Webhook",
+  ...TOOL_NAMES,
+};
 
 /** For a tool that would not let Foxhound remove itself. */
 export const removedHere = (kind: string) =>
