@@ -2,7 +2,6 @@ import { formatDate } from "capsomer/behavior/time";
 import { Alert } from "capsomer/react/banner";
 import { Button } from "capsomer/react/button";
 import { Empty } from "capsomer/react/empty";
-import { TextField } from "capsomer/react/field";
 import { ButtonLink, routerRenderLink } from "capsomer/react/link";
 import { Panel } from "capsomer/react/panel";
 import { SettingsLayout } from "capsomer/react/settings-row";
@@ -15,13 +14,15 @@ import "capsomer/empty.css";
 import "capsomer/status.css";
 import "capsomer/table.css";
 
+import { AddForm, EventBoxes, KeyForm, WebhookForm } from "~/components/integration-forms";
 import { NewApiKey } from "~/components/new-api-key";
-import { isOwner } from "~/lib/auth";
+import { isCanceled, isOwner } from "~/lib/auth";
 import { accountPost, accountScope } from "~/lib/auth/context";
 import { DemoForm } from "~/lib/demo/use-demo-guard";
 import { sendEvent } from "~/lib/integrations/deliver.server";
-import { ENDPOINT_ERROR, ENDPOINT_MAX_LENGTH, readEndpoint } from "~/lib/integrations/endpoint";
+import { ENDPOINT_ERROR, readEndpoint } from "~/lib/integrations/endpoint";
 import {
+  CANCELED_ACCOUNT,
   CONNECT_LINKS,
   isSignInTool,
   KIND_LABELS,
@@ -90,6 +91,9 @@ export async function action({ request, context }: Route.ActionArgs) {
 
   if (!isOwner(auth.membership)) return refuse(403, OWNER_ONLY);
   const id = String(form.get("id") ?? "");
+
+  if (["add_webhook", "create_key"].includes(intent) && (await isCanceled(db, accountId)))
+    return refuse(409, CANCELED_ACCOUNT);
 
   if (intent === "add_webhook") {
     const url = readEndpoint(form.get("url"));
@@ -184,100 +188,6 @@ function RowAction({
         <span className="cap-sr-only"> {about}</span>
       </Button>
     </DemoForm>
-  );
-}
-
-function AddForm({
-  title,
-  intent,
-  submit,
-  id,
-  children,
-}: {
-  title: string;
-  intent: string;
-  submit: string;
-  /** The connection it changes, for one that is not new. */
-  id?: string;
-  children: ReactNode;
-}) {
-  const navigation = useNavigation();
-  const pending = navigation.state !== "idle" && navigation.formData?.get("_action") === intent;
-  return (
-    <Panel title={title}>
-      <DemoForm method="post" className="cap-stack" data-gap="5">
-        <input type="hidden" name="_action" value={intent} />
-        {id ? <input type="hidden" name="id" value={id} /> : null}
-        {children}
-        <div className="cap-cluster" data-gap="4">
-          <Button type="submit" variant="primary" pending={pending}>
-            {submit}
-          </Button>
-          <ButtonLink to="?" variant="quiet">
-            Cancel
-          </ButtonLink>
-        </div>
-      </DemoForm>
-    </Panel>
-  );
-}
-
-/** One box for each event the kind of tool can have, with `chosen` ticked, or every one for a new webhook. */
-function EventBoxes({ kind, chosen }: { kind: string; chosen?: readonly string[] | null }) {
-  return (
-    <fieldset className="cap-field">
-      <legend className="cap-field-label">Events</legend>
-      <div className="cap-cluster" data-gap="4">
-        {offeredEvents(kind).map((type) => (
-          <label key={type} className="cap-check">
-            <input
-              type="checkbox"
-              name="events"
-              value={type}
-              defaultChecked={chosen?.includes(type) ?? true}
-            />{" "}
-            {EVENT_LABELS[type]}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
-function WebhookForm({ error }: { error?: string }) {
-  return (
-    <AddForm title="Add a Webhook" intent="add_webhook" submit="Add webhook">
-      <TextField
-        announce
-        name="url"
-        type="url"
-        label="Address"
-        placeholder="https://example.com/foxhound"
-        maxLength={ENDPOINT_MAX_LENGTH}
-        autoComplete="off"
-        required
-        error={error}
-      />
-      <EventBoxes kind="webhook" />
-    </AddForm>
-  );
-}
-
-function KeyForm({ error }: { error?: string }) {
-  return (
-    <AddForm title="New Integration Key" intent="create_key" submit="Create key">
-      <TextField
-        announce
-        name="label"
-        type="text"
-        label="Name"
-        placeholder="e.g. Gorgias"
-        maxLength={API_KEY_LABEL_MAX_LENGTH}
-        autoComplete="off"
-        required
-        error={error}
-      />
-    </AddForm>
   );
 }
 

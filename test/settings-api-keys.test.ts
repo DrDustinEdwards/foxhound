@@ -77,6 +77,14 @@ async function post(
 }
 
 describe("creating a key stores a hash and returns the secret once", () => {
+  it("makes none for a canceled account, where it could not work", async () => {
+    sqlite.prepare("UPDATE accounts SET cancelled_at = 1 WHERE id = ?").run(ACCOUNT);
+    const { status, body } = await post({ _action: "create", label: "x" });
+    expect(status).toBe(409);
+    expect(body).toMatchObject({ ok: false });
+    expect(keyRows(ACCOUNT)).toEqual([]);
+  });
+
   it("stores the key on the ACTIVE account and returns a working token", async () => {
     const res = await post({ _action: "create", label: "My agent" });
 

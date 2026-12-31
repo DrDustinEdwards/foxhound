@@ -18,8 +18,9 @@ import "capsomer/table.css";
 import { DemoForm } from "~/lib/demo/use-demo-guard";
 import { NewApiKey } from "~/components/new-api-key";
 import type { Db } from "~/db";
-import { isOwner } from "~/lib/auth";
+import { isCanceled, isOwner } from "~/lib/auth";
 import { accountPost, accountScope } from "~/lib/auth/context";
+import { CANCELED_ACCOUNT } from "~/lib/integrations/tool-names";
 import {
   createAccountApiKey,
   listAccountApiKeys,
@@ -98,6 +99,11 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
 
   if (intent === "create") {
+    if (await isCanceled(db, accountId))
+      return data<ActionResult>(
+        { action: intent, ok: false, error: CANCELED_ACCOUNT },
+        { status: 409 },
+      );
     const label = String(form.get("label") ?? "").trim();
     if (!label) {
       return data<ActionResult>(

@@ -135,6 +135,18 @@ describe("the owner", () => {
   });
 });
 
+it("a canceled account gets no key and no webhook, since neither would work", async () => {
+  sqlite.prepare("UPDATE accounts SET cancelled_at = 1 WHERE id = 'acct_1'").run();
+  const key = await post([
+    ["_action", "create_key"],
+    ["label", "Zendesk"],
+  ]);
+  expect(key).toMatchObject({ status: 409, ok: false });
+  expect(key.secret).toBeUndefined();
+  expect((await add("https://example.com")).status).toBe(409);
+  expect(sqlite.prepare("SELECT count(*) AS n FROM api_keys").get()).toEqual({ n: 0 });
+});
+
 it("a member who is not the owner reads and changes nothing", async () => {
   await addTool(sqlite);
   expect(await load("member")).toEqual({ owner: false });

@@ -33,8 +33,8 @@ const recovering = ({ caption, line, note, next }: PaymentProgress) => [
           url: line.image,
           width: LINE_WIDTH / 4,
           height: Math.round(lineHeight("soft") / 4),
+          // Not `rounded`: Intercom crops the picture to an oval.
           align: "full_width",
-          rounded: true,
         },
       ]
     : []),
