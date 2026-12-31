@@ -1,6 +1,6 @@
 # Foxhound for Zapier
 
-Eight triggers and one search, on the Worker's `/api/v1` (`app/lib/integrations/api.server.ts`) with an integration key.
+Nine triggers and one search, on the Worker's `/api/v1` (`app/lib/integrations/api.server.ts`) with an integration key.
 A trigger adds a webhook when a Zap is turned on and removes it when it is turned off.
 
 - `npm ci`, then `npm run zapier validate` and `npm run zapier build` run Zapier's own checks and build what `push`
