@@ -79,9 +79,7 @@ export const BILLING_FAQ_PARTS: (string | { to: string; label: string })[] = [
 /** Each fact is stated in full elsewhere on the site. */
 export const HERO_FACTS: { text: string; to?: string }[] = [
   { text: "On the Stripe App Marketplace", to: STRIPE_APP_LISTING_URL },
-  { text: "No monthly fee", to: "/pricing" },
   { text: "Cancel any time" },
   { text: "Card numbers stay on Stripe", to: "/security#card-data" },
-  { text: "AES-256 encryption", to: "/security#encryption" },
   { text: "Based in Texas, US", to: "/about" },
 ];

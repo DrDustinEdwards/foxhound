@@ -20,7 +20,6 @@ describe("calculatorFigures", () => {
       stillUnpaid: 432,
       foxhoundFee: 94,
       netGain: 374,
-      netGainAnnual: 4488,
     });
   });
 

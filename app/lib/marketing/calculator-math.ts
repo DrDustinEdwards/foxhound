@@ -32,7 +32,6 @@ export function calculatorFigures({
     stillUnpaid: remaining - foxhoundRecovers,
     foxhoundFee,
     netGain,
-    netGainAnnual: netGain * 12,
   };
 }
 

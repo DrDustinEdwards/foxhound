@@ -35,7 +35,6 @@ export function RecoveryCalculator({ heading }: { heading: ReactNode }) {
     stillUnpaid,
     foxhoundFee,
     netGain,
-    netGainAnnual,
   } = calculatorFigures({
     mrr,
     failureShare,
@@ -105,11 +104,10 @@ export function RecoveryCalculator({ heading }: { heading: ReactNode }) {
       </div>
       <div>
         <p className="fh-calc-answer fh-success">
-          <span data-calc="netGainAnnual">{fmt(netGainAnnual)}</span> a year
+          <span data-calc="netGain">{fmt(netGain)}</span> a month
         </p>
         <p className="fh-copy fh-text">
-          You keep <span data-calc="netGain">{fmt(netGain)}</span> a month after the{" "}
-          <span data-calc="foxhoundFee">{fmt(foxhoundFee)}</span> fee.
+          You keep that after the <span data-calc="foxhoundFee">{fmt(foxhoundFee)}</span> fee.
         </p>
         <p className="fh-calc-of fh-label">
           <span data-calc="failedRevenue">{fmt(failedRevenue)}</span> in failed payments a month
