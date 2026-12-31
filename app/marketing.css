@@ -331,22 +331,10 @@
       color: var(--header-brand);
     }
   }
-  .fh-footer-legal {
-    margin-inline-start: auto;
-  }
-  .fh-footer-bar nav.fh-footer-legal + nav[aria-label="Social"] {
-    margin-inline-start: 0;
-  }
-  /* A phone wraps the bar: Privacy and Terms at the left of the second line, the icons at its right. */
+  /* A phone wraps the bar: Privacy and Terms take the second line, beside the icons. */
   @media (width < 40rem) {
     .fh-footer-bar > .cap-site-footer-note {
       inline-size: 100%;
-    }
-    .fh-footer-bar nav.fh-footer-legal {
-      margin-inline-start: 0;
-    }
-    .fh-footer-bar nav.fh-footer-legal + nav[aria-label="Social"] {
-      margin-inline-start: auto;
     }
   }
 }
