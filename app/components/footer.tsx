@@ -2,7 +2,8 @@ import { copyright } from "capsomer/behavior/family-footer";
 import { useLocation } from "react-router";
 import { Link } from "capsomer/react/link";
 
-import { SOCIAL_LINKS, STRIPE_APP_LISTING_URL } from "~/lib/constants";
+import { SOCIAL_LINKS } from "~/lib/constants";
+import { INTEGRATIONS, INTEGRATIONS_PATH } from "~/lib/integrations/directory";
 import { Wordmark } from "./wordmark";
 
 export const COLUMNS: {
@@ -16,18 +17,16 @@ export const COLUMNS: {
       { to: "/product/recovery", label: "Recovery" },
       { to: "/product/disputes", label: "Disputes" },
       { to: "/product/intelligence", label: "Intelligence" },
-      { to: STRIPE_APP_LISTING_URL, label: "Stripe App" },
-      { to: "/tools/dispute-evidence-extension", label: "Chrome extension" },
-      { to: "/tools/grok-bot", label: "Grok Bot" },
+      { to: "/features", label: "Features" },
+      { to: "/pricing", label: "Pricing" },
+      { to: "/demos", label: "Demos" },
     ],
   },
   {
-    heading: "Explore",
+    heading: "Integrations",
     links: [
-      { to: "/pricing", label: "Pricing" },
-      { to: "/demos", label: "Demos" },
-      { to: "/features", label: "Features" },
-      { to: "/tools", label: "Free tools" },
+      ...INTEGRATIONS.flatMap(({ to, footer }) => (footer ? [{ to, label: footer }] : [])),
+      { to: INTEGRATIONS_PATH, label: "All integrations" },
     ],
   },
   {
@@ -35,6 +34,7 @@ export const COLUMNS: {
     links: [
       { to: "/docs", label: "Docs" },
       { to: "/blog", label: "Blog" },
+      { to: "/tools", label: "Free tools" },
       { to: "/decline-codes", label: "Decline codes" },
       { to: "/about", label: "About" },
       { to: "/contact", label: "Contact" },

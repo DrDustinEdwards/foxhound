@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { COLUMNS } from "~/components/footer";
 import { NAV_LINKS } from "~/components/header";
+import { renderHeaderLink } from "~/components/site-header";
+import { DOC_GUIDES } from "~/lib/marketing/docs-content";
 import { MARKETING_PILL_ITEMS, PLATFORM_LINKS, PRODUCT_MANIFEST } from "~/lib/nav/manifest";
 
 import { findByFile, routePaths, ROUTES } from "./helpers/route-paths";
@@ -30,7 +32,11 @@ const LINK_SOURCES: [string, string[]][] = [
   ["marketing header static and CTA links", HEADER_STATIC_LINKS],
   [
     "footer columns",
-    COLUMNS.flatMap((c) => c.links.map((l) => l.to)).filter((to) => !to.startsWith("https://")),
+    COLUMNS.flatMap((c) => c.links.map((l) => l.to))
+      .filter((to) => !to.startsWith("https://"))
+      // A guide is one :slug route, so it is checked against the guides themselves.
+      .map((to) => to.split("#")[0]!)
+      .filter((to) => !DOC_GUIDES.some((guide) => to === `/docs/${guide.slug}`)),
   ],
   ["section pill", MARKETING_PILL_ITEMS.map((i) => i.to)],
 ];
@@ -62,5 +68,13 @@ describe("nav links match routes.ts", () => {
       missing,
       "real app-shell routes with no manifest entry (add each, or add it to NAV_EXCLUDED_ROUTES with a reason)",
     ).toEqual([]);
+  });
+});
+
+// Access signs an admin in on the /admin page itself and does not cover /admin.data, so a client-side link answers 404.
+describe("the account menu's Admin link", () => {
+  it("is a plain anchor, loading the whole page", () => {
+    expect(renderHeaderLink({ href: "/admin", children: "Admin" }).type).toBe("a");
+    expect(renderHeaderLink({ href: "/settings", children: "Settings" }).type).not.toBe("a");
   });
 });

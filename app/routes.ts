@@ -40,6 +40,7 @@ export default [
       route(":product", "./routes/demos/product.ts"),
     ]),
     route("features", "./routes/features.tsx"),
+    route("integrations", "./routes/integrations.tsx"),
     route("about", "./routes/about.tsx"),
     route("contact", "./routes/contact.tsx"),
     route("privacy", "./routes/privacy.tsx"),

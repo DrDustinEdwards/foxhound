@@ -234,8 +234,12 @@
       color: var(--header-brand);
     }
   }
+  /* The bottom row is quiet until pointed at. The hover is restated here: this rule outranks the one above. */
   .fh-footer .cap-site-footer-links a {
     color: var(--muted);
+    &:hover {
+      color: var(--header-brand);
+    }
   }
   .fh-footer-bar nav[aria-label="Social"] {
     margin-inline-start: auto;
