@@ -85,7 +85,7 @@ export const INTEGRATION_GROUPS: { heading: string; items: Integration[] }[] = [
       },
       {
         name: "Intercom",
-        to: LISTED.intercom ? "/docs/helpdesks" : undefined,
+        to: LISTED.intercom ? "/docs/intercom" : undefined,
         description: "See failed payments and disputes for a customer in the Intercom inbox.",
       },
     ],

@@ -61,7 +61,8 @@ export default function DocGuidePage({ loaderData }: Route.ComponentProps) {
 
   const at = DOC_GUIDES.findIndex((g) => g.slug === guide.slug);
   const previous = DOC_GUIDES[at - 1];
-  const next = DOC_GUIDES[at + 1];
+  // A guide in review is not in the list, so nothing follows it.
+  const next = at === -1 ? undefined : DOC_GUIDES[at + 1];
   const product = PRODUCT_ORDER.map((key) => PRODUCTS[key]).find((p) => p.key === guide.slug);
 
   return (
