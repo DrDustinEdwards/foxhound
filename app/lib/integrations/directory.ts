@@ -76,7 +76,8 @@ export const INTEGRATION_GROUPS: { heading: string; items: Integration[] }[] = [
     items: [
       {
         name: "WooCommerce",
-        description: "Send shoppers back to your store to pay, and stop reminders once they pay.",
+        description:
+          "Send shoppers back to your store to pay, and stop reminders once the payment goes through.",
       },
       {
         name: "Zendesk",
