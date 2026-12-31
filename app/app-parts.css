@@ -251,7 +251,7 @@
   }
   .fh-footer-columns {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-7-5) var(--space-6);
     padding-block: var(--space-8);
     & > :first-child {
@@ -260,10 +260,20 @@
   }
   @media (width >= 64rem) {
     .fh-footer-columns {
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: 2fr repeat(3, minmax(0, 1fr));
       & > :first-child {
         grid-column: auto;
       }
+    }
+  }
+  /* Column links are quieter than their headings, so three lists read as one block. */
+  .fh-footer .fh-footer-columns a {
+    color: var(--muted);
+    font-size: var(--fs-detail);
+    font-weight: var(--weight-regular);
+    &:hover,
+    &[aria-current="page"] {
+      color: var(--header-brand);
     }
   }
   .fh-footer-mark {

@@ -3,7 +3,6 @@ import { useLocation } from "react-router";
 import { Link } from "capsomer/react/link";
 
 import { SOCIAL_LINKS } from "~/lib/constants";
-import { INTEGRATIONS, INTEGRATIONS_PATH } from "~/lib/integrations/directory";
 import { Wordmark } from "./wordmark";
 
 export const COLUMNS: {
@@ -17,32 +16,26 @@ export const COLUMNS: {
       { to: "/product/recovery", label: "Recovery" },
       { to: "/product/disputes", label: "Disputes" },
       { to: "/product/intelligence", label: "Intelligence" },
+      { to: "/integrations", label: "Integrations" },
       { to: "/features", label: "Features" },
-      { to: "/pricing", label: "Pricing" },
-      { to: "/demos", label: "Demos" },
-    ],
-  },
-  {
-    heading: "Integrations",
-    links: [
-      ...INTEGRATIONS.flatMap(({ to, footer }) => (footer ? [{ to, label: footer }] : [])),
-      { to: INTEGRATIONS_PATH, label: "All integrations" },
     ],
   },
   {
     heading: "Resources",
     links: [
+      { to: "/pricing", label: "Pricing" },
+      { to: "/demos", label: "Demos" },
       { to: "/docs", label: "Docs" },
       { to: "/blog", label: "Blog" },
-      { to: "/tools", label: "Free tools" },
       { to: "/decline-codes", label: "Decline codes" },
-      { to: "/about", label: "About" },
-      { to: "/contact", label: "Contact" },
+      { to: "/tools", label: "Free tools" },
     ],
   },
   {
-    heading: "Legal",
+    heading: "Company",
     links: [
+      { to: "/about", label: "About" },
+      { to: "/contact", label: "Contact" },
       { to: "/privacy", label: "Privacy" },
       { to: "/terms", label: "Terms" },
       { to: "/security", label: "Security" },

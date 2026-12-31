@@ -1,18 +1,15 @@
-// Everything public that connects to Foxhound, once: the /integrations page lists all of it, and the footer the rows
-// that carry a `footer` name. A tool its store has not approved yet is left out (LISTED).
+// Everything that connects to Foxhound, once, for /integrations. A tool its store is still reviewing is named and marked,
+// with no link until the store has approved it (LISTED for the ones merchants add from Settings).
 import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
 import { LISTED } from "~/lib/integrations/listed";
 
 export const INTEGRATIONS_PATH = "/integrations";
-const EMDASH_PLUGIN_URL = "https://plugins.emdashcms.com/plugins/@foxhoundapp.com/foxhound";
 
 export interface Integration {
   name: string;
-  /** Where the row goes: the guide or page about it, else its store listing. */
-  to: string;
+  /** The guide or page about it, else its store listing. None: its store is still reviewing it. */
+  to?: string;
   description: string;
-  /** Its name in the footer. Left out, it is on /integrations only. */
-  footer?: string;
 }
 
 export const INTEGRATION_GROUPS: { heading: string; items: Integration[] }[] = [
@@ -23,35 +20,54 @@ export const INTEGRATION_GROUPS: { heading: string; items: Integration[] }[] = [
         name: "Stripe App",
         to: STRIPE_APP_LISTING_URL,
         description: "Install Foxhound from the Stripe App Marketplace and use it inside Stripe.",
-        footer: "Stripe App",
       },
       {
         name: "Chrome Extension",
         to: "/tools/dispute-evidence-extension",
         description: "Capture the pages that support a dispute and put them in one PDF.",
-        footer: "Chrome extension",
+      },
+      {
+        name: "Firefox Add-On",
+        description: "The same dispute evidence capture, in Firefox.",
+      },
+    ],
+  },
+  {
+    heading: "Stores and Helpdesks",
+    items: [
+      {
+        name: "WooCommerce",
+        description: "Send shoppers back to your store to pay, and stop reminders once they have.",
+      },
+      {
+        name: "Zendesk",
+        to: LISTED.zendesk ? "/docs/helpdesks" : undefined,
+        description: "See the failed payments and disputes of a customer beside their ticket.",
+      },
+      {
+        name: "Intercom",
+        to: LISTED.intercom ? "/docs/helpdesks" : undefined,
+        description: "See the failed payments and disputes of a customer in the inbox.",
       },
     ],
   },
   {
     heading: "Team Tools and Your Own Code",
     items: [
-      ...(LISTED.slack
-        ? [
-            {
-              name: "Slack",
-              to: "/docs/slack",
-              description:
-                "Failed payments, recoveries, and disputes in a channel, and lookups with /foxhound.",
-              footer: "Slack",
-            },
-          ]
-        : []),
+      {
+        name: "Slack",
+        to: LISTED.slack ? "/docs/slack" : undefined,
+        description: "Payments and disputes in a channel, and lookups with /foxhound.",
+      },
       {
         name: "Webhooks and API",
         to: "/docs/integrations",
         description: "Send events to your own tools, and look up a customer by email.",
-        footer: "Webhooks and API",
+      },
+      {
+        name: "EmDash Plugin",
+        to: "https://plugins.emdashcms.com/plugins/@foxhoundapp.com/foxhound",
+        description: "See disputes and failed payments in the admin of an EmDash site.",
       },
     ],
   },
@@ -62,27 +78,16 @@ export const INTEGRATION_GROUPS: { heading: string; items: Integration[] }[] = [
         name: "Claude and Other AI Apps",
         to: "/docs/platform#connecting-an-agent",
         description: "Ask about your payments and disputes from an app that speaks MCP.",
-        footer: "Claude and AI apps",
       },
       {
         name: "Dispute Bot for Grok Bot",
         to: "/tools/grok-bot",
         description: "Paste a dispute or a declined payment and the bot says what to do.",
-        footer: "Grok Bot",
       },
-    ],
-  },
-  {
-    heading: "Your Website",
-    items: [
       {
-        name: "EmDash Plugin",
-        to: EMDASH_PLUGIN_URL,
-        description:
-          "See disputes, failed payments, and recoveries in the admin of an EmDash site.",
+        name: "Grok Plugin",
+        description: "Ask Grok about your failed payments and disputes.",
       },
     ],
   },
 ];
-
-export const INTEGRATIONS = INTEGRATION_GROUPS.flatMap((group) => group.items);

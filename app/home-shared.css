@@ -137,11 +137,31 @@
       gap: var(--space-7);
     }
   }
+  /* /integrations: three to a row under each heading, one to a row on a phone. */
   .fh-integration-group {
     display: grid;
     gap: var(--space-5);
+    padding-block: var(--space-7);
     & + & {
-      margin-block-start: var(--space-8);
+      border-block-start: var(--line-w) solid var(--line);
+    }
+  }
+  .fh-integration-row {
+    display: grid;
+    gap: var(--space-6);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    text-wrap: pretty;
+    & > li {
+      display: grid;
+      align-content: start;
+      gap: var(--space-2);
+    }
+  }
+  @media (width >= 48rem) {
+    .fh-integration-row {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
   /* Questions, on every public page. */
