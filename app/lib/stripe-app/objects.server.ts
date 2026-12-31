@@ -25,6 +25,7 @@ import {
 import { getDisputeDetail, type DisputeDetail } from "~/lib/disputes/queries.server";
 import { groupSumByCurrency } from "~/lib/money/totals";
 import { openPath } from "~/lib/nav/open-path";
+import { latestCleanClick } from "~/lib/recovery/attribution";
 import { FAILED_PAYMENT_STATUS_LABELS, NOT_EMAILED_STATUS_LABEL } from "~/lib/recovery/labels";
 import { heldReason } from "~/lib/recovery/held-reason.server";
 import { readRecoverySwitch } from "~/lib/settings/queries.server";
@@ -172,15 +173,10 @@ export function panelStep(s: RecoveryStepRow, open: boolean): PanelStep {
   else if (r.startsWith("retry_")) outcome = stepResultWords(r, true);
   // Asked for in another payment's email, whose clicks are on this step too.
   else if (r === EMAIL_COVERED)
-    outcome = s.clickedAt && !s.clickSuspectReason ? "Clicked" : "Sent with another payment";
+    outcome = latestCleanClick(s) ? "Clicked" : "Sent with another payment";
   else if (NO_EFFECT_RESULTS.includes(r)) outcome = label === "Email" ? "Not sent" : "Skipped";
   else if (r.startsWith("email_"))
-    outcome =
-      s.clickedAt && !s.clickSuspectReason
-        ? "Clicked"
-        : s.openedAt || s.clickedAt
-          ? "Opened"
-          : "Sent";
+    outcome = latestCleanClick(s) ? "Clicked" : s.openedAt || s.clickedAt ? "Opened" : "Sent";
   return { label, at, outcome };
 }
 

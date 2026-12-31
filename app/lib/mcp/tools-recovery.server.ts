@@ -1,4 +1,5 @@
 import { getRecoveryStats } from "~/lib/dashboard/stats.server";
+import { latestCleanClick } from "~/lib/recovery/attribution";
 import { isCardExpired, isCardExpiringSoon } from "~/lib/recovery/expiring-card";
 import {
   getFailedPaymentDetail,
@@ -35,7 +36,7 @@ function stepForAgent(row: RecoveryStepRow) {
     attemptCount: row.attemptCount,
     nextRetryAt: row.nextRetryAt,
     openedAt: row.openedAt,
-    clickedAt: row.clickedAt,
+    clickedAt: latestCleanClick(row),
     emailOpenedCount: row.emailOpenedCount,
     emailClickedCount: row.emailClickedCount,
     abVariant: row.abVariant,

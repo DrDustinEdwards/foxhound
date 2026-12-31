@@ -10,6 +10,7 @@ import {
   winBackSequences,
 } from "~/db";
 import type { DeclineCategory } from "~/lib/constants";
+import { latestCleanClick } from "./attribution";
 import { tookEffectResult } from "./dashboard-queries.server";
 import type { ExpiringCardAlertRow, RecoveryStepRow, WinBackSequenceRow } from "./queries.server";
 
@@ -87,6 +88,7 @@ export async function listExecutedRecoverySteps(
       openedAt: recoverySteps.openedAt,
       clickedAt: recoverySteps.clickedAt,
       clickSuspectReason: recoverySteps.clickSuspectReason,
+      lastCleanClickAt: recoverySteps.lastCleanClickAt,
       aiSubject: recoverySteps.aiSubject,
       aiBodyHtml: recoverySteps.aiBodyHtml,
       declineCategory: failedPayments.declineCategory,
@@ -109,7 +111,7 @@ export async function listExecutedRecoverySteps(
     executedAt: r.executedAt as Date,
     result: r.result,
     openedAt: r.openedAt,
-    clickedAt: r.clickSuspectReason ? null : r.clickedAt,
+    clickedAt: latestCleanClick(r),
     aiSubject: r.aiSubject,
     aiBodyHtml: r.aiBodyHtml,
     declineCategory: r.declineCategory as DeclineCategory,

@@ -82,6 +82,7 @@ async function attribution(db: Awaited<ReturnType<typeof seed>>) {
       result: recoverySteps.result,
       clickedAt: recoverySteps.clickedAt,
       clickSuspectReason: recoverySteps.clickSuspectReason,
+      lastCleanClickAt: recoverySteps.lastCleanClickAt,
     })
     .from(recoverySteps)
     .where(eq(recoverySteps.failedPaymentId, PAYMENT));

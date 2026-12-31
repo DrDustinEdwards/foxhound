@@ -1,13 +1,20 @@
 import { likeStartsWith } from "@dustinedwards/site-runtime/d1";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
-import { type AnyColumn, and, eq, gte, isNull, ne, sql } from "drizzle-orm";
+import { type AnyColumn, and, eq, exists, gte, isNull, ne, notExists, or, sql } from "drizzle-orm";
 
 import type { Db, MoneyWriteBatch } from "~/db";
-import { failedPayments, getDb, outcomes, recoveredPayments, recoverySteps } from "~/db";
-import { DAY_MS } from "~/lib/constants";
+import {
+  billingLineItems,
+  failedPayments,
+  getDb,
+  outcomes,
+  recoveredPayments,
+  recoverySteps,
+} from "~/db";
+import { type AttributionKind, DAY_MS } from "~/lib/constants";
 import { executeMoneyWrite } from "~/lib/money/execute";
 
-import { isBillableAttribution, type ResolvedAttribution } from "./attribution";
+import { isBillableAttribution, recoveryMethodOf, type ResolvedAttribution } from "./attribution";
 
 // One atomic money-write batch: the recovered_payments row (the billing denominator) and its outcomes row. The
 // retry executor never inserts here; it only reconciles with an UPDATE.
@@ -45,7 +52,29 @@ export function buildRecoveryBatch(db: Db, input: RecordRecoveryInput): MoneyWri
   const fromMarker = (column: AnyColumn) =>
     sql`(select ${column} from ${failedPayments} where ${failedPayments.id} = ${input.failedPaymentId})`;
   // THE GUARD IS JOINED TO THE WRITE. If the status flip matched nothing (recovery canceled a moment earlier), this
-  // is NULL, the NOT NULL account_id refuses the insert and the batch rolls back: no billable row.
+  // is NULL, the NOT NULL account_id refuses the insert and the batch rolls back: no billable row. The same when the
+  // click it bills on was marked suspect since it was read; the redelivery attributes it again.
+  const { ref, clickedAt } = input.attribution;
+  const clickStillClean =
+    ref && clickedAt
+      ? exists(
+          db
+            .select({ id: recoverySteps.id })
+            .from(recoverySteps)
+            .where(
+              and(
+                eq(recoverySteps.id, ref),
+                or(
+                  eq(recoverySteps.lastCleanClickAt, clickedAt),
+                  and(
+                    eq(recoverySteps.clickedAt, clickedAt),
+                    isNull(recoverySteps.clickSuspectReason),
+                  ),
+                ),
+              ),
+            ),
+        )
+      : undefined;
   const accountIdIfFlipped = sql`(${db
     .select({ accountId: failedPayments.accountId })
     .from(failedPayments)
@@ -55,6 +84,7 @@ export function buildRecoveryBatch(db: Db, input: RecordRecoveryInput): MoneyWri
         eq(failedPayments.accountId, input.accountId),
         eq(failedPayments.status, "recovered"),
         eq(failedPayments.resolvedAt, input.recoveredAt),
+        clickStillClean,
       ),
     )})`;
   // Outcomes goes FIRST: its key makes a second recorder read as a replay before the guarded insert can refuse.
@@ -98,56 +128,78 @@ export function buildRecoveryBatch(db: Db, input: RecordRecoveryInput): MoneyWri
   ];
 }
 
-export interface RetryReconciliationInput {
+interface ReattributionInput {
   accountId: string;
   failedPaymentId: string;
-  /** The cause of the recovery. */
-  stepId: string;
   recoveredAt: Date;
-  /** Upgrade only a row at this attribution; absent, any not already foxhound_retry. */
-  fromKind?: "stripe_baseline";
+  attribution: ResolvedAttribution;
+  /** Change only a row at this attribution; absent, any not already at the new one. */
+  fromKind?: AttributionKind;
+  /** Leave a recovery already on an invoice as it was billed. */
+  unbilledOnly?: boolean;
 }
 
 /**
- * For the reverse race: the webhook (the sole inserter) recorded the payment before the retry's step landed, so it
- * fell back to a lesser attribution. UPDATE only, so it cannot collide with that insert.
+ * Moves a recorded recovery to another attribution: a retry that landed after the webhook (the sole inserter) recorded
+ * the payment, or an email click found suspect afterwards. UPDATE only, so it cannot collide with that insert.
  */
-function buildRetryReconciliationBatch(db: Db, input: RetryReconciliationInput): MoneyWriteBatch {
-  const key = `recovery:${input.failedPaymentId}`;
+export function buildReattributionBatch(db: Db, input: ReattributionInput): MoneyWriteBatch {
+  const { accountId, failedPaymentId, attribution, fromKind } = input;
+  const attributed = isBillableAttribution(attribution.kind);
+  const from = (column: AnyColumn) =>
+    fromKind ? eq(column, fromKind) : ne(column, attribution.kind);
+  const unbilled = input.unbilledOnly
+    ? notExists(
+        db
+          .select({ id: billingLineItems.id })
+          .from(billingLineItems)
+          .where(
+            sql`${billingLineItems.recoveredPaymentId} in (select "id" from ${recoveredPayments} where "failed_payment_id" = ${failedPaymentId})`,
+          ),
+      )
+    : undefined;
   return [
     db
       .update(recoveredPayments)
       .set({
-        attributionKind: "foxhound_retry",
-        attributionRef: input.stepId,
-        recoveredByStepId: input.stepId,
-        recoveryMethod: "foxhound_retry",
-        attributedAt: input.recoveredAt,
+        attributionKind: attribution.kind,
+        attributionRef: attribution.ref,
+        recoveredByStepId: attribution.ref,
+        recoveryMethod: recoveryMethodOf(attribution.kind),
+        attributedAt: attributed ? input.recoveredAt : null,
       })
       .where(
         and(
-          eq(recoveredPayments.failedPaymentId, input.failedPaymentId),
-          eq(recoveredPayments.accountId, input.accountId),
-          input.fromKind
-            ? eq(recoveredPayments.attributionKind, input.fromKind)
-            : ne(recoveredPayments.attributionKind, "foxhound_retry"),
+          eq(recoveredPayments.failedPaymentId, failedPaymentId),
+          eq(recoveredPayments.accountId, accountId),
+          from(recoveredPayments.attributionKind),
+          unbilled,
         ),
       ),
     db
       .update(outcomes)
       .set({
-        outcome: "recovered_attributed",
-        attributionKind: "foxhound_retry",
-        attributedRef: input.stepId,
+        outcome: attributed ? "recovered_attributed" : "recovered_baseline",
+        attributionKind: attribution.kind,
+        attributedRef: attribution.ref,
       })
       .where(
         and(
-          eq(outcomes.idempotencyKey, key),
-          eq(outcomes.accountId, input.accountId),
-          ne(outcomes.attributionKind, "foxhound_retry"),
+          eq(outcomes.idempotencyKey, `recovery:${failedPaymentId}`),
+          eq(outcomes.accountId, accountId),
+          from(outcomes.attributionKind),
+          unbilled,
         ),
       ),
   ];
+}
+
+export interface RetryReconciliationInput extends Pick<
+  ReattributionInput,
+  "accountId" | "failedPaymentId" | "recoveredAt"
+> {
+  /** The retry that caused the recovery. */
+  stepId: string;
 }
 
 /** The first statement (the recovered_payments UPDATE) changed a row. */
@@ -163,13 +215,18 @@ export async function reconcileRetryRecovery(
   env: Env,
   input: RetryReconciliationInput,
 ): Promise<boolean> {
+  const { stepId, ...recovery } = input;
   for (let attempt = 0; attempt < RECONCILE_RETRY_DELAYS_MS.length; attempt++) {
     const delayMs = RECONCILE_RETRY_DELAYS_MS[attempt];
     if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
     const result = await executeMoneyWrite(env, {
       accountId: input.accountId,
       idempotencyKey: `recovery-reconcile:${input.failedPaymentId}:${attempt}`,
-      build: (db) => buildRetryReconciliationBatch(db, input),
+      build: (db) =>
+        buildReattributionBatch(db, {
+          ...recovery,
+          attribution: { kind: "foxhound_retry", ref: stepId },
+        }),
     });
     if (upgradedARow(result)) return true;
   }
@@ -228,10 +285,10 @@ export async function upgradeMissedRetryAttributions(
         accountId: row.accountId,
         idempotencyKey: `recovery-reconcile-sweep:${row.failedPaymentId}:${row.stepId}`,
         build: (bdb) =>
-          buildRetryReconciliationBatch(bdb, {
+          buildReattributionBatch(bdb, {
             accountId: row.accountId,
             failedPaymentId: row.failedPaymentId,
-            stepId: row.stepId,
+            attribution: { kind: "foxhound_retry", ref: row.stepId },
             recoveredAt: row.recoveredAt,
             fromKind: "stripe_baseline",
           }),

@@ -56,6 +56,7 @@ describe("buildEvidenceFacts (grounded only in real records)", () => {
         openedAt: null,
         clickedAt,
         clickSuspectReason: "too_fast",
+        lastCleanClickAt: null,
       },
       {
         stepType: "email_day3",
@@ -63,6 +64,7 @@ describe("buildEvidenceFacts (grounded only in real records)", () => {
         openedAt: null,
         clickedAt,
         clickSuspectReason: null,
+        lastCleanClickAt: null,
       },
     ]);
     expect(facts.communications.map((c) => c.clickedAt)).toEqual([null, clickedAt]);
