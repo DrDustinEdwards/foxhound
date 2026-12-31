@@ -331,10 +331,10 @@
       color: var(--header-brand);
     }
   }
-  /* A phone wraps the bar: Privacy and Terms take the second line, beside the icons. */
+  /* A phone wraps the bar: the mark and copyright line, then Privacy, Terms, and the icons. */
   @media (width < 40rem) {
     .fh-footer-bar > .cap-site-footer-note {
-      inline-size: 100%;
+      inline-size: calc(100% - 1.75rem - var(--space-5));
     }
   }
 }
