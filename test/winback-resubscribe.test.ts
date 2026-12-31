@@ -49,7 +49,12 @@ vi.mock("~/lib/stripe/client", () => {
         if (!harness.subscription) throw new Error("no such subscription");
         return harness.subscription;
       },
-      list: async () => ({ data: harness.current }),
+      // As Stripe does: a status filters, and none lists all that are not canceled.
+      list: async ({ status }: { status?: string }) => ({
+        data: (harness.current as { status: string }[]).filter(
+          (s) => !status || s.status === status,
+        ),
+      }),
     },
     invoicePayments: {
       list: async function* () {
