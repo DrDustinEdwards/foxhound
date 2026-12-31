@@ -89,7 +89,9 @@
   "overrides": {
     "@esbuild-kit/core-utils": {
       "esbuild": "0.28.2"
-    }
+    },
+    "glob@^14": "^15.0.14",
+    "ws@^8": "^8.23.4"
   },
   "engines": {
     "node": "26.13.1"
