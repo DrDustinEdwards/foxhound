@@ -290,20 +290,15 @@ function SlackMessage() {
               <HoundMark />
             </span>
             <div>
-              <p className="fh-small">
-                <span className="fh-semibold fh-text">Foxhound</span>{" "}
-                <span className="fh-home-message-app fh-tiny fh-medium fh-soft">APP</span>{" "}
-                <span className="fh-caption fh-quiet">9:41 AM</span>
-              </p>
+              <p className="fh-small fh-semibold fh-text">Foxhound</p>
               <p className="fh-body fh-medium fh-text">$79.00 recovered</p>
               <p className="fh-small fh-soft">Sam Rivera, Team plan</p>
             </div>
-            <span className="fh-home-panel-button fh-small fh-medium">Open in Foxhound</span>
           </div>
           <div className="fh-home-message-line">
             <p className="fh-small fh-soft">Soft decline: insufficient funds</p>
             <MessageLine />
-            <p className="fh-small fh-soft">{MESSAGE_LINE_PAID}</p>
+            <p className="cap-sr-only">{MESSAGE_LINE_PAID}</p>
           </div>
         </div>
       </div>
