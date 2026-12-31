@@ -7,8 +7,14 @@ import {
   type FailedPaymentPageSize,
   type RecoveryStepRow,
 } from "~/lib/recovery/queries.server";
-import { listExpiringCardAlerts, listWinbackSequences } from "~/lib/recovery/step-queries.server";
+import {
+  countExpiringCardAlerts,
+  countWinbackSequences,
+  listExpiringCardAlerts,
+  listWinbackSequences,
+} from "~/lib/recovery/step-queries.server";
 
+import { maskEmailsInText } from "./redact";
 import { type McpTool, ToolInputError } from "./registry";
 import {
   type ToolArgs,
@@ -19,9 +25,14 @@ import {
   CURSOR_PROPERTY,
   cursorOffset,
   pageInfo,
+  pageCount,
   pageUrl,
-  slicePage,
 } from "./tool-input";
+
+/** A plan name is the merchant's own words, which can hold an address the field redactor never sees. */
+function maskPlanName<T extends { planName: string | null }>(row: T): T {
+  return { ...row, planName: row.planName && maskEmailsInText(row.planName) };
+}
 
 /** A pick: the row carries the email Foxhound wrote (greeting by name) and error text that can carry an address. */
 function stepForAgent(row: RecoveryStepRow) {
@@ -44,6 +55,10 @@ function stepForAgent(row: RecoveryStepRow) {
 }
 
 const RECOVERY_LIST_PAGE_SIZE = 25;
+const pageWindow = (page: number) => ({
+  limit: RECOVERY_LIST_PAGE_SIZE,
+  offset: (page - 1) * RECOVERY_LIST_PAGE_SIZE,
+});
 const PAYMENT_PAGE_SIZES = [10, 25, 50, 100] as const;
 function paymentPageSize(args: ToolArgs): FailedPaymentPageSize {
   const raw = args["page_size"];
@@ -66,7 +81,7 @@ export const LIST_PAYMENTS_TOOL: McpTool = {
       status: {
         type: "string",
         description:
-          "Only payments in this recovery status, for example active, recovered, failed or canceled.",
+          "Only payments in this recovery status, one of active, recovered, failed_unrecovered, or cancelled.", // codespell:ignore
       },
       decline_category: {
         type: "string",
@@ -102,7 +117,11 @@ export const LIST_PAYMENTS_TOOL: McpTool = {
     });
     // The helper clamps a page past the end to the last page; for a cursor, past the end is empty.
     const payments = page > result.totalPages ? [] : result.payments;
-    return { payments, total: result.totalCount, ...pageInfo(tool, page, result.totalPages) };
+    return {
+      payments: payments.map(maskPlanName),
+      total: result.totalCount,
+      ...pageInfo(tool, page, result.totalPages),
+    };
   },
 };
 
@@ -135,6 +154,7 @@ export const GET_PAYMENT_TOOL: McpTool = {
     }
     return {
       ...detail,
+      failedPayment: maskPlanName(detail.failedPayment),
       steps: detail.steps.map(stepForAgent),
       url: pageUrl(ctx, `/recovery/payments/${paymentId}`),
     };
@@ -145,7 +165,7 @@ export const GET_RECOVERY_TOOL: McpTool = {
   name: "foxhound_get_recovery",
   title: "Recovery performance, win-back and expiring cards",
   description:
-    "Read how recovery is doing. view summary (the default): failed payments active and total, the recovery rate, revenue recovered, the billable subset and the fee that would be owed, per currency. view winback: customers who canceled and Foxhound's win-back sequence for each, newest first, 25 a page. view expiring_cards: cards that are expiring or have expired, soonest first, 25 a page, with whether each has already expired and whether the customer was alerted. Paginated views take next_cursor. Customer emails are masked and no name is returned. Read only: cannot start, pause, resume or cancel a sequence or send an alert; foxhound_list_payments and foxhound_get_payment cover the failed payments themselves.",
+    "Read how recovery is doing. view summary (the default): failed payments active and total, the recovery rate, revenue recovered, the billable subset and the fee that would be owed, per currency. view winback: customers who canceled and Foxhound's win-back sequence for each, newest first, 25 a page. view expiring_cards: cards that are expiring or have expired, and trials about to end with no card on file (reason no_payment_method, with the trial's end month), soonest first, 25 a page, with whether each card has already expired and whether the customer was alerted. Paginated views take next_cursor. Customer emails are masked and no name is returned. Read only: cannot start, pause, resume or cancel a sequence or send an alert; foxhound_list_payments and foxhound_get_payment cover the failed payments themselves.",
   inputSchema: {
     type: "object",
     additionalProperties: false,
@@ -170,14 +190,14 @@ export const GET_RECOVERY_TOOL: McpTool = {
     }
     const page = cursorOffset(tool, args);
     if (view === "winback") {
-      const rows = await listWinbackSequences(ctx.db, ctx.accountId);
-      const { items, ...rest } = slicePage(tool, rows, page, RECOVERY_LIST_PAGE_SIZE);
+      const total = await countWinbackSequences(ctx.db, ctx.accountId);
+      const items = await listWinbackSequences(ctx.db, ctx.accountId, pageWindow(page));
       return {
         sequences: items.map((r) => ({
           id: r.id,
           stripeCustomerId: r.stripeCustomerId,
           customerEmail: r.customerEmail,
-          planName: r.planName,
+          planName: r.planName && maskEmailsInText(r.planName),
           amountCents: r.amountCents,
           currency: r.currency,
           status: r.status,
@@ -185,29 +205,37 @@ export const GET_RECOVERY_TOOL: McpTool = {
           resolvedAt: r.resolvedAt,
           reactivatedAt: r.reactivatedAt,
         })),
-        ...rest,
+        total,
+        ...pageInfo(tool, page, pageCount(total, RECOVERY_LIST_PAGE_SIZE)),
       };
     }
     if (view === "expiring_cards") {
-      const rows = await listExpiringCardAlerts(ctx.db, ctx.accountId, {
+      const total = await countExpiringCardAlerts(ctx.db, ctx.accountId);
+      const items = await listExpiringCardAlerts(ctx.db, ctx.accountId, {
         includeNoPaymentMethod: true,
+        window: pageWindow(page),
       });
-      const { items, ...rest } = slicePage(tool, rows, page, RECOVERY_LIST_PAGE_SIZE);
       return {
         cards: items.map((r) => ({
           id: r.id,
           stripeCustomerId: r.stripeCustomerId,
           customerEmail: r.customerEmail,
           reason: r.reason,
-          cardBrand: r.cardBrand,
-          cardLast4: r.cardLast4,
-          expiresMonth: r.expiresMonth,
-          expiresYear: r.expiresYear,
-          expired: isCardExpired(r.expiresYear, r.expiresMonth, ctx.now),
-          expiringSoon: isCardExpiringSoon(r.expiresYear, r.expiresMonth, ctx.now),
+          // A trial with nothing to charge has no card: its month and year are the trial's end.
+          ...(r.reason === "no_payment_method"
+            ? { trialEndsMonth: r.expiresMonth, trialEndsYear: r.expiresYear }
+            : {
+                cardBrand: r.cardBrand,
+                cardLast4: r.cardLast4,
+                expiresMonth: r.expiresMonth,
+                expiresYear: r.expiresYear,
+                expired: isCardExpired(r.expiresYear, r.expiresMonth, ctx.now),
+                expiringSoon: isCardExpiringSoon(r.expiresYear, r.expiresMonth, ctx.now),
+              }),
           alertSentAt: r.alertSentAt,
         })),
-        ...rest,
+        total,
+        ...pageInfo(tool, page, pageCount(total, RECOVERY_LIST_PAGE_SIZE)),
       };
     }
     throw new ToolInputError("view must be one of summary, winback or expiring_cards.");

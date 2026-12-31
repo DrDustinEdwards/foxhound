@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 
 import type { Db } from "~/db";
 import { accounts, apiKeys, oauthGrants } from "~/db";
+import { MINUTE_MS } from "~/lib/constants";
 import { keyScopes, MERCHANT_SCOPES } from "~/lib/oauth/metadata";
 
 // MCP token model.
@@ -133,6 +134,7 @@ export async function verifyMcpToken(db: Db, presented: string): Promise<Verifie
       scopes: apiKeys.scopes,
       revokedAt: apiKeys.revokedAt,
       expiresAt: apiKeys.expiresAt,
+      lastUsedAt: apiKeys.lastUsedAt,
       accountCancelledAt: accounts.cancelledAt,
       clientId: oauthGrants.clientId,
     })
@@ -156,7 +158,10 @@ export async function verifyMcpToken(db: Db, presented: string): Promise<Verifie
     return null;
   }
 
-  await db.update(apiKeys).set({ lastUsedAt: new Date() }).where(eq(apiKeys.id, row.id));
+  // To the minute, so a busy key does not write on every call.
+  if (!row.lastUsedAt || Date.now() - row.lastUsedAt.getTime() >= MINUTE_MS) {
+    await db.update(apiKeys).set({ lastUsedAt: new Date() }).where(eq(apiKeys.id, row.id));
+  }
   return {
     keyId: row.id,
     accountId: row.accountId,

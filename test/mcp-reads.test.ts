@@ -201,6 +201,19 @@ describe("customer names and addresses never leave", () => {
     expect(text).not.toContain(MY_EMAIL);
   });
 
+  it("an address in a plan name is masked in payment reads", async () => {
+    const { db, tokens } = await seed();
+    await db.update(failedPayments).set({ planName: `Seat for ${MY_EMAIL}` });
+    for (const [name, args] of [
+      ["foxhound_get_payment", { payment_id: `fp_${MINE}` }],
+      ["foxhound_list_payments", {}],
+    ] as const) {
+      const { text } = await callTool(tokens[MINE], name, args);
+      expect(text).toContain("Seat for z***@example.test");
+      expect(text).not.toContain(MY_EMAIL);
+    }
+  });
+
   it("foxhound_get_customer replaces a name inside a stored assessment, and finds payments by a whole address only", async () => {
     const { db, tokens } = await seed();
     const found = await callTool(tokens[MINE], "foxhound_get_customer", {
@@ -682,6 +695,16 @@ describe("dispute, invoice, win-back and report reads keep names, addresses and 
       createdAt: NOW,
       accountId: MINE,
     });
+    await db.insert(expiringCardAlerts).values({
+      id: "ec_trial",
+      stripeCustomerId: "cus_trial",
+      customerEmail: MY_EMAIL,
+      reason: "no_payment_method",
+      expiresMonth: 9,
+      expiresYear: 2026,
+      createdAt: NOW,
+      accountId: MINE,
+    });
     const winback = await callTool(tokens[MINE], "foxhound_get_recovery", { view: "winback" });
     expect(winback.isError, winback.text).toBe(false);
     expect((winback.data.sequences as unknown[]).length).toBe(1);
@@ -690,7 +713,10 @@ describe("dispute, invoice, win-back and report reads keep names, addresses and 
     });
     expect(cards.isError, cards.text).toBe(false);
     // Expired in July 2026 and now is August 2026.
-    expect((cards.data.cards as Record<string, unknown>[])[0].expired).toBe(true);
+    const [card, trial] = cards.data.cards as Record<string, unknown>[];
+    expect(card.expired).toBe(true);
+    expect(trial).toMatchObject({ trialEndsMonth: 9, trialEndsYear: 2026 });
+    expect(trial).not.toHaveProperty("expired");
     for (const bytes of [winback.text, cards.text]) {
       for (const leaked of [MY_NAME, MY_EMAIL, "too high"])
         expect(bytes, leaked).not.toContain(leaked);

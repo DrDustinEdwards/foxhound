@@ -1,3 +1,4 @@
+import type { BatchItem } from "drizzle-orm/batch";
 import type { Db } from "~/db";
 import { stripeConnections } from "~/db";
 import { readVoiceSamples, storeVoiceSamples } from "~/lib/recovery/voice-samples";
@@ -192,21 +193,33 @@ export async function applyBrandVoice(
     state.samples = readVoiceSamples(storedSamples);
   }
 
-  await commit(
-    db,
-    accountId,
-    fields,
-    [
+  // Only the columns sent are written, so a save of one voice never rewrites another from an earlier read.
+  const sent = (key: BrandVoiceKey) => (input[key] === undefined ? undefined : state[key]);
+  const writes: BatchItem<"sqlite">[] = [];
+  if ([input.soft, input.expired, input.network, input.fraud].some((v) => v !== undefined)) {
+    writes.push(
       buildCategoryVoicesUpdate(db, accountId, connectionId, {
-        soft: state.soft,
-        expired: state.expired,
-        network: state.network,
-        fraud: state.fraud,
+        soft: sent("soft"),
+        expired: sent("expired"),
+        network: sent("network"),
+        fraud: sent("fraud"),
       }),
-      buildBrandVoiceUpdate(db, accountId, connectionId, state.general),
-      buildVoiceSamplesUpdate(db, accountId, connectionId, storedSamples),
-    ],
-    trace,
-  );
+    );
+  }
+  if (input.general !== undefined) {
+    writes.push(buildBrandVoiceUpdate(db, accountId, connectionId, state.general));
+  }
+  if (input.samples !== undefined) {
+    writes.push(buildVoiceSamplesUpdate(db, accountId, connectionId, storedSamples));
+  }
+  if (writes.length > 0) {
+    await commit(
+      db,
+      accountId,
+      fields,
+      writes as [BatchItem<"sqlite">, ...BatchItem<"sqlite">[]],
+      trace,
+    );
+  }
   return { ok: true, fields, state };
 }

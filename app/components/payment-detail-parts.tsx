@@ -176,7 +176,7 @@ export function PaymentTiles({
         value={failedPayment.customerAgeDays != null ? `${failedPayment.customerAgeDays}d` : "-"}
         sub={
           estimatedLtvCents != null
-            ? `~${formatMoney(Math.round(estimatedLtvCents), failedPayment.currency)} est. LTV`
+            ? `~${formatMoney(estimatedLtvCents, failedPayment.currency)} est. LTV`
             : null
         }
       />

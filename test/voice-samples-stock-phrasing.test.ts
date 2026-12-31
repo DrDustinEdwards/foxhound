@@ -77,6 +77,28 @@ describe("sample emails", () => {
     expect((await getPrimaryBrandVoices(db, "acct_a"))?.samples).toBeNull();
   });
 
+  it("a save writes only the voices sent, never another from an earlier read", async () => {
+    const { db, sqlite } = createInMemoryDb();
+    addAccount(sqlite, { id: "acct_a" });
+    addConnection(sqlite, { id: "sc_a", accountId: "acct_a" });
+    const writes: string[] = [];
+    const update = db.update.bind(db);
+    vi.spyOn(db, "update").mockImplementation((table) => {
+      const builder = update(table);
+      const set = builder.set.bind(builder);
+      builder.set = (values) => {
+        writes.push(...Object.keys(values));
+        return set(values);
+      };
+      return builder;
+    });
+
+    await applyBrandVoice(db, "acct_a", { connectionId: "sc_a", soft: "calm" });
+    expect(writes).toContain("brandVoiceSoft");
+    expect(writes).not.toContain("brandVoice");
+    expect(writes).not.toContain("brandVoiceSamples");
+  });
+
   it("reach a payment on any of the account's connections, read from the primary one they are saved on", async () => {
     const { db, sqlite } = createInMemoryDb();
     addAccount(sqlite, { id: "acct_a", liveSendsEnabled: true });

@@ -158,6 +158,9 @@ const SETTINGS_SECTIONS: Record<string, SettingsSection> = {
     );
   },
   sender_name: async (ctx, s) => {
+    if (s.sender_name === undefined) {
+      throw new ToolInputError("sender_name is required. Send an empty string to clear it.");
+    }
     await requireOwnConnection(ctx, s);
     return applied(
       await applySenderName(
@@ -279,7 +282,7 @@ export const UPDATE_SETTINGS_TOOL: McpTool = {
             description: "Up to 80 characters. Empty clears it and mail goes out from Support.",
           },
         },
-        required: ["connection_id"],
+        required: ["connection_id", "sender_name"],
       },
       brand_voice: {
         type: "object",

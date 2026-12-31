@@ -78,6 +78,7 @@ async function seedCustomer(customerId: string, email: string, name: string) {
     declineCategory: "soft",
     detectedAt: PAST,
     notes: `Called ${name}`,
+    planName: `Seat for ${name}`,
     status,
   });
   await db

@@ -119,38 +119,58 @@ export async function listExecutedRecoverySteps(
   }));
 }
 
+interface RowWindow {
+  limit: number;
+  offset: number;
+}
+
+export function countWinbackSequences(db: Db, accountId: string): Promise<number> {
+  return db.$count(winBackSequences, eq(winBackSequences.accountId, accountId));
+}
+
+/** Newest first; every row unless a window is given. */
 export async function listWinbackSequences(
   db: Db,
   accountId: string,
+  window?: RowWindow,
 ): Promise<WinBackSequenceRow[]> {
-  return db
+  const rows = db
     .select()
     .from(winBackSequences)
     .where(eq(winBackSequences.accountId, accountId))
-    .orderBy(desc(winBackSequences.createdAt));
+    .orderBy(desc(winBackSequences.createdAt), winBackSequences.id);
+  return window ? rows.limit(window.limit).offset(window.offset) : rows;
 }
 
 /** Cards only unless `includeNoPaymentMethod`: a 'no_payment_method' row's month and year are a trial end, not a
  *  card expiry. */
+const activeAlerts = (accountId: string) =>
+  byAccountActive(expiringCardAlerts.accountId, expiringCardAlerts.deletedAt, accountId);
+
+export function countExpiringCardAlerts(db: Db, accountId: string): Promise<number> {
+  return db.$count(expiringCardAlerts, activeAlerts(accountId));
+}
+
+/** Soonest first; every row unless a window is given. */
 export async function listExpiringCardAlerts(
   db: Db,
   accountId: string,
-  options: { includeNoPaymentMethod?: boolean } = {},
+  options: { includeNoPaymentMethod?: boolean; window?: RowWindow } = {},
 ): Promise<ExpiringCardAlertRow[]> {
-  const active = byAccountActive(
-    expiringCardAlerts.accountId,
-    expiringCardAlerts.deletedAt,
-    accountId,
-  );
-  const rows = await db
+  const active = activeAlerts(accountId);
+  const rows = db
     .select()
     .from(expiringCardAlerts)
     .where(
       options.includeNoPaymentMethod
         ? active
         : and(active, eq(expiringCardAlerts.reason, "card_expiring")),
+    )
+    .orderBy(
+      expiringCardAlerts.expiresYear,
+      expiringCardAlerts.expiresMonth,
+      expiringCardAlerts.id,
     );
-  return [...rows].sort(
-    (a, b) => a.expiresYear * 12 + a.expiresMonth - (b.expiresYear * 12 + b.expiresMonth),
-  );
+  const { window } = options;
+  return window ? rows.limit(window.limit).offset(window.offset) : rows;
 }
