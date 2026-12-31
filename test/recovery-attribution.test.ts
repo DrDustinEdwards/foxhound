@@ -36,21 +36,24 @@ describe("findAttributionSignals (webhooks/process.ts's read of recovery_steps)"
   it("a completed card_update step produces cardUpdateRef -> attribution_kind card_update", () => {
     const steps = [
       step({ id: "step_1", stepType: "email_day1", result: "email_sent" }),
-      step({ id: "step_2", stepType: "card_update", result: "card_updated" }),
+      step({
+        id: "step_2",
+        stepType: "card_update",
+        result: "card_updated",
+        executedAt: new Date(RECOVERED_AT.getTime() - 60_000),
+      }),
     ];
     const signals = findAttributionSignals(steps, RECOVERED_AT);
     expect(signals.cardUpdateRef).toBe("step_2");
     expect(resolveAttribution(signals)).toEqual({ kind: "card_update", ref: "step_2" });
   });
 
-  it("a card update made after the customer already paid is not a signal", () => {
+  it.each([
+    ["made after the customer already paid", new Date(RECOVERED_AT.getTime() + 60_000)],
+    ["with no time on it", null],
+  ])("a card update %s is not a signal", (_name, executedAt) => {
     const steps = [
-      step({
-        id: "step_late",
-        stepType: "card_update",
-        result: "card_updated",
-        executedAt: new Date(RECOVERED_AT.getTime() + 60_000),
-      }),
+      step({ id: "step_late", stepType: "card_update", result: "card_updated", executedAt }),
     ];
     expect(resolveAttribution(findAttributionSignals(steps, RECOVERED_AT))).toEqual({
       kind: "stripe_baseline",

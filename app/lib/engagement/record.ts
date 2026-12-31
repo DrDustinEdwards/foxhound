@@ -256,7 +256,7 @@ export async function recordHoneypot(
             failedPaymentId,
             recoveredAt,
             attribution,
-            fromKind: "email_engaged",
+            fromKinds: ["email_engaged"],
             unbilledOnly: true,
           }),
         ),

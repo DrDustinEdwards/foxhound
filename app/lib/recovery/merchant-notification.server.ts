@@ -1,12 +1,14 @@
 import { appOrigin } from "~/lib/app-origin";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 
-import { accounts, failedPayments, getDb } from "~/db";
+import { accounts, failedPayments, getDb, recoveredPayments } from "~/db";
 import type { Db } from "~/db";
 import { processEmailJob } from "~/lib/email/dispatch";
 import type { EmailJobResult } from "~/lib/email/dispatch";
 import { recoveryFooterNote, type EmailNotice } from "~/lib/email/templates";
 import { formatMoney } from "@dustinedwards/site-runtime/money";
+import type { AttributionKind } from "~/lib/constants";
+import { isBillableAttribution } from "~/lib/recovery/attribution";
 import { customerLine } from "~/lib/recovery/payment-kind";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
 
@@ -29,9 +31,12 @@ export type RecoveryNotificationOutcome =
 interface NotificationData {
   notificationEmail: string;
   customerLabel: string;
+  /** What was paid once recovered, else what failed. */
   amountCents: number;
   currency: string;
   declineCategory: string;
+  /** Foxhound's own act brought it in, not Stripe's retry or the customer alone. */
+  byFoxhound: boolean;
 }
 
 /** The currency's own division, so yen is not shown a hundred times too small. */
@@ -52,21 +57,23 @@ function recoveryNotifyBody(data: {
   currency: string;
   customerLabel: string;
   declineCategory: string;
+  byFoxhound: boolean;
   paymentUrl: string;
 }): EmailNotice {
   const amount = formatNotifyAmount(data.amountCents, data.currency);
+  const how = data.byFoxhound ? "Foxhound recovered it automatically" : "The payment went through";
   return {
     title: "Payment recovered.",
     body: [
       `${data.customerLabel} just paid ${amount}. ` +
-        `Foxhound recovered it automatically after a ${data.declineCategory} decline.`,
+        `${how} after a ${data.declineCategory} decline.`,
     ],
     action: { label: "View payment", url: data.paymentUrl },
   };
 }
 
 export function recoveryNotifyContent(
-  data: { amountCents: number; currency: string; customerLabel: string; declineCategory: string },
+  data: Omit<NotificationData, "notificationEmail">,
   paymentUrl: string,
   now: Date,
 ): { fromName: string; subject: string; notice: EmailNotice; footerNote: string } {
@@ -106,11 +113,20 @@ async function loadNotificationData(
       .select({
         customerName: failedPayments.customerName,
         customerEmail: failedPayments.customerEmail,
-        amountCents: failedPayments.amountCents,
-        currency: failedPayments.currency,
+        amountCents: sql<number>`coalesce(${recoveredPayments.amountCents}, ${failedPayments.amountCents})`,
+        currency: sql<string>`coalesce(${recoveredPayments.currency}, ${failedPayments.currency})`,
         declineCategory: failedPayments.declineCategory,
+        attributionKind: recoveredPayments.attributionKind,
       })
       .from(failedPayments)
+      .leftJoin(
+        recoveredPayments,
+        and(
+          eq(recoveredPayments.failedPaymentId, failedPayments.id),
+          eq(recoveredPayments.accountId, failedPayments.accountId),
+          isNull(recoveredPayments.deletedAt),
+        ),
+      )
       .where(
         and(
           eq(failedPayments.id, ctx.failedPaymentId),
@@ -132,6 +148,7 @@ async function loadNotificationData(
     amountCents: payment.amountCents,
     currency: payment.currency,
     declineCategory: payment.declineCategory,
+    byFoxhound: isBillableAttribution(payment.attributionKind as AttributionKind),
   };
 }
 

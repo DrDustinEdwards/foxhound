@@ -173,7 +173,6 @@ describe("email executor: orchestration + failure isolation", () => {
       result: "email_sent",
       usedTemplate: false,
       templateReason: null,
-      suppressed: false,
       coveredStepIds: [],
     });
     expect(patches).toMatchObject([

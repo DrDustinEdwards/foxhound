@@ -1,6 +1,18 @@
 import { likeStartsWith } from "@dustinedwards/site-runtime/d1";
 import { errorMessage } from "@dustinedwards/site-runtime/log";
-import { type AnyColumn, and, eq, exists, gte, isNull, ne, notExists, or, sql } from "drizzle-orm";
+import {
+  type AnyColumn,
+  and,
+  asc,
+  eq,
+  exists,
+  gte,
+  inArray,
+  isNull,
+  notExists,
+  or,
+  sql,
+} from "drizzle-orm";
 
 import type { Db, MoneyWriteBatch } from "~/db";
 import {
@@ -11,7 +23,7 @@ import {
   recoveredPayments,
   recoverySteps,
 } from "~/db";
-import { type AttributionKind, DAY_MS } from "~/lib/constants";
+import { type AttributionKind, DAY_MS, type MANUAL_ATTRIBUTION_KIND } from "~/lib/constants";
 import { executeMoneyWrite } from "~/lib/money/execute";
 
 import { isBillableAttribution, recoveryMethodOf, type ResolvedAttribution } from "./attribution";
@@ -133,8 +145,8 @@ interface ReattributionInput {
   failedPaymentId: string;
   recoveredAt: Date;
   attribution: ResolvedAttribution;
-  /** Change only a row at this attribution; absent, any not already at the new one. */
-  fromKind?: AttributionKind;
+  /** Change only a row at one of these. Never `manual`: the merchant's own word is not billed on. */
+  fromKinds: Exclude<AttributionKind, typeof MANUAL_ATTRIBUTION_KIND>[];
   /** Leave a recovery already on an invoice as it was billed. */
   unbilledOnly?: boolean;
 }
@@ -144,10 +156,8 @@ interface ReattributionInput {
  * the payment, or an email click found suspect afterwards. UPDATE only, so it cannot collide with that insert.
  */
 export function buildReattributionBatch(db: Db, input: ReattributionInput): MoneyWriteBatch {
-  const { accountId, failedPaymentId, attribution, fromKind } = input;
+  const { accountId, failedPaymentId, attribution, fromKinds } = input;
   const attributed = isBillableAttribution(attribution.kind);
-  const from = (column: AnyColumn) =>
-    fromKind ? eq(column, fromKind) : ne(column, attribution.kind);
   const unbilled = input.unbilledOnly
     ? notExists(
         db
@@ -172,7 +182,7 @@ export function buildReattributionBatch(db: Db, input: ReattributionInput): Mone
         and(
           eq(recoveredPayments.failedPaymentId, failedPaymentId),
           eq(recoveredPayments.accountId, accountId),
-          from(recoveredPayments.attributionKind),
+          inArray(recoveredPayments.attributionKind, fromKinds),
           unbilled,
         ),
       ),
@@ -187,7 +197,7 @@ export function buildReattributionBatch(db: Db, input: ReattributionInput): Mone
         and(
           eq(outcomes.idempotencyKey, `recovery:${failedPaymentId}`),
           eq(outcomes.accountId, accountId),
-          from(outcomes.attributionKind),
+          inArray(outcomes.attributionKind, fromKinds),
           unbilled,
         ),
       ),
@@ -226,6 +236,7 @@ export async function reconcileRetryRecovery(
         buildReattributionBatch(db, {
           ...recovery,
           attribution: { kind: "foxhound_retry", ref: stepId },
+          fromKinds: ["stripe_baseline", "email_engaged", "card_update"],
         }),
     });
     if (upgradedARow(result)) return true;
@@ -253,7 +264,7 @@ export async function upgradeMissedRetryAttributions(
       accountId: recoveredPayments.accountId,
       failedPaymentId: recoveredPayments.failedPaymentId,
       recoveredAt: recoveredPayments.recoveredAt,
-      stepId: recoverySteps.id,
+      stepId: sql<string>`min(${recoverySteps.id})`,
     })
     .from(recoveredPayments)
     .innerJoin(
@@ -273,13 +284,12 @@ export async function upgradeMissedRetryAttributions(
         isNull(recoverySteps.deletedAt),
       ),
     )
+    .groupBy(recoveredPayments.id)
+    .orderBy(asc(recoveredPayments.recoveredAt))
     .limit(ATTRIBUTION_SWEEP_LIMIT);
 
   const result: AttributionSweepResult = { upgraded: 0, failed: [] };
-  const done = new Set<string>();
   for (const row of rows) {
-    if (done.has(row.failedPaymentId)) continue;
-    done.add(row.failedPaymentId);
     try {
       const write = await executeMoneyWrite(env, {
         accountId: row.accountId,
@@ -290,7 +300,7 @@ export async function upgradeMissedRetryAttributions(
             failedPaymentId: row.failedPaymentId,
             attribution: { kind: "foxhound_retry", ref: row.stepId },
             recoveredAt: row.recoveredAt,
-            fromKind: "stripe_baseline",
+            fromKinds: ["stripe_baseline"],
           }),
       });
       if (upgradedARow(write)) result.upgraded += 1;

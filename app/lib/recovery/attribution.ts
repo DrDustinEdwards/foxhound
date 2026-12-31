@@ -65,7 +65,7 @@ export interface AttributionStepRow extends StepClicks {
   id: string;
   stepType: string;
   result: string | null;
-  /** A card update counts only before the payment; absent reads as "not known to be later". */
+  /** A card update counts only when it is known to come before the payment. */
   executedAt?: Date | null;
 }
 
@@ -97,7 +97,8 @@ export function findAttributionSignals(
     (s) =>
       s.stepType === "card_update" &&
       s.result === "card_updated" &&
-      (s.executedAt == null || new Date(s.executedAt).getTime() <= recoveredAtMs),
+      s.executedAt != null &&
+      new Date(s.executedAt).getTime() <= recoveredAtMs,
   );
   // The latest click wins. It must precede the recovery and be recent enough to have caused it.
   const clicked = steps

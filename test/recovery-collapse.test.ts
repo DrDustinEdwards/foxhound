@@ -139,6 +139,22 @@ describe("recovery collapse: reverse race (webhook records before the executor's
   });
 });
 
+describe("recovery collapse: a payment the merchant marked recovered", () => {
+  it("is never turned into a billable retry", async () => {
+    const { env, recoverViaWebhook, state } = seed();
+    await recoverViaWebhook("evt_1", { kind: "manual", ref: null });
+    vi.useFakeTimers();
+    const reconcile = reconcileRetryRecovery(env, STEP);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await reconcile).toBe(false);
+    expect(await state()).toEqual({
+      status: "recovered",
+      attribution: "manual",
+      outcomeAttribution: "manual",
+    });
+  });
+});
+
 describe("recovery collapse: reconcileRetryRecovery's retry window", () => {
   it("catches a webhook baseline write that lands in the gap between retry attempts", async () => {
     const { env, recoverViaWebhook, state } = seed();
@@ -175,5 +191,41 @@ describe("recovery collapse: reconcileRetryRecovery's retry window", () => {
     const [row] = await db.select().from(schema.recoveredPayments);
     expect(row.attributionKind).toBe("foxhound_retry");
     expect(row.attributionRef).toBe("step_1");
+  });
+
+  it("the sweep's limit counts payments, not their retry steps", async () => {
+    const { db, env } = seed();
+    const recovered = (failedPaymentId: string, recoveredAt: Date) =>
+      db.insert(schema.recoveredPayments).values({
+        accountId: "acc_1",
+        failedPaymentId,
+        recoveredAt,
+        amountCents: 4200,
+        currency: "usd",
+        recoveryMethod: "stripe_baseline",
+        attributionKind: "stripe_baseline",
+      });
+    const retried = (id: string, failedPaymentId: string) =>
+      db.insert(schema.recoverySteps).values({
+        id,
+        accountId: "acc_1",
+        failedPaymentId,
+        stepType: "retry_1",
+        scheduledAt: now,
+        executedAt: now,
+        result: "retry_succeeded",
+      });
+    await db.insert(schema.failedPayments).values({
+      ...(await db.select().from(schema.failedPayments))[0],
+      id: "fp_2",
+      stripeEventId: "evt_2",
+      stripeInvoiceId: "in_2",
+    });
+    await recovered("fp_1", now);
+    await recovered("fp_2", new Date(now.getTime() + 1000));
+    for (let i = 0; i < 200; i++) await retried(`step_more_${i}`, "fp_1");
+    await retried("step_z", "fp_2");
+
+    expect(await upgradeMissedRetryAttributions(env, now)).toEqual({ upgraded: 2, failed: [] });
   });
 });

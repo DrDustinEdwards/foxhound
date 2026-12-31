@@ -20,6 +20,7 @@ const STEP_RESULT_WORDS: Record<string, string> = {
   email_skipped_one_time_off: "Skipped: one-time payment emails off",
   email_skipped_unconfirmed: "Skipped: could not confirm the payment was still owed",
   email_skipped_checkout_closed: "Skipped: the checkout has closed",
+  email_skipped_suppressed: "Not emailed: the customer opted out, or their address bounced",
   email_skipped_blocked: "Not emailed: Stripe blocked the payment",
   email_skipped_fraud_decline: "Not emailed: declined as suspected fraud",
   // The recipient's daily email limit, and before payments waited their turn, the one-at-a-time limit too.

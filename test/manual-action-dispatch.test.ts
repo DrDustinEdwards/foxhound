@@ -307,7 +307,6 @@ const emailRun = (sent: boolean, result: "email_sent" | "email_failed") => ({
   result,
   usedTemplate: false,
   templateReason: null,
-  suppressed: false,
   coveredStepIds: [],
 });
 

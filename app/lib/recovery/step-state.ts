@@ -77,6 +77,9 @@ export const EMAIL_SKIPPED_UNCONFIRMED = "email_skipped_unconfirmed";
 /** A Checkout payment's emails ended: the checkout expired and nothing is left to send the customer back to. */
 export const EMAIL_SKIPPED_CHECKOUT_CLOSED = "email_skipped_checkout_closed";
 
+/** Not sent: the customer opted out, or their address bounced or complained (email/suppression.ts). */
+export const EMAIL_SKIPPED_SUPPRESSED = "email_skipped_suppressed";
+
 /** Not sent, because the customer was asked for this payment in another payment's email (cron/due-together.ts). That
  *  email is the one counted as sent; its opens and clicks are stamped on this step too. */
 export const EMAIL_COVERED = "email_covered";
@@ -116,6 +119,7 @@ export const NO_EFFECT_RESULTS: string[] = [
   EMAIL_SKIPPED_ONE_TIME_OFF,
   EMAIL_SKIPPED_UNCONFIRMED,
   EMAIL_SKIPPED_CHECKOUT_CLOSED,
+  EMAIL_SKIPPED_SUPPRESSED,
   ...NOT_STARTED_RESULTS,
 ];
 

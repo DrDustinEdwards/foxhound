@@ -20,7 +20,12 @@ import {
   stripeConnections,
   winBackSequences,
 } from "~/db";
-import { DAY_MS, FAILED_PAYMENT_STATUS_ACTIVE } from "~/lib/constants";
+import {
+  DAY_MS,
+  FAILED_PAYMENT_STATUS_ACTIVE,
+  FAILED_PAYMENT_STATUS_WAITING,
+  LIVE_FAILED_PAYMENT_STATUSES,
+} from "~/lib/constants";
 import { RESOLVED_DISPUTE_STATES } from "~/lib/disputes/labels";
 import { processEmailJob, type EmailSendStatus } from "~/lib/email/dispatch";
 import { signUnsubscribeToken } from "~/lib/email/unsubscribe-token";
@@ -36,6 +41,12 @@ export const DIGEST_WINDOW_MS = 7 * DAY_MS;
 
 /** A day short of the data window: last week's row was written just after its trigger and would read as "already sent". */
 const DIGEST_CLAIM_WINDOW_MS = DIGEST_WINDOW_MS - DAY_MS;
+
+/** Not paid, stopped, or given up on. */
+const STILL_OWED_STATUSES: ReadonlySet<string> = new Set([
+  ...LIVE_FAILED_PAYMENT_STATUSES,
+  FAILED_PAYMENT_STATUS_WAITING,
+]);
 
 const DIGEST_HIGH_RISK_LIMIT = 3;
 
@@ -134,7 +145,11 @@ export async function collectDigestNumbers(
     currency,
   ] = await Promise.all([
     db
-      .select({ amountCents: failedPayments.amountCents, currency: failedPayments.currency })
+      .select({
+        amountCents: failedPayments.amountCents,
+        currency: failedPayments.currency,
+        status: failedPayments.status,
+      })
       .from(failedPayments)
       .where(
         and(
@@ -236,8 +251,9 @@ export async function collectDigestNumbers(
   return {
     totalFailed: failedRows.length,
     totalRecovered: recoveredRows.length,
+    recoveredOfFailed: failedRows.filter((r) => r.status === "recovered").length,
     recoveredRevenue: totalsOf(recoveredRows),
-    atRiskRevenue: totalsOf(failedRows),
+    atRiskRevenue: totalsOf(failedRows.filter((r) => STILL_OWED_STATUSES.has(r.status))),
     activeCount,
     emailsSent,
     winBackCount,

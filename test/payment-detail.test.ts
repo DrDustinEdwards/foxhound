@@ -228,7 +228,7 @@ describe("the dispatcher logs the whole error on a failed resend", () => {
   const noTrigger = {
     loadStep: async () => null,
     runRetry: async () => {},
-    runEmail: async () => ({ suppressed: false }),
+    runEmail: async () => {},
   };
 
   it("reports a resend whose send throws, and one whose timeline row fails", async () => {

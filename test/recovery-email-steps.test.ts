@@ -381,12 +381,12 @@ describe("a due step sends through the real dispatch", () => {
     });
     const suppressedStep = await run("email_day30");
 
-    // The suppressed step still reads as sent, and only the first email left.
+    // Only the first email left.
     const [stored] = await db
       .select({ result: schema.recoverySteps.result })
       .from(schema.recoverySteps)
       .where(eq(schema.recoverySteps.id, suppressedStep));
-    expect(stored.result).toBe("email_sent");
+    expect(stored.result).toBe("email_skipped_suppressed");
     expect(harness.sent).toHaveLength(1);
     expect(harness.slack).toEqual(["email_sent"]);
 
