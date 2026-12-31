@@ -4,7 +4,7 @@ import { STRIPE_APP_LISTING_URL } from "~/lib/constants";
 import { LISTED } from "~/lib/integrations/listed";
 
 export const INTEGRATIONS_PATH = "/integrations";
-export const EMDASH_PLUGIN_URL = "https://plugins.emdashcms.com/plugins/@foxhoundapp.com/foxhound";
+const EMDASH_PLUGIN_URL = "https://plugins.emdashcms.com/plugins/@foxhoundapp.com/foxhound";
 
 export interface Integration {
   name: string;
