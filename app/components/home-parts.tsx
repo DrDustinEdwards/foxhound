@@ -237,7 +237,7 @@ const DISPUTE_STEPS: { title: string; body: React.ReactNode }[] = [
 const SAMPLE_NOTES: { title: string; body: React.ReactNode }[] = [
   {
     title: "A Sample Response",
-    body: "It is short, and it says only what your records show. You read it before it goes.",
+    body: "The response is short and says only what your records show. You read it before it goes.",
   },
   {
     title: "Proof From Your Own Pages",
@@ -277,9 +277,8 @@ export function HomeDisputes() {
             </div>
             <p className="fh-copy fh-relaxed fh-text">
               The disputed charge of $129.00 for the Pro plan was made on November 14, 2026. The
-              customer made 3 earlier successful payments, totaling $387.00. The subscription is
-              active and started on August 14, 2026. The card security code check passed, and 3D
-              Secure authentication succeeded.
+              customer made 3 earlier successful payments. They total $387.00. The subscription is
+              active and started on August 14, 2026. The card security code check passed. 3D Secure authentication succeeded.
             </p>
           </StripePanel>
           <ul role="list" className="fh-home-how-steps">
@@ -301,7 +300,7 @@ const WORK_PLACES = [
   {
     name: "Slack",
     to: "/docs/slack",
-    text: "A failed payment posts to your channel, and its line fills in as retries and emails run.",
+    text: "A failed payment posts to your channel. Its line fills in as retries and emails run.",
   },
   {
     name: "Claude and Other AI Apps",
@@ -311,7 +310,7 @@ const WORK_PLACES = [
   {
     name: "Grok Bot",
     to: "/tools/grok-bot",
-    text: "Paste a dispute or a declined payment, and the bot says what to do.",
+    text: "Paste a dispute or a declined payment. The bot says what to do.",
   },
 ];
 
