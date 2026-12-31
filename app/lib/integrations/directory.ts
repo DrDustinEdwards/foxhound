@@ -58,7 +58,7 @@ export const INTEGRATION_GROUPS: { heading: string; items: Integration[] }[] = [
         name: "Slack",
         to: LISTED.slack ? "/docs/slack" : undefined,
         description:
-          "Post failed payments and disputes to a channel, and look up a customer with /foxhound.",
+          "Post failed payments and disputes to a channel, and look up customers with /foxhound.",
       },
       {
         name: "Webhooks and API",
