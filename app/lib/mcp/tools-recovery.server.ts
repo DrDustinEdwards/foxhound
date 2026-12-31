@@ -81,7 +81,7 @@ export const LIST_PAYMENTS_TOOL: McpTool = {
       status: {
         type: "string",
         description:
-          "Only payments in this recovery status, one of active, recovered, failed_unrecovered, or cancelled.", // codespell:ignore the stored value
+          "Only payments in this recovery status, one of active, recovered, failed_unrecovered, or cancelled.", // codespell:ignore
       },
       decline_category: {
         type: "string",
