@@ -113,8 +113,13 @@ export const recoverySteps = sqliteTable(
     deletedAt: ts("deleted_at"),
     emailOpenedCount: integer("email_opened_count"),
     emailClickedCount: integer("email_clicked_count"),
-    /** Why this step's click is not trusted as human engagement, or null when it is. Text rather than a boolean so the ledger can say WHICH test the click failed. */
+    /** Why the FIRST click (clicked_at) is not trusted as human engagement, or null when it is. Text rather than a boolean so the ledger can say WHICH test the click failed. */
     clickSuspectReason: text("click_suspect_reason"),
+    /** The latest click that passed every test, up to the payment's recovery: a click after that never replaces the one
+     *  the recovery was attributed to. Read clicks through latestCleanClick (lib/recovery/attribution.ts). */
+    lastCleanClickAt: ts("last_clean_click_at"),
+    /** When the email's hidden link was last fetched. */
+    lastTrapAt: ts("last_trap_at"),
     lastOpenedAt: ts("last_opened_at"),
     lastClickedAt: ts("last_clicked_at"),
     timeToOpenMinutes: integer("time_to_open_minutes"),

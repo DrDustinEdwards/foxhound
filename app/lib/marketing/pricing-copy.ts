@@ -96,7 +96,7 @@ export const PRICING_FAQS: PricingFaq[] = [
   },
   {
     question: 'What Counts as a "Recovered" Payment?',
-    answer: `A payment is recovered when Foxhound work came before it. That means a scheduled retry succeeded, the customer clicked a link in a recovery email, or the customer updated the card on a Foxhound page. The same rule covers every kind of failed payment. A customer who pays without any of that is free. A click counts only within ${EMAIL_ENGAGEMENT_WINDOW_DAYS} days before the payment. A click that looks automated, such as a mail scanner following links, is shown on the ledger and never billed. A payment that Stripe Smart Retries recover is recorded as free.`,
+    answer: `A payment is recovered when Foxhound work came before it. That means a scheduled retry succeeded, the customer clicked a link in a recovery email, or the customer updated the card on a Foxhound page. The same rule covers every kind of failed payment. A customer who pays without any of that is free. A click counts only within ${EMAIL_ENGAGEMENT_WINDOW_DAYS} days before the payment. A click that looks automated, such as a mail scanner following links, is never billed. A payment that Stripe Smart Retries recover is recorded as free.`,
   },
   {
     question: "When Am I Actually Billed?",

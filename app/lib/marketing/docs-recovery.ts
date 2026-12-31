@@ -287,7 +287,7 @@ export const RECOVERY_GUIDE: Omit<DocGuide, "datePublished"> = {
         `A click counts only if it came within ${EMAIL_ENGAGEMENT_WINDOW_DAYS} days before the payment came back. A customer who clicks and then pays two months later was not brought back by that email. That recovery is recorded as a Stripe recovery and is free.`,
         {
           kind: "note",
-          body: `Some clicks are not people. Corporate mail scanners follow every link in a message before it reaches the inbox. A click is marked suspect when it arrives within ${CLICK_SUSPECT_MIN_SECONDS} seconds of the email being sent. A click on a link no human can see is also marked suspect. A suspect click shows on the ledger with its reason. It is never billed.`,
+          body: `Some clicks are not people. Corporate mail scanners follow every link in a message before it reaches the inbox. A click is marked suspect when it arrives within ${CLICK_SUSPECT_MIN_SECONDS} seconds of the email being sent. A click on a link no human can see is also marked suspect. A suspect click is never billed. If the first click on an email is suspect, the ledger shows it with its reason.`,
         },
         { kind: "h3", text: "Recovery Rate Benchmark" },
         "The dashboard shows no outside benchmark beside your rate. Its color comes from the bands above.",

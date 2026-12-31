@@ -24,7 +24,11 @@ import {
   WINBACK_REACTIVATABLE_STATUSES,
 } from "~/lib/recovery/winback-reactivation.server";
 import { retryIdempotencyKey } from "~/lib/engine/retry-step";
-import { findAttributionSignals, resolveAttribution } from "~/lib/recovery/attribution";
+import {
+  findAttributionSignals,
+  recoveryMethodOf,
+  resolveAttribution,
+} from "~/lib/recovery/attribution";
 import {
   RESEND_STEP_TYPE,
   TEMPLATE_LABEL_RESEND,
@@ -292,6 +296,7 @@ export async function resolveDisputedRecovery(
       openedAt: recoverySteps.openedAt,
       clickedAt: recoverySteps.clickedAt,
       clickSuspectReason: recoverySteps.clickSuspectReason,
+      lastCleanClickAt: recoverySteps.lastCleanClickAt,
     })
     .from(emailSends)
     .innerJoin(recoverySteps, eq(recoverySteps.id, emailSends.recoveryStepId))
@@ -307,6 +312,7 @@ export async function resolveDisputedRecovery(
           openedAt: null,
           clickedAt: null,
           clickSuspectReason: null,
+          lastCleanClickAt: null,
         }
       : { ...send, sentAt };
   });
@@ -361,6 +367,7 @@ export async function resolveRecoveryAttribution(
       clickedAt: recoverySteps.clickedAt,
       executedAt: recoverySteps.executedAt,
       clickSuspectReason: recoverySteps.clickSuspectReason,
+      lastCleanClickAt: recoverySteps.lastCleanClickAt,
     })
     .from(recoverySteps)
     .where(eq(recoverySteps.failedPaymentId, failedPaymentId));
@@ -373,13 +380,7 @@ export async function resolveRecoveryAttribution(
   const attribution = resolveAttribution(signals);
   const recoveredByStepId =
     signals.succeededRetryStepId ?? signals.cardUpdateRef ?? signals.clickedEngagementId ?? null;
-  const recoveryMethod =
-    attribution.kind === "email_engaged"
-      ? "email"
-      : attribution.kind === "foxhound_retry" || attribution.kind === "card_update"
-        ? attribution.kind
-        : "stripe_baseline";
-  return { attribution, recoveredByStepId, recoveryMethod };
+  return { attribution, recoveredByStepId, recoveryMethod: recoveryMethodOf(attribution.kind) };
 }
 
 /** Best effort: a Stripe failure must not fail a webhook a real recovery may depend on. */
