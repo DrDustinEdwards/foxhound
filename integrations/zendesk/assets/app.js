@@ -5,10 +5,12 @@
   const card = document.getElementById("card");
   const client = ZAFClient.init();
 
-  function show(...nodes) {
-    card.replaceChildren(...nodes);
-    client.invoke("resize", { width: "100%", height: `${document.body.scrollHeight}px` });
-  }
+  // Zendesk's frame is as tall as the app asks. The card grows with its content and as a narrower panel wraps it.
+  new ResizeObserver(() => {
+    client.invoke("resize", { width: "100%", height: `${Math.ceil(card.offsetHeight)}px` });
+  }).observe(card);
+
+  const show = (...nodes) => card.replaceChildren(...nodes);
 
   /** One payment, dispute, or card. Its words came from Stripe and Foxhound, so they are only ever text. */
   function line({ title, detail, url, progress }) {

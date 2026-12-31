@@ -1,10 +1,17 @@
 /* Zendesk's own text and link colors, so the card reads as part of the ticket. */
+/* A scrollbar would narrow the card before it is measured and then never go away. */
+html {
+  scrollbar-width: none;
+}
 body {
   margin: 0;
   font:
     14px/20px system-ui,
     sans-serif;
   color: #2f3941;
+}
+main {
+  display: flow-root;
 }
 ul {
   margin: 0;
