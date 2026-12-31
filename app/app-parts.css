@@ -251,7 +251,7 @@
   }
   .fh-footer-columns {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-7-5) var(--space-6);
     padding-block: var(--space-8);
     & > :first-child {
@@ -260,7 +260,7 @@
   }
   @media (width >= 64rem) {
     .fh-footer-columns {
-      grid-template-columns: 2fr repeat(3, minmax(0, 1fr));
+      grid-template-columns: 2fr repeat(4, minmax(0, 1fr));
       & > :first-child {
         grid-column: auto;
       }
@@ -275,6 +275,12 @@
     &[aria-current="page"] {
       color: var(--header-brand);
     }
+  }
+  .fh-footer-legal {
+    margin-inline-start: auto;
+  }
+  .fh-footer-bar nav.fh-footer-legal + nav[aria-label="Social"] {
+    margin-inline-start: 0;
   }
   .fh-footer-mark {
     flex: none;

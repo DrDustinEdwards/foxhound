@@ -16,15 +16,20 @@ export const COLUMNS: {
       { to: "/product/recovery", label: "Recovery" },
       { to: "/product/disputes", label: "Disputes" },
       { to: "/product/intelligence", label: "Intelligence" },
-      { to: "/integrations", label: "Integrations" },
+    ],
+  },
+  {
+    heading: "Explore",
+    links: [
       { to: "/features", label: "Features" },
+      { to: "/integrations", label: "Integrations" },
+      { to: "/pricing", label: "Pricing" },
+      { to: "/demos", label: "Demos" },
     ],
   },
   {
     heading: "Resources",
     links: [
-      { to: "/pricing", label: "Pricing" },
-      { to: "/demos", label: "Demos" },
       { to: "/docs", label: "Docs" },
       { to: "/blog", label: "Blog" },
       { to: "/decline-codes", label: "Decline codes" },
@@ -36,8 +41,6 @@ export const COLUMNS: {
     links: [
       { to: "/about", label: "About" },
       { to: "/contact", label: "Contact" },
-      { to: "/privacy", label: "Privacy" },
-      { to: "/terms", label: "Terms" },
       { to: "/security", label: "Security" },
       { to: "/accessibility", label: "Accessibility" },
     ],
@@ -122,6 +125,16 @@ export function Footer({ variant = "marketing" }: { variant?: FooterVariant } = 
           <span className="cap-site-footer-note fh-mono fh-tiny">
             {copyright("Foxhound")}, part of Foxing LLC.
           </span>
+          {variant === "marketing" ? (
+            <nav
+              aria-label="Legal"
+              className="cap-site-footer-links fh-mono fh-tiny fh-footer-legal"
+              data-links="quiet"
+            >
+              <Link to="/privacy">Privacy</Link>
+              <Link to="/terms">Terms</Link>
+            </nav>
+          ) : null}
           {bottomLinks ? (
             <nav
               aria-label={bottomLinks.label}
