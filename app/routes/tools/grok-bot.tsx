@@ -24,6 +24,13 @@ export function meta({ loaderData }: Route.MetaArgs) {
     description:
       "A free bot for Grok Bot users. It says whether to fight a Stripe dispute, finds your proof, and writes the response.",
     path: PATH,
+    image: {
+      url: `${loaderData?.siteUrl ?? ""}/grok-bot-card.png`,
+      width: 1200,
+      height: 630,
+      type: "image/png",
+      alt: "Got a Stripe dispute? The bot says to fight it, found the customer's email, wrote the response, and set a reminder.",
+    },
   });
 }
 
