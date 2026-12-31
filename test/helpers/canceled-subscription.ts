@@ -45,7 +45,7 @@ export function offerReads(subscription: () => unknown) {
   return {
     subscriptions: {
       retrieve: async () => subscription(),
-      list: async () => ({ data: [] as unknown[] }),
+      list: async function* () {},
     },
   };
 }
