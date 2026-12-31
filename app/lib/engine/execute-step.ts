@@ -134,9 +134,8 @@ export function buildRecoveryEmailJob(
 export function sendResultToAttempt(result: EmailJobResult): SendAttempt {
   // `duplicate` is ok: the claim for this key is taken. Reporting failure would retry with a fresh key and send
   // the very email the claim prevents.
-  if (result.status === "sent" || result.status === "suppressed" || result.status === "duplicate") {
-    return { ok: true };
-  }
+  if (result.status === "sent" || result.status === "duplicate") return { ok: true };
+  if (result.status === "suppressed") return { ok: true, suppressed: true };
   return { ok: false, permanent: false, error: result.error ?? "send failed" };
 }
 
@@ -236,9 +235,6 @@ export interface EmailStepResult {
   result: string | null;
   usedTemplate: boolean;
   templateReason: TemplateReason | null;
-  /** The recipient was suppressed and no mail left. Still a terminal success, but a manual "Trigger next step
-   *  now" must report it; the cron ignores this. */
-  suppressed: boolean;
   /** Other payments' steps this email replaced, so a run that had already chosen one does not send it. */
   coveredStepIds: string[];
 }
@@ -386,7 +382,6 @@ export async function executeEmailStep(
       result: skipped,
       usedTemplate: false,
       templateReason: null,
-      suppressed: false,
       coveredStepIds: [],
     };
   }
@@ -396,7 +391,6 @@ export async function executeEmailStep(
   let resolvedCopy: EmailCopy | undefined;
   let usedTemplate = false;
   let templateReason: TemplateReason | null = null;
-  let suppressed = false;
   let mailedNow = false;
   let others: AlsoDuePayment[] = [];
   try {
@@ -441,7 +435,6 @@ export async function executeEmailStep(
       now,
     });
     const sendResult = await send(env, job);
-    suppressed = sendResult.status === "suppressed";
     mailedNow = sendResult.status === "sent";
     attempt = sendResultToAttempt(sendResult);
   } catch (err) {
@@ -455,7 +448,7 @@ export async function executeEmailStep(
 
   const patch = decideEmailStep({ attemptCount: ctx.attemptCount }, attempt, now);
   // A suppressed address got no email, so nothing was asked for in it.
-  const carried = attempt.ok && !suppressed ? others : [];
+  const carried = attempt.ok && !attempt.suppressed ? others : [];
   await persistPatch(
     env,
     ctx.stepId,
@@ -475,11 +468,10 @@ export async function executeEmailStep(
   }
   return {
     action: "email",
-    sent: attempt.ok,
+    sent: attempt.ok && !attempt.suppressed,
     result: patch.result,
     usedTemplate,
     templateReason,
-    suppressed,
     coveredStepIds: carried.flatMap((other) => other.coversStepId ?? []),
   };
 }

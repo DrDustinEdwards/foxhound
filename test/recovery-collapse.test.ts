@@ -139,6 +139,22 @@ describe("recovery collapse: reverse race (webhook records before the executor's
   });
 });
 
+describe("recovery collapse: a payment the merchant marked recovered", () => {
+  it("is never turned into a billable retry", async () => {
+    const { env, recoverViaWebhook, state } = seed();
+    await recoverViaWebhook("evt_1", { kind: "manual", ref: null });
+    vi.useFakeTimers();
+    const reconcile = reconcileRetryRecovery(env, STEP);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await reconcile).toBe(false);
+    expect(await state()).toEqual({
+      status: "recovered",
+      attribution: "manual",
+      outcomeAttribution: "manual",
+    });
+  });
+});
+
 describe("recovery collapse: reconcileRetryRecovery's retry window", () => {
   it("catches a webhook baseline write that lands in the gap between retry attempts", async () => {
     const { env, recoverViaWebhook, state } = seed();

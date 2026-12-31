@@ -13,9 +13,13 @@ export const DIGEST_TEMPLATE = "weekly_digest";
 
 export interface DigestNumbers {
   totalFailed: number;
+  /** Recovered in the week, whenever they failed. */
   totalRecovered: number;
+  /** How many of totalFailed are recovered, which the rate is on. */
+  recoveredOfFailed: number;
   /** Per currency. */
   recoveredRevenue: CurrencyAmount[];
+  /** What is still unpaid of totalFailed, and still being recovered. */
   atRiskRevenue: CurrencyAmount[];
   activeCount: number;
   emailsSent: number;
@@ -95,14 +99,14 @@ function intelligenceSection(input: DigestInput): Block[] {
 }
 
 function buildDigestBlocks(input: DigestInput): Block[] {
-  const rate = percent(input.totalRecovered, input.totalFailed);
+  const rate = percent(input.recoveredOfFailed, input.totalFailed);
   const weekEnding = formatDate(input.now, { style: "weekday" });
 
   return [
     { type: "fine", text: `Week ending ${weekEnding}` },
     { type: "heading", text: "Your recovery summary" },
     row("Revenue recovered", formatAmounts(input.recoveredRevenue, { currency: input.currency })),
-    row("Recovery rate", `${rate}%`),
+    row("Recovery rate", `${rate}% of the failed payments detected this week`),
     row("Failed payments detected", String(input.totalFailed)),
     row("Payments recovered", String(input.totalRecovered)),
     row("Revenue at risk", formatAmounts(input.atRiskRevenue, { currency: input.currency })),

@@ -140,7 +140,6 @@ function realLoadStepDeps(
         result: "email_sent",
         usedTemplate: false,
         templateReason: null,
-        suppressed: false,
         coveredStepIds: [],
       };
     },
@@ -246,25 +245,27 @@ describe("bulk trigger: every executor status keeps its own name", () => {
 
   it.each([
     // The stored result stays null: the send-attempt state machine left it retryable and the tick still owns it.
-    ["a step left unexecuted is send_retrying, distinct from a failure", false, "send_retrying"],
+    ["a step left unexecuted is send_retrying, distinct from a failure", null, "send_retrying"],
     [
       "a suppressed recipient is customer_unsubscribed, not a reported send",
-      true,
+      "email_skipped_suppressed",
       "customer_unsubscribed",
     ],
-  ])("%s", async (_name, suppressed, reason) => {
+  ])("%s", async (_name, result, reason) => {
     const { sqlite, db } = seed([ACTIVE_WITH_EMAIL]);
     const out = await run(sqlite, db, "trigger", ["fp_step"], {
       trigger: realLoadStepDeps(sqlite, db, {
-        runEmail: async () => ({
-          action: "email",
-          sent: false,
-          result: null,
-          usedTemplate: false,
-          templateReason: null,
-          suppressed,
-          coveredStepIds: [],
-        }),
+        runEmail: async () => {
+          if (result) await db.update(recoverySteps).set({ executedAt: now, result });
+          return {
+            action: "email",
+            sent: false,
+            result,
+            usedTemplate: false,
+            templateReason: null,
+            coveredStepIds: [],
+          };
+        },
       }),
     });
     expect(results(out)).toEqual([{ id: "fp_step", ok: false, reason, detail: null }]);

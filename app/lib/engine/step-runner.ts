@@ -10,6 +10,7 @@ import {
   afterTransientFailure,
   classifyRetryError,
   classifyRetryStatus,
+  EMAIL_SKIPPED_SUPPRESSED,
   stepTookEffect,
   type RetryResult,
   type StepStatePatch,
@@ -80,6 +81,8 @@ export function decideRetryStep(attempt: RetryAttempt, now: Date): RetryStepDeci
 
 export interface SendAttempt {
   ok: boolean;
+  /** The address is suppressed: the step is done, and nothing was sent. */
+  suppressed?: boolean;
   permanent?: boolean;
   error?: string;
 }
@@ -96,7 +99,7 @@ export function decideEmailStep(
       lastAttemptError: null,
       nextRetryAt: null,
       executedAt: now,
-      result: "email_sent",
+      result: attempt.suppressed ? EMAIL_SKIPPED_SUPPRESSED : "email_sent",
     };
   }
   const error = attempt.error ?? "send failed";

@@ -87,6 +87,7 @@ export async function prepareMerchantEmail(
           personalOutreachCount: 2,
           totalFailed: 12,
           totalRecovered: 7,
+          recoveredOfFailed: 7,
           recoveredRevenue: [{ currency: SAMPLE_CURRENCY, cents: 69300 }],
           atRiskRevenue: [{ currency: SAMPLE_CURRENCY, cents: 118800 }],
           activeCount: 5,
@@ -116,7 +117,11 @@ export async function prepareMerchantEmail(
   // Each type is built by its real sender's own content function.
   if (type.type === "recovery_notification") {
     return merchantJob(
-      recoveryNotifyContent({ ...sample, declineCategory: "soft" }, paymentUrl, now),
+      recoveryNotifyContent(
+        { ...sample, declineCategory: "soft", byFoxhound: true },
+        paymentUrl,
+        now,
+      ),
     );
   }
   if (type.type === "setup_connected" || type.type === "setup_reminder") {

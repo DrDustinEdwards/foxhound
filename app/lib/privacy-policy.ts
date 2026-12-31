@@ -24,7 +24,7 @@ export const policy = privacyPolicy({
   site: "Foxhound",
   host: "foxhoundapp.com",
   email: SUPPORT_EMAIL,
-  updated: "2026-12-30",
+  updated: "2026-12-31",
   operator: LEGAL_NAME,
   address: BUSINESS_ADDRESS,
   // cloudflare.config.ts: logs on every request, traces one in ten.
@@ -130,10 +130,10 @@ export const policy = privacyPolicy({
     ...(name === "Stripe" ? { policy: "https://stripe.com/privacy" } : {}),
   })),
   retention: [
-    `Email opens and clicks: ${RETENTION_ENGAGEMENT_DAYS} days. Records of the emails Foxhound sent: ${RETENTION_EMAIL_SENDS_DAYS} days. Stripe event logs: ${RETENTION_WEBHOOK_EVENTS_DAYS} days. Records of AI calls: ${RETENTION_AI_CALLS_DAYS} days. Records of events sent to tools you connect: ${RETENTION_ACCOUNT_EVENTS_DAYS} days. Records of what tools you connect asked Foxhound for: ${RETENTION_MCP_CALLS_DAYS} days, or until you delete your account.`,
+    `The log of email opens and clicks: ${RETENTION_ENGAGEMENT_DAYS} days. When each recovery email was opened and clicked, and how many times, stays with the record of its payment. Records of the emails Foxhound sent: ${RETENTION_EMAIL_SENDS_DAYS} days. Stripe event logs: ${RETENTION_WEBHOOK_EVENTS_DAYS} days. Records of AI calls: ${RETENTION_AI_CALLS_DAYS} days. Records of events sent to tools you connect: ${RETENTION_ACCOUNT_EVENTS_DAYS} days. Records of what tools you connect asked Foxhound for: ${RETENTION_MCP_CALLS_DAYS} days, or until you delete your account.`,
     `Files you upload as dispute evidence: ${RETENTION_DISPUTE_FILES_DAYS} days after the dispute closes, or when you delete your account. Stripe keeps its own copy of what it was sent.`,
     `Your customer’s details on a dispute: ${RETENTION_DISPUTE_FILES_DAYS} days after the dispute closes, or when you delete your account. These are the name, email address, billing address, IP address, card check results, payment and subscription history, shipping details, and written evidence. Foxhound keeps the outcome, amounts, dates, and Stripe IDs.`,
-    "Your account information: while the account is open. When you delete it, Foxhound deletes your login and personal data and, for each account you own, your customers’ names and email addresses. It keeps the amounts, dates, and Stripe IDs of the payments it recovered and the disputes it billed, because its fees are billed on them.",
+    "Your account information: while the account is open. When you delete it, Foxhound deletes your login and personal data and, for each account you own, your customers’ names and email addresses. It keeps the amounts, dates, and Stripe IDs of the payments it recovered and the disputes it billed, and when the emails for those payments were sent, opened, and clicked, because its fees are billed on them.",
   ],
   choices: [
     "You can review, change, or delete your account in your account settings. You can unsubscribe from Foxhound’s own marketing emails with the link in them.",

@@ -99,6 +99,7 @@ function fullInput(over: Partial<Parameters<typeof digestEmail.digestContent>[0]
   return {
     totalFailed: 4,
     totalRecovered: 1,
+    recoveredOfFailed: 1,
     recoveredRevenue: [{ currency: "usd", cents: 5000 }],
     atRiskRevenue: [{ currency: "usd", cents: 20000 }],
     activeCount: 3,

@@ -124,9 +124,28 @@ describe("the numbers come from the week", () => {
 
     // f_in plus the failed row seedRecovered creates, never f_out.
     expect(n.totalFailed).toBe(2);
-    expect(n.atRiskRevenue).toEqual([{ currency: "usd", cents: 14000 }]);
+    expect(n.atRiskRevenue).toEqual([{ currency: "usd", cents: 10000 }]);
     expect(n.totalRecovered).toBe(1);
     expect(n.recoveredRevenue).toEqual([{ currency: "usd", cents: 4000 }]);
+  });
+
+  it("rates and counts at risk only the week's own failures, whatever else was paid in it", async () => {
+    seedFailed("f_active", INSIDE, 100);
+    seedFailed("f_waiting", INSIDE, 20, "waiting");
+    seedFailed("f_stripe", INSIDE, 3, "stripe_retrying");
+    seedFailed("f_stopped", INSIDE, 5000, "cancelled");
+    seedFailed("f_lost", INSIDE, 5000, "failed_unrecovered");
+    for (const id of ["r1", "r2", "r3"]) {
+      seedRecovered(id, INSIDE);
+      sqlite
+        .prepare("UPDATE failed_payments SET detected_at = ? WHERE id = ?")
+        .run(OUTSIDE.getTime(), `fp_${id}`);
+    }
+
+    const n = await collectDigestNumbers(db, ACCOUNT, new Date(NOW.getTime() - DIGEST_WINDOW_MS));
+
+    expect(n).toMatchObject({ totalFailed: 5, totalRecovered: 3, recoveredOfFailed: 0 });
+    expect(n.atRiskRevenue).toEqual([{ currency: "usd", cents: 123 }]);
   });
 
   it("counts an email only when it mailed the customer", async () => {

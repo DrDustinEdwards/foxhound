@@ -13,7 +13,7 @@ import { FAILED_PAYMENT_STATUS_ACTIVE, FAILED_PAYMENT_STATUS_CANCELLED } from "~
 import { executeMoneyWrite } from "~/lib/money/execute";
 import { isUniqueConstraintError } from "~/lib/money/serializer";
 import { getFailedPaymentDetail } from "./queries.server";
-import { lastResendableEmailStep, nextPendingStep } from "./step-state";
+import { EMAIL_SKIPPED_SUPPRESSED, lastResendableEmailStep, nextPendingStep } from "./step-state";
 import {
   buildSaveNoteBatch,
   resendRepeatToken,
@@ -300,7 +300,6 @@ async function triggerNextStep(
   if (action === "retry" ? recoveryOff(row) : !row.liveSendsEnabled)
     return { ok: false, reason: "live_sends_disabled" };
 
-  let suppressed = false;
   try {
     if (action === "retry") {
       const ctx = toRetryContext(row);
@@ -308,8 +307,7 @@ async function triggerNextStep(
       if (!ctx) return { ok: false, reason: "step_failed", result: "retry_no_connection" };
       await req.trigger.runRetry(ctx);
     } else {
-      const result = await req.trigger.runEmail(toEmailContext(row));
-      suppressed = result.suppressed;
+      await req.trigger.runEmail(toEmailContext(row));
     }
   } catch (err) {
     console.error("manual action trigger: executor failed", err);
@@ -328,8 +326,7 @@ async function triggerNextStep(
 
   const stored = after?.result ?? null;
 
-  // Suppression comes from the executor's return: a suppressed send is stored as `email_sent`.
-  if (suppressed) return { ok: false, reason: "customer_unsubscribed" };
+  if (stored === EMAIL_SKIPPED_SUPPRESSED) return { ok: false, reason: "customer_unsubscribed" };
 
   if (stored === null) {
     // Left unexecuted and retryable; the next tick picks it up after the backoff.

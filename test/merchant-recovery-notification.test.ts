@@ -1,6 +1,7 @@
 import type Database from "better-sqlite3";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { recoveredPayments } from "~/db/schema";
 import { createInMemoryDb } from "./helpers/inmemory-db";
 import { addAccount, addFailedPayment } from "./helpers/seed";
 
@@ -80,6 +81,27 @@ describe("the toggle and the recipient gate the send", () => {
     expect(result).toEqual({ kind: "skipped", reason });
     expect(harness.sent).toHaveLength(0);
     expect(sendRows()).toHaveLength(0);
+  });
+});
+
+describe("what the notice says", () => {
+  it.each([
+    ["foxhound_retry", "Foxhound recovered it automatically after a soft decline."],
+    ["stripe_baseline", "The payment went through after a soft decline."],
+  ] as const)("a %s recovery: the amount paid, and only the credit due", async (kind, words) => {
+    seed();
+    await db.insert(recoveredPayments).values({
+      accountId: ACCOUNT,
+      failedPaymentId: FP,
+      recoveredAt: new Date(),
+      amountCents: 1234,
+      currency: "eur",
+      recoveryMethod: kind,
+      attributionKind: kind,
+    });
+    await sendRecoveryNotification(env, { accountId: ACCOUNT, failedPaymentId: FP });
+    expect(harness.sent[0].subject).toContain("€12.34");
+    expect(harness.sent[0].html).toContain(words);
   });
 });
 
