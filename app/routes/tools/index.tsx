@@ -21,7 +21,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
     {
       title: "Free Stripe Tools",
       description:
-        "Free Stripe tools: a statement descriptor checker, a chargeback rebuttal letter, a dunning email sequence, decline codes, and a Chrome extension. No signup.",
+        "Free Stripe tools: a statement descriptor checker, a chargeback rebuttal letter, a dunning email sequence, decline codes, a Chrome extension, and a Grok bot. No signup.",
       path: TOOLS_PATH,
       pageType: "CollectionPage",
     },
@@ -43,10 +43,7 @@ export const loader = siteUrlLoader;
 export default function ToolsIndexPage() {
   return (
     <div className="fh-cap" data-cap-site="foxhound" data-family="amber">
-      <MarketingPageHeader
-        title="Free Stripe Tools"
-        subtext="Each tool runs in your browser. No account is needed."
-      />
+      <MarketingPageHeader title="Free Stripe Tools" subtext="No Foxhound account is needed." />
       <div className="fh-mk-body fh-mk-body-wide">
         <ul className="fh-name-rows">
           {PUBLIC_TOOLS.map((tool) => (

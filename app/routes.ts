@@ -19,6 +19,7 @@ export default [
       route("statement-descriptor", "./routes/tools/statement-descriptor.tsx"),
       route("chargeback-rebuttal-letter", "./routes/tools/rebuttal-letter.tsx"),
       route("dispute-evidence-extension", "./routes/tools/evidence-extension.tsx"),
+      route("grok-bot", "./routes/tools/grok-bot.tsx"),
       route("dunning-email-sequence", "./routes/tools/dunning-sequence.tsx"),
     ]),
     route("audit", "./routes/audit.tsx"),

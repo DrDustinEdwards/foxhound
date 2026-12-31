@@ -54,6 +54,7 @@ export const STATIC_PAGES: SitemapEntry[] = [
   { path: "/tools/statement-descriptor", changefreq: "monthly", priority: 0.7 },
   { path: "/tools/chargeback-rebuttal-letter", changefreq: "monthly", priority: 0.7 },
   { path: "/tools/dispute-evidence-extension", changefreq: "monthly", priority: 0.8 },
+  { path: "/tools/grok-bot", changefreq: "monthly", priority: 0.8 },
   { path: "/tools/dunning-email-sequence", changefreq: "monthly", priority: 0.7 },
 ];
 
