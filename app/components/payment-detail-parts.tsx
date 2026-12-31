@@ -17,6 +17,7 @@ import {
   declineValueClass,
   statusValueClass,
 } from "~/lib/recovery/payment-detail";
+import { latestCleanClick } from "~/lib/recovery/attribution";
 import { declineWord } from "~/lib/recovery/payments-list";
 import { isEmailStep } from "~/lib/recovery/schedule";
 import { stepTookEffect } from "~/lib/recovery/step-state";
@@ -199,7 +200,7 @@ export function PaymentFactPanels({
   const attributionKind = recovery?.attributionKind as AttributionKind | undefined;
   const emailSteps = steps.filter((s) => isEmailStep(s.stepType) && stepTookEffect(s));
   const openedEmails = emailSteps.filter((s) => s.openedAt);
-  const clickedEmails = emailSteps.filter((s) => s.clickedAt);
+  const clickedEmails = emailSteps.filter(latestCleanClick);
   return (
     <div className="fh-payment-panels">
       <Panel title="Decline Details">

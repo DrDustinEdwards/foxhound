@@ -9,6 +9,7 @@ import { formatMoneyShort } from "@dustinedwards/site-runtime/money";
 import { MODEL_RECOVERY_EMAIL } from "~/lib/constants";
 import type { EvidenceField } from "~/lib/disputes/stripe-dispute";
 import type { DisputeContext } from "~/lib/disputes/triage";
+import { latestCleanClick } from "~/lib/recovery/attribution";
 import { formatStepType } from "~/lib/recovery/labels";
 import { sanitizeCopy } from "~/lib/recovery/email-generation";
 
@@ -78,8 +79,9 @@ export interface FailedPaymentFacts {
 }
 
 export interface SentEmailFacts extends CommunicationRecord {
-  /** Set when the click was a scanner's or the honeypot's, not the customer's. */
+  /** Set when the first click was a scanner's, not the customer's. */
   clickSuspectReason: string | null;
+  lastCleanClickAt: Date | null;
 }
 
 /**
@@ -95,9 +97,9 @@ export function buildEvidenceFacts(
     ...(merchantProductDescription ? { merchantProductDescription } : {}),
     productName: failedPayment?.planName ?? null,
     serviceDate: failedPayment?.subscriptionStart ?? null,
-    communications: emails.map(({ clickSuspectReason, ...email }) => ({
+    communications: emails.map(({ clickSuspectReason, lastCleanClickAt, ...email }) => ({
       ...email,
-      clickedAt: clickSuspectReason ? null : email.clickedAt,
+      clickedAt: latestCleanClick({ ...email, clickSuspectReason, lastCleanClickAt }),
     })),
   };
 }

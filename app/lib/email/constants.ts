@@ -26,6 +26,9 @@ export const ENGAGEMENT_HONEYPOT_PATH = "/e/h";
 /** Sooner than this after the send is `too_fast`: link scanners fetch on delivery with a browser user agent. */
 export const CLICK_SUSPECT_MIN_SECONDS = 60;
 export const CLICK_SUSPECT_MIN_MS = CLICK_SUSPECT_MIN_SECONDS * 1000;
+/** A click this close to a fetch of the email's hidden link, before or after it, is `honeypot`: the same scanner
+ *  followed every link. Farther apart, they are two visitors. */
+export const CLICK_SUSPECT_TRAP_MS = 5 * 60 * 1000;
 
 /** Stored on recovery_steps.click_suspect_reason. */
 export const CLICK_SUSPECT_TOO_FAST = "too_fast";

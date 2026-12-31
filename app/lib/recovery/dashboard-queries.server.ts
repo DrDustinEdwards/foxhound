@@ -41,6 +41,7 @@ import {
 } from "~/db";
 import type { DeclineCategory } from "~/lib/constants";
 import { SUPPRESSION_REASON } from "~/lib/email/events";
+import { latestCleanClick } from "./attribution";
 import { baseFailedPaymentConditions, type FailedPaymentRow } from "./queries.server";
 
 const RECENT_FAILED_PAYMENTS_LIMIT = 8;
@@ -188,6 +189,7 @@ export async function listExecutedEmailSteps(
       openedAt: recoverySteps.openedAt,
       clickedAt: recoverySteps.clickedAt,
       clickSuspectReason: recoverySteps.clickSuspectReason,
+      lastCleanClickAt: recoverySteps.lastCleanClickAt,
     })
     .from(recoverySteps)
     .innerJoin(failedPayments, eq(failedPayments.id, recoverySteps.failedPaymentId))
@@ -200,9 +202,9 @@ export async function listExecutedEmailSteps(
         tookEffectResult(),
       ),
     );
-  return rows.map(({ clickSuspectReason, ...r }) => ({
+  return rows.map(({ clickSuspectReason, lastCleanClickAt, ...r }) => ({
     ...r,
-    clickedAt: clickSuspectReason ? null : r.clickedAt,
+    clickedAt: latestCleanClick({ ...r, clickSuspectReason, lastCleanClickAt }),
     declineCategory: r.declineCategory as DeclineCategory,
   }));
 }

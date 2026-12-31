@@ -5,6 +5,7 @@ import { Panel } from "capsomer/react/panel";
 import { ExpandToggle } from "capsomer/react/disclosure";
 import { Pill } from "capsomer/react/status";
 import { markup } from "capsomer/behavior/trusted-html";
+import { latestCleanClick } from "~/lib/recovery/attribution";
 import { clickSuspectLabel, stepResultTone, type Tone } from "~/lib/recovery/labels";
 import { PILL_TONE, stepResultWords } from "~/lib/recovery/payment-detail";
 import { isEmailStep } from "~/lib/recovery/schedule";
@@ -50,6 +51,7 @@ export function RecoveryTimeline({
                 email && (stepTookEffect(step) || step.result === EMAIL_COVERED);
               const showExpander = executed && step.previewHtml !== null;
               const expanded = expandedStepId === step.id;
+              const cleanClick = latestCleanClick(step);
               return (
                 <li key={step.id} className="fh-payment-step">
                   <StepGlyph
@@ -96,18 +98,24 @@ export function RecoveryTimeline({
                                   : "Not opened"
                               }
                             />
+                            {cleanClick || !step.clickedAt ? (
+                              <EngagementLine
+                                ok={cleanClick !== null}
+                                text={
+                                  cleanClick
+                                    ? `Clicked ${relative(toMs(cleanClick), nowMs, "UTC")}`
+                                    : "Not clicked"
+                                }
+                              />
+                            ) : null}
                             {/* A suspect click is shown as what it is:
                                   something fetched the link, and it is not billed. */}
-                            <EngagementLine
-                              ok={Boolean(step.clickedAt && !step.clickSuspectReason)}
-                              text={
-                                step.clickedAt
-                                  ? step.clickSuspectReason
-                                    ? `Clicked ${relative(toMs(step.clickedAt), nowMs, "UTC")}, not counted (${clickSuspectLabel(step.clickSuspectReason)})`
-                                    : `Clicked ${relative(toMs(step.clickedAt), nowMs, "UTC")}`
-                                  : "Not clicked"
-                              }
-                            />
+                            {step.clickedAt && step.clickSuspectReason ? (
+                              <EngagementLine
+                                ok={false}
+                                text={`Clicked ${relative(toMs(step.clickedAt), nowMs, "UTC")}, not counted (${clickSuspectLabel(step.clickSuspectReason)})`}
+                              />
+                            ) : null}
                           </>
                         ) : null}
                         {showExpander ? (
