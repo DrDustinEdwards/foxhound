@@ -1,6 +1,6 @@
 {
   "AWSTemplateFormatVersion": "2010-09-09",
-  "Description": "Foxhound: customer mail from a merchant's own verified domain through Amazon SES. One configuration set, bounces and complaints delivered to Foxhound's webhook, and one IAM user that can only manage domain identities and send with that configuration set. Setup steps: aws/README.md.",
+  "Description": "Foxhound: customer mail from a merchant's own verified domain through Amazon SES. One configuration set, bounces and complaints delivered to Foxhound's webhook, and one IAM user that can manage domain identities and send email. The Worker always sends with that configuration set; the user's policy does not require it. An event the webhook never takes goes to a queue. Setup steps: aws/README.md.",
   "Parameters": {
     "EventsSecret": {
       "Type": "String",
@@ -102,6 +102,30 @@
         ]
       }
     },
+    "DeadLetterQueue": {
+      "Type": "AWS::SQS::Queue",
+      "Properties": { "MessageRetentionPeriod": 1209600 }
+    },
+    "DeadLetterPolicy": {
+      "Type": "AWS::SQS::QueuePolicy",
+      "Properties": {
+        "Queues": [{ "Ref": "DeadLetterQueue" }],
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": { "Service": "events.amazonaws.com" },
+              "Action": "sqs:SendMessage",
+              "Resource": { "Fn::GetAtt": ["DeadLetterQueue", "Arn"] },
+              "Condition": {
+                "ArnEquals": { "aws:SourceArn": { "Fn::GetAtt": ["EventRule", "Arn"] } }
+              }
+            }
+          ]
+        }
+      }
+    },
     "EventRule": {
       "Type": "AWS::Events::Rule",
       "Properties": {
@@ -117,7 +141,8 @@
           {
             "Id": "foxhound-webhook",
             "Arn": { "Fn::GetAtt": ["WebhookDestination", "Arn"] },
-            "RoleArn": { "Fn::GetAtt": ["InvokeRole", "Arn"] }
+            "RoleArn": { "Fn::GetAtt": ["InvokeRole", "Arn"] },
+            "DeadLetterConfig": { "Arn": { "Fn::GetAtt": ["DeadLetterQueue", "Arn"] } }
           }
         ]
       }

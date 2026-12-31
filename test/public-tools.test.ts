@@ -134,7 +134,12 @@ describe("statement descriptor checker", () => {
       suffix: "PLAN",
     });
     expect(result.preview.startsWith("ACME SOFTW* ")).toBe(true);
-    expect(check("card-prefix", { descriptor: "ACME SOFTWARE INC" })?.pass).toBe(false);
+    expect(check("card-prefix", { descriptor: "ACME SOFTWARE INC" })).toMatchObject({
+      pass: false,
+      kind: "warning",
+    });
+    expect(check("descriptor-letter", { descriptor: "ÉÉÉÉÉ" })?.pass).toBe(true);
+    expect(check("descriptor-chars", { descriptor: "ACME\tINC" })?.pass).toBe(false);
     const long = checkStatementDescriptor({ descriptor: "A".repeat(80), prefix: "", suffix: "" });
     expect(long.preview).toHaveLength(22);
     const shortPrefix = checkStatementDescriptor({
@@ -166,6 +171,16 @@ describe("rebuttal letter templates", () => {
       "file",
     );
     expect(result.evidence.every((item) => STRIPE_EVIDENCE_FIELDS.includes(item.field))).toBe(true);
+  });
+
+  it("asks for no refund date where the reason has no box for one", () => {
+    const { letter } = rebuttalLetter({
+      ...EMPTY_LETTER_INPUT,
+      reason: "product_unacceptable",
+      refundState: "issued",
+    });
+    expect(letter).toContain("The credit was issued.");
+    expect(letter).not.toContain("[refund date]");
   });
 
   it("clears the free-text field when the reason changes, even if the new reason still shows it", () => {
