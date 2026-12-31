@@ -34,6 +34,13 @@ export const PUBLIC_TOOLS: PublicTool[] = [
       "Capture the pages that support your side of a dispute. Put them in one PDF for Stripe, or add them to the dispute in Foxhound.",
   },
   {
+    path: "/tools/grok-bot",
+    title: "Free Grok Bot for Stripe Disputes and Declined Cards",
+    heading: "Dispute Bot for Grok Bot",
+    description:
+      "Paste a dispute or a declined payment. The bot says what to do, finds your proof, and writes the response.",
+  },
+  {
     path: "/tools/dunning-email-sequence",
     title: "Dunning Email Sequence Generator",
     heading: "Dunning Email Sequence",

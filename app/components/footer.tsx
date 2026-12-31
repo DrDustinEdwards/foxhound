@@ -18,6 +18,7 @@ export const COLUMNS: {
       { to: "/product/intelligence", label: "Intelligence" },
       { to: STRIPE_APP_LISTING_URL, label: "Stripe App" },
       { to: "/tools/dispute-evidence-extension", label: "Chrome extension" },
+      { to: "/tools/grok-bot", label: "Grok Bot" },
     ],
   },
   {

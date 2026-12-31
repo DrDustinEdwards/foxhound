@@ -257,4 +257,53 @@
       height: auto;
     }
   }
+  /* The Grok bot's page: a real exchange, then everything the bot does. */
+  .fh-bot-chat {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    & p {
+      margin: 0;
+    }
+  }
+  .fh-bot-owner,
+  .fh-bot-reply {
+    border-radius: 1rem;
+    padding: var(--space-4) var(--space-5);
+  }
+  .fh-bot-owner {
+    justify-self: end;
+    max-inline-size: 34rem;
+    background: var(--primary);
+    color: var(--primary-fg);
+  }
+  .fh-bot-reply {
+    display: grid;
+    gap: var(--space-4);
+    justify-self: start;
+    max-inline-size: 46rem;
+    border: var(--line-w) solid var(--line);
+    background: var(--surface);
+    color: var(--text);
+  }
+  .fh-bot-list {
+    display: grid;
+    margin: 0;
+    & > div {
+      display: grid;
+      gap: var(--space-2);
+      border-bottom: var(--line-w) solid var(--border-sub);
+      padding-block: var(--space-4);
+    }
+    & > div:first-child {
+      padding-block-start: 0;
+    }
+    & > div:last-child {
+      border-bottom: 0;
+      padding-block-end: 0;
+    }
+    & dd {
+      margin: 0;
+    }
+  }
 }
