@@ -409,6 +409,8 @@ export const ADMIN_TOOLS: AdminTool[] = [
       sent: { type: "number" },
       note: { type: "string" },
     }),
+    // A failed send's error is the mail provider's own text.
+    outside: "foxhound-data",
     scope: "write",
     annotations: {
       readOnlyHint: false,

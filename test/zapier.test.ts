@@ -242,6 +242,15 @@ describe("Find Customer", () => {
       card_expires: "02/2030",
     });
     expect(Object.keys(found!).sort()).toEqual(Object.keys(findCustomer.operation.sample).sort());
+    // The counts are of every payment, not only the newest ten the answer lists.
+    for (let i = 0; i < 12; i++)
+      addFailedPayment(sqlite, {
+        id: `more_${i}`,
+        status: "active",
+        customerEmail: "buyer@example.test",
+        detectedAt: now(),
+      });
+    expect((await find("buyer@example.test"))[0]).toMatchObject({ recovering_payments: 13 });
     expect(await find("nobody@example.test")).toEqual([]);
   });
 });

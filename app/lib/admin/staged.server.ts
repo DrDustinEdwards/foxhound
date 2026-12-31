@@ -155,6 +155,20 @@ export async function stageChange(db: Db, input: StageInput): Promise<StagedOutc
     return { ok: false, error: `No merchant ${accountId}. Find one with the merchants read.` };
   }
 
+  // A retried request is answered with the one already waiting, while it would still do the same thing.
+  const waiting = await listStagedChanges(db, "pending");
+  const same = waiting.find(
+    (w) =>
+      w.kind === kind &&
+      w.requestedBy === input.requestedBy &&
+      w.targetAccountId ===
+        (kind === "release_brake" || kind === "cron_enable" ? null : accountId) &&
+      w.targetCronName === (kind === "cron_enable" ? cronName : null) &&
+      JSON.stringify(w.params) === JSON.stringify(params) &&
+      input.now.getTime() - w.requestedAt.getTime() <= STAGED_TTL_MS,
+  );
+  if (same) return { ok: true, value: same };
+
   const id = crypto.randomUUID();
   const row: StagedRow = {
     id,
