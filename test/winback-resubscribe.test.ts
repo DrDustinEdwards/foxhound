@@ -50,11 +50,11 @@ vi.mock("~/lib/stripe/client", () => {
         return harness.subscription;
       },
       // As Stripe does: a status filters, and none lists all that are not canceled.
-      list: async ({ status }: { status?: string }) => ({
-        data: (harness.current as { status: string }[]).filter(
-          (s) => !status || s.status === status,
-        ),
-      }),
+      list: async function* ({ status }: { status?: string }) {
+        for (const s of harness.current as { status: string }[]) {
+          if (!status || s.status === status) yield s;
+        }
+      },
     },
     invoicePayments: {
       list: async function* () {
@@ -333,6 +333,21 @@ describe("what changed since the email was sent stops the sale", () => {
       "the customer already has the plan again",
       () => {
         harness.current = [held("trialing", livePrice().id)];
+      },
+      "already have this subscription",
+    ],
+    [
+      "the customer has the old plan's second price again",
+      () => {
+        harness.subscription = canceledSubscription({
+          items: {
+            data: [
+              { price: livePrice(), quantity: 1 },
+              { price: livePrice({ id: "price_addon" }), quantity: 1 },
+            ],
+          },
+        });
+        harness.current = [held("active", "price_addon")];
       },
       "already have this subscription",
     ],
