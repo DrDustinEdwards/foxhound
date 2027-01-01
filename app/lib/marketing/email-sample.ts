@@ -2,6 +2,8 @@
 // generation route all import it. A stored example is labeled a sample; a failed or over-limit generation shows a
 // failure line, never a stored example presented as live.
 
+import { sampleDaySpoken } from "~/lib/marketing/sample-dates";
+
 export type MarketingEmailCategory = "soft" | "network" | "expired" | "fraud";
 
 export const MARKETING_EMAIL_CATEGORIES: MarketingEmailCategory[] = [
@@ -53,22 +55,22 @@ export const FAILED_NOTE = "That one did not work. Try again.";
 const EXAMPLES: Record<MarketingEmailCategory, (company: string, price: string) => string[]> = {
   soft: (c, p) => [
     `Your ${c} payment did not go through`,
-    `Your ${p} ${c} payment did not go through on December 12. Sometimes a balance is low for a day.`,
+    `Your ${p} ${c} payment did not go through on ${sampleDaySpoken(-1)}. Sometimes a balance is low for a day.`,
     "We will try the card again in a couple of days. You do not need to do anything. You can switch cards below.",
   ],
   network: (c, p) => [
     `A bank error stopped your ${c} payment`,
-    `A processing error between banks stopped your ${p} ${c} payment on December 12. We tried the card again. It still did not go through.`,
+    `A processing error between banks stopped your ${p} ${c} payment on ${sampleDaySpoken(-1)}. We tried the card again. It still did not go through.`,
     "Re-entering your card fixes this. You can also use another card below.",
   ],
   expired: (c, p) => [
     `Your card for ${c} expired`,
-    `Your ${p} ${c} payment did not go through on December 12. The card on file expired.`,
+    `Your ${p} ${c} payment did not go through on ${sampleDaySpoken(-1)}. The card on file expired.`,
     "You can add your new card below. It takes about a minute.",
   ],
   fraud: (c, p) => [
     `Your bank declined your ${c} payment`,
-    `Your bank declined your ${p} ${c} payment on December 12 as suspected fraud.`,
+    `Your bank declined your ${p} ${c} payment on ${sampleDaySpoken(-1)} as suspected fraud.`,
     "Call the number on the back of your card to tell them the charge is yours. You can also use a different card below.",
   ],
 };
