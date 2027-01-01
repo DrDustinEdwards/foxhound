@@ -77,6 +77,10 @@ function requireBucket(env: Env) {
 const backup = createSiteBackup<Env>({
   bucket: requireBucket,
   dump: {
+    // Gzipped, and 14 days here: the Amazon copy (capsid-backups) holds the weekly and monthly history.
+    compress: true,
+    retention: { policy: { daily: 14, weekly: 0, monthly: 0 } },
+
     exclude: [...BACKUP_EXCLUDED_TABLES],
     credentials: { allow: BACKUP_CREDENTIAL_ALLOW },
     required: [...BACKUP_REQUIRED_TABLES],
