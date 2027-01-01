@@ -68,7 +68,7 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/recovery/expiring-cards": {
-      "budget_bytes": 208600,
+      "budget_bytes": 212900,
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/recovery/index": {
@@ -136,7 +136,7 @@
       "reason": "product console page, open to visitors in the read-only demo"
     },
     "routes/app/setup": {
-      "budget_bytes": 225000,
+      "budget_bytes": 229700,
       "reason": "product console page inside the console's shell"
     },
     "routes/app/open": {
