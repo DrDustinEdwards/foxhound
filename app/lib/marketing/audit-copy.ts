@@ -1,4 +1,3 @@
-import { formatDate } from "capsomer/behavior/time";
 import { AUDIT_SUMMARY_STRUCTURE } from "~/lib/audit/summary";
 import { ordinal } from "~/lib/billing/page";
 import {
@@ -14,6 +13,7 @@ import {
   AUDIT_SCOPE_WORDS,
 } from "~/lib/marketing/audit-access";
 import { countWord } from "~/lib/marketing/decline-categories";
+import { sampleMonthDay } from "~/lib/marketing/sample-dates";
 
 // The /audit copy. Every product fact is read from Foxhound's engine, never typed: the lookback from
 // AUDIT_LOOKBACK_DAYS, the scope and anonymous window from audit-access.ts, the auto-run day from CRON_SCHEDULE_MONTHLY_AUDIT,
@@ -133,13 +133,10 @@ export const AUDIT_SUMMARY_EXAMPLE: Array<string | { figure: string }> = [
   " of MRR at risk.",
 ];
 
-/** The Track over time preview: three example runs, dated on the day the monthly audit fires. */
-export const AUDIT_HISTORY_EXAMPLE = [
-  { month: 4, summary: "6 failed · 3 expiring · 0 disputes" },
-  { month: 3, summary: "4 failed · 1 expiring · 1 dispute" },
-  { month: 2, summary: "2 failed · 0 expiring · 0 disputes" },
-].map((run) => ({
-  date:
-    formatDate(new Date(Date.UTC(2026, run.month, AUDIT_AUTO_RUN_DAY)), { style: "medium" }) ?? "",
-  summary: run.summary,
-}));
+/** The Track over time preview: the last three months' runs, dated on the day the monthly audit fires. */
+export const auditHistoryExample = () =>
+  [
+    "6 failed · 3 expiring · 0 disputes",
+    "4 failed · 1 expiring · 1 dispute",
+    "2 failed · 0 expiring · 0 disputes",
+  ].map((summary, i) => ({ date: sampleMonthDay(i + 1, AUDIT_AUTO_RUN_DAY), summary }));

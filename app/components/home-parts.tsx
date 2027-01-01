@@ -14,6 +14,7 @@ import {
   DISPUTE_FEE,
   DISPUTE_FEE_CAP,
 } from "~/lib/marketing/home-copy";
+import { sampleDay } from "~/lib/marketing/sample-dates";
 
 export function Arrow() {
   return <Icon d={iconArrowRight} className="fh-icon-13 fh-icon-fine fh-mk-arrow" />;
@@ -132,19 +133,30 @@ export function StripePanel({
 }
 
 // The invoice panel's steps, worded as app/lib/stripe-app/objects.server.ts (panelStep) words them: the soft decline's first three steps.
+// The sample failed yesterday and its next retry is tomorrow. An older payment failed a quarter before and was paid two days on.
+const FAILED = -1;
+const NEXT = FAILED + 2;
+const EARLIER = FAILED - 91;
 const PANEL_STEPS = [
-  { at: "Dec 12, 2026", label: "Card retry", outcome: "Declined" },
-  { at: "Dec 12, 2026", label: "Email", outcome: "Sent" },
-  { at: "Dec 14, 2026", label: "Card retry", outcome: "Scheduled" },
+  { day: FAILED, label: "Card retry", outcome: "Declined" },
+  { day: FAILED, label: "Email", outcome: "Sent" },
+  { day: NEXT, label: "Card retry", outcome: "Scheduled" },
 ];
 
 /** One failed payment as the app's panels write it: what failed and where it stands, its kind, then its progress. */
-function PanelLine({ status, where }: { status: string; where: string }) {
+function PanelLine({ failed = FAILED }: { failed?: number }) {
+  const active = failed === FAILED;
   return (
     <div>
-      <p className="fh-small fh-medium fh-text">$149.00 failed on {status}</p>
+      <p className="fh-small fh-medium fh-text">
+        $149.00 failed on {sampleDay(failed)}: {active ? "Active" : "Recovered"}
+      </p>
       <p className="fh-small fh-soft">Subscription or invoice</p>
-      <p className="fh-small fh-soft">{where}</p>
+      <p className="fh-small fh-soft">
+        {active
+          ? `2 steps of 8 sent; next on ${sampleDay(NEXT)}`
+          : `Recovered $149.00 on ${sampleDay(failed + 2)}`}
+      </p>
     </div>
   );
 }
@@ -152,13 +164,13 @@ function PanelLine({ status, where }: { status: string; where: string }) {
 export function InvoicePanel({ caption = "On an invoice" }) {
   return (
     <StripePanel title="Foxhound Recovery" caption={caption}>
-      <PanelLine status="Dec 12, 2026: Active" where="2 steps of 8 sent; next on Dec 14, 2026" />
+      <PanelLine />
       <div>
         <p className="fh-mb-2 fh-body fh-semibold fh-text">Steps</p>
         <ul role="list" className="fh-home-panel-steps fh-small">
           {PANEL_STEPS.map((step, i) => (
             <li key={i}>
-              <span className="fh-soft">{step.at}</span>
+              <span className="fh-soft">{sampleDay(step.day)}</span>
               <span className="fh-text">{step.label}</span>
               <span className="fh-soft">{step.outcome}</span>
             </li>
@@ -176,7 +188,7 @@ export function DisputePanel({ caption = "On a disputed payment" }) {
         <p className="fh-small fh-medium fh-text">
           $129.00 disputed (product not received): Pending review
         </p>
-        <p className="fh-small fh-soft">Evidence due Dec 20, 2026</p>
+        <p className="fh-small fh-soft">Evidence due {sampleDay(7)}</p>
       </div>
       <span className="fh-home-panel-button fh-small fh-medium">Review response</span>
     </StripePanel>
@@ -199,11 +211,8 @@ export function HomeInsideStripe() {
           tabIndex={0}
         >
           <StripePanel title="Foxhound Failed Payments" caption="On the customer page">
-            <PanelLine
-              status="Dec 12, 2026: Active"
-              where="2 steps of 8 sent; next on Dec 14, 2026"
-            />
-            <PanelLine status="Sep 12, 2026: Recovered" where="Recovered $149.00 on Sep 14, 2026" />
+            <PanelLine />
+            <PanelLine failed={EARLIER} />
           </StripePanel>
           <InvoicePanel />
           <DisputePanel />

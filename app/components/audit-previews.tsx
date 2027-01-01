@@ -1,7 +1,7 @@
 import { StripePanel } from "~/components/home-parts";
 import {
   AUDIT_SAMPLE_FIGURES,
-  AUDIT_HISTORY_EXAMPLE,
+  auditHistoryExample,
   AUDIT_SUMMARY_EXAMPLE,
 } from "~/lib/marketing/audit-copy";
 
@@ -33,7 +33,7 @@ export function AuditHistoryPreview() {
         <span className="fh-mono fh-tiny fh-brand">Monthly auto-run on</span>
       </div>
       <ul className="fh-mk-rules">
-        {AUDIT_HISTORY_EXAMPLE.map((run) => (
+        {auditHistoryExample().map((run) => (
           <li key={run.date} className="fh-auditprev-item">
             <span className="fh-mono fh-small fh-soft">{run.date}</span>
             <span className="fh-caption fh-quiet">{run.summary}</span>
