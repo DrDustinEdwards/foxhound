@@ -62,12 +62,10 @@ describe("docs widgets", () => {
   });
 });
 
-describe("a guide whose tool is still in review", () => {
-  it("opens at its own address and is on no list", () => {
-    for (const { slug } of IN_REVIEW_GUIDES) {
-      expect(getDocGuide(slug)?.slug).toBe(slug);
-      expect(DOC_GUIDES.some((guide) => guide.slug === slug)).toBe(false);
-    }
+describe("Intercom's guide", () => {
+  it("is on the docs list now that the store has approved the app, and no guide is in review", () => {
     expect(getDocGuide("intercom")?.heading).toBe("Foxhound in Intercom");
+    expect(DOC_GUIDES.map((guide) => guide.slug)).toContain("intercom");
+    expect(IN_REVIEW_GUIDES).toEqual([]);
   });
 });

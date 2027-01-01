@@ -75,6 +75,7 @@ const GUIDES = [
   { href: "/docs/intelligence", title: "Intelligence" },
   { href: "/docs/integrations", title: "Integrations and Webhooks" },
   ...(LISTED.slack ? [{ href: "/docs/slack", title: "Slack" }] : []),
+  ...(LISTED.intercom ? [{ href: "/docs/intercom", title: "Intercom" }] : []),
 ];
 
 /** One endpoint: workers/app.ts matches only `/mcp`. The note never names an AI vendor. */

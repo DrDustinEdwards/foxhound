@@ -3,7 +3,7 @@
 export const LISTED = {
   // Slack reviews only its marketplace listing, not an app added from our own site.
   slack: true,
-  intercom: false,
+  intercom: true,
   zendesk: false,
   zapier: false,
 } as const satisfies Record<string, boolean>;
