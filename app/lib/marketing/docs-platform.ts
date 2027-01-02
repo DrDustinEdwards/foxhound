@@ -303,7 +303,7 @@ export const PLATFORM_GUIDE: Omit<DocGuide, "datePublished"> = {
         "Foxhound checks your alerts after each recovery run. Every breach is recorded under Recent triggers on that page. Each alert is sent no more than once a day. Email goes to your notification address. Slack goes to the webhook on the notifications page.",
         { kind: "h3", text: "API Keys" },
         "Settings and API keys issues credentials for external AI agents. A key is shown once when you generate it. Foxhound stores only its hash and cannot show the key again. Name each key so you can tell them apart. Revoke any key from the same page. A revoked key stops working immediately.",
-        { kind: "h3", text: "Connecting an Agent" },
+        { kind: "h3", text: "Connecting an Agent", id: "connecting-an-agent" },
         {
           kind: "p",
           body: [

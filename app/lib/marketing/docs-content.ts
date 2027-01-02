@@ -23,7 +23,7 @@ export type DocRich = string | DocInline[];
 export type DocBlock =
   | string
   | { kind: "p"; body: DocInline[] }
-  | { kind: "h3"; text: string }
+  | { kind: "h3"; text: string; id?: string }
   | { kind: "note"; body: DocRich }
   | { kind: "tip"; body: DocRich }
   | { kind: "steps"; items: DocRich[] }
