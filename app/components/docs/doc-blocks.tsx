@@ -69,7 +69,11 @@ function Block({ block }: { block: DocBlock }) {
       );
 
     case "h3":
-      return <h3 className="fh-doc-blocks-title fh-item-title fh-medium fh-text">{block.text}</h3>;
+      return (
+        <h3 id={block.id} className="fh-doc-blocks-title fh-item-title fh-medium fh-text">
+          {block.text}
+        </h3>
+      );
 
     case "note":
       return <Callout tone="neutral" word="Note." body={block.body} />;
